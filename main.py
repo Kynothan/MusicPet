@@ -119,7 +119,7 @@ class MusicPetApp:
 
         # Dynamic list of PetAnimators synced 1:1 with self.settings.pets
         self.animators: List[PetAnimator] = []
-        self.selected_pet_idx: int = 0
+        self.selected_pet_idx: int = self.settings.selected_pet_idx
         self._sync_animators_from_settings()
 
         # Audio engine
@@ -212,7 +212,63 @@ class MusicPetApp:
         self.selected_pet_idx = int(clamp(self.selected_pet_idx, 0, max(0, len(self.settings.pets) - 1)))
 
     def _save_settings(self) -> None:
+        self.settings.selected_pet_idx = self.selected_pet_idx
         self.settings.save(self.settings_path)
+
+    def _get_saved_custom_characters(self) -> List[Tuple[str, SpriteCharacter]]:
+        out: List[Tuple[str, SpriteCharacter]] = []
+        for path_str in self.settings.saved_custom_sprites:
+            p = Path(path_str)
+            if not p.exists():
+                continue
+            key = str(p)
+            if key not in self._custom_cache:
+                try:
+                    self._custom_cache[key] = load_custom_sprite(p, target_size=BASE_SPRITE_LOAD_SIZE)
+                except Exception:
+                    continue
+            out.append((key, self._custom_cache[key]))
+        return out
+
+    def _save_preset_to_slot(self, slot_idx: int) -> None:
+        labels = {c.key: c.name for c in self.builtin_characters}
+        pr = self.settings.save_sprite_preset(slot_idx, labels)
+        if pr is not None:
+            self._save_settings()
+            self._notify(f"Sélection sauvée dans Slot {slot_idx + 1} ({pr.name})", 2.4)
+
+    def _save_preset_next_slot(self) -> None:
+        for i, pr in enumerate(self.settings.sprite_presets):
+            if pr is None:
+                self._save_preset_to_slot(i)
+                return
+        self._save_preset_to_slot(0)
+
+    def _load_preset_from_slot(self, slot_idx: int) -> None:
+        if not (0 <= slot_idx < len(self.settings.sprite_presets)):
+            return
+        pr = self.settings.sprite_presets[slot_idx]
+        if pr is None or not pr.sprites:
+            # Clicking an empty slot saves the current selection right into it!
+            self._save_preset_to_slot(slot_idx)
+            return
+
+        # Apply saved sprites to active pets (keeping each pet's audio & physics settings!)
+        for i, cfg in enumerate(self.settings.pets):
+            if i < len(pr.sprites):
+                ent = pr.sprites[i]
+                cfg.mascot_key = ent.mascot_key
+                cfg.custom_sprite_path = ent.custom_sprite_path
+                cfg.visible = ent.visible
+        self._sync_animators_from_settings()
+        self._save_settings()
+        self.gallery.close()
+        self._notify(f"Sélection chargée : Slot {slot_idx + 1} ({pr.name})", 2.2)
+
+    def _delete_saved_custom_sprite(self, path_str: str) -> None:
+        self.settings.remove_custom_sprite(path_str)
+        self._save_settings()
+        self._notify("Sprite perso retiré des sauvegardes", 1.8)
 
     def _notify(self, text: str, duration: float = 2.4) -> None:
         self.toast_text = text
@@ -266,6 +322,10 @@ class MusicPetApp:
             if chosen:
                 self._load_custom_for_pet(pet_idx, chosen)
             return
+        if choice_key.startswith("saved_custom:"):
+            path_str = choice_key[len("saved_custom:") :]
+            self._load_custom_for_pet(pet_idx, path_str)
+            return
         if choice_key in self.builtin_by_key:
             cfg.mascot_key = choice_key
             cfg.custom_sprite_path = ""
@@ -276,11 +336,13 @@ class MusicPetApp:
 
     def _load_custom_for_pet(self, pet_idx: int, path_str: str) -> None:
         try:
-            char = load_custom_sprite(path_str, target_size=BASE_SPRITE_LOAD_SIZE)
-            self._custom_cache[str(Path(path_str))] = char
+            norm_path = str(Path(path_str))
+            char = load_custom_sprite(norm_path, target_size=BASE_SPRITE_LOAD_SIZE)
+            self._custom_cache[norm_path] = char
             cfg = self.settings.pets[pet_idx]
-            cfg.custom_sprite_path = str(Path(path_str))
+            cfg.custom_sprite_path = norm_path
             cfg.visible = True
+            self.settings.remember_custom_sprite(norm_path)
             self.animators[pet_idx].set_character(char)
             self._save_settings()
             frames_info = f" ({len(char.frames)} frames)" if len(char.frames) > 1 else ""
@@ -395,13 +457,18 @@ class MusicPetApp:
         self._notify("Positions Scène & Bureau recentrées", 1.8)
 
     def _reset_defaults(self) -> None:
+        # Reset DSP/physics defaults while preserving the user's selected sprites!
+        old_sprites = [(p.mascot_key, p.custom_sprite_path, p.visible) for p in self.settings.pets]
         n = self.settings.num_pets
         self.settings.pets = make_default_pets(n)
+        for i, p in enumerate(self.settings.pets):
+            if i < len(old_sprites):
+                p.mascot_key, p.custom_sprite_path, p.visible = old_sprites[i]
         self.settings.frame_rate = 60
         self._sync_animators_from_settings()
         self._layout_stage_buttons()
         self._save_settings()
-        self._notify("Réglages par défaut restaurés", 2.0)
+        self._notify("Réglages par défaut restaurés (sprites conservés)", 2.2)
 
     def _select_audio_device(self, device: Optional[AudioDevice]) -> None:
         if device is None:
@@ -659,8 +726,18 @@ class MusicPetApp:
             if self.gallery.is_open:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.gallery.close()
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.gallery.handle_click(event.pos, lambda k: self._assign_mascot_to_pet(self.selected_pet_idx, k))
+                elif event.type == pygame.MOUSEWHEEL:
+                    self.gallery.handle_scroll(event.y)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):
+                    self.gallery.handle_click(
+                        event.pos,
+                        event.button,
+                        on_select=lambda k: self._assign_mascot_to_pet(self.selected_pet_idx, k),
+                        on_load_preset=self._load_preset_from_slot,
+                        on_save_preset=self._save_preset_to_slot,
+                        on_save_next_preset=self._save_preset_next_slot,
+                        on_delete_custom=self._delete_saved_custom_sprite,
+                    )
                 continue
 
             # Settings page mode
@@ -1068,7 +1145,10 @@ class MusicPetApp:
         self.gallery.draw(
             self.screen,
             self.builtin_characters,
+            self._get_saved_custom_characters(),
+            self.settings.sprite_presets,
             cur_key,
+            sel_cfg.custom_sprite_path,
             f"Pet {self.selected_pet_idx + 1} ({sel_cfg.name})",
             sel_cfg.color,
             self.fonts["small"],

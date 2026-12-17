@@ -60,6 +60,33 @@ def clamp(val: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, val))
 
 
+LEGACY_MASCOT_KEY_MAP: Dict[str, str] = {
+    "cat_boy": "cat_felix",
+    "cat_girl": "cat_mimi",
+    "duck_boy": "duck_loulou",
+    "duck_girl": "duck_daisy",
+    "bunny_boy": "bunny_lino",
+    "bunny_girl": "bunny_lily",
+}
+
+
+@dataclass
+class SpritePresetEntry:
+    """Saved sprite choice for one pet inside a SpritePreset."""
+
+    mascot_key: str = "neko_beats"
+    custom_sprite_path: str = ""
+    visible: bool = True
+
+
+@dataclass
+class SpritePreset:
+    """Named saved combination of selected sprites across pets."""
+
+    name: str = "Preset"
+    sprites: List[SpritePresetEntry] = field(default_factory=list)
+
+
 @dataclass
 class PetConfig:
     """Full per-pet configuration matching all DSP, physics, visual, and layout settings."""
@@ -104,6 +131,8 @@ class PetConfig:
     bureau_y: Optional[int] = None    # Independent desktop Y coordinate (Mode Bureau)
 
     def sanitize(self) -> None:
+        if self.mascot_key in LEGACY_MASCOT_KEY_MAP:
+            self.mascot_key = LEGACY_MASCOT_KEY_MAP[self.mascot_key]
         self.freq_min = clamp(float(self.freq_min), 20.0, 18000.0)
         self.freq_max = clamp(float(self.freq_max), max(30.0, self.freq_min + 10.0), 20000.0)
         self.sensitivity = clamp(float(self.sensitivity), 0.1, 10.0)
@@ -184,6 +213,9 @@ class AppSettings:
     show_visualizer: bool = True
     obs_visible_bureau: bool = True
     audio_mode: str = "global"        # "global" (1 shared source) | "per_pet" (source per pet)
+    selected_pet_idx: int = 0
+    saved_custom_sprites: List[str] = field(default_factory=list)
+    sprite_presets: List[Optional[SpritePreset]] = field(default_factory=lambda: [None, None, None, None])
     pets: List[PetConfig] = field(default_factory=lambda: make_default_pets(3))
 
     def sanitize(self) -> None:
@@ -198,6 +230,57 @@ class AppSettings:
         self.set_num_pets(self.num_pets, preserve_existing=True)
         for p in self.pets:
             p.sanitize()
+        self.selected_pet_idx = int(clamp(self.selected_pet_idx, 0, max(0, len(self.pets) - 1)))
+        # Keep only valid unique custom sprite paths
+        dedup_custom: List[str] = []
+        for sp in self.saved_custom_sprites:
+            if isinstance(sp, str) and sp and sp not in dedup_custom and Path(sp).exists():
+                dedup_custom.append(sp)
+        self.saved_custom_sprites = dedup_custom[:12]
+        # Ensure exactly 4 preset slots
+        while len(self.sprite_presets) < 4:
+            self.sprite_presets.append(None)
+        self.sprite_presets = self.sprite_presets[:4]
+        for pr in self.sprite_presets:
+            if pr is not None:
+                for ent in pr.sprites:
+                    if ent.mascot_key in LEGACY_MASCOT_KEY_MAP:
+                        ent.mascot_key = LEGACY_MASCOT_KEY_MAP[ent.mascot_key]
+
+    def remember_custom_sprite(self, path_str: str) -> None:
+        if not path_str:
+            return
+        if path_str in self.saved_custom_sprites:
+            self.saved_custom_sprites.remove(path_str)
+        self.saved_custom_sprites.insert(0, path_str)
+        self.saved_custom_sprites = self.saved_custom_sprites[:12]
+
+    def remove_custom_sprite(self, path_str: str) -> None:
+        self.saved_custom_sprites = [p for p in self.saved_custom_sprites if p != path_str]
+
+    def save_sprite_preset(self, slot_idx: int, label_lookup: Dict[str, str]) -> Optional[SpritePreset]:
+        if not (0 <= slot_idx < 4):
+            return None
+        entries: List[SpritePresetEntry] = []
+        names: List[str] = []
+        for pc in self.pets:
+            entries.append(
+                SpritePresetEntry(
+                    mascot_key=pc.mascot_key,
+                    custom_sprite_path=pc.custom_sprite_path,
+                    visible=pc.visible,
+                )
+            )
+            if not pc.visible:
+                continue
+            if pc.custom_sprite_path:
+                names.append(Path(pc.custom_sprite_path).stem[:10])
+            else:
+                names.append(label_lookup.get(pc.mascot_key, pc.mascot_key)[:10])
+        preset_name = " + ".join(names[:3]) if names else f"Slot {slot_idx + 1}"
+        preset = SpritePreset(name=preset_name, sprites=entries)
+        self.sprite_presets[slot_idx] = preset
+        return preset
 
     def set_num_pets(self, count: int, preserve_existing: bool = True) -> None:
         count = int(clamp(count, 1, 6))
@@ -240,6 +323,23 @@ class AppSettings:
                     pc = PetConfig(**valid_fields)
                     pc.sanitize()
                     pets.append(pc)
+            raw_presets = raw.get("sprite_presets", [None, None, None, None])
+            presets: List[Optional[SpritePreset]] = []
+            for rp in raw_presets[:4]:
+                if isinstance(rp, dict):
+                    ents = [
+                        SpritePresetEntry(
+                            mascot_key=str(e.get("mascot_key", "neko_beats")),
+                            custom_sprite_path=str(e.get("custom_sprite_path", "")),
+                            visible=bool(e.get("visible", True)),
+                        )
+                        for e in rp.get("sprites", [])
+                        if isinstance(e, dict)
+                    ]
+                    presets.append(SpritePreset(name=str(rp.get("name", "Preset")), sprites=ents))
+                else:
+                    presets.append(None)
+
             settings = cls(
                 num_pets=int(raw.get("num_pets", len(pets) or 3)),
                 frame_rate=int(raw.get("frame_rate", 60)),
@@ -248,6 +348,9 @@ class AppSettings:
                 show_visualizer=bool(raw.get("show_visualizer", True)),
                 obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
                 audio_mode=str(raw.get("audio_mode", "global")),
+                selected_pet_idx=int(raw.get("selected_pet_idx", 0)),
+                saved_custom_sprites=[str(x) for x in raw.get("saved_custom_sprites", []) if isinstance(x, str)],
+                sprite_presets=presets,
                 pets=pets if pets else make_default_pets(3),
             )
             settings.sanitize()

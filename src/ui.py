@@ -11,7 +11,7 @@ import pygame
 
 from .audio_engine import AudioDevice, AudioFrame
 from .process_loopback import WindowAudioTarget
-from .settings import PetConfig
+from .settings import PetConfig, SpritePreset
 from .sprite_loader import SpriteCharacter
 
 # Color theme (midnight synth / lo-fi studio)
@@ -439,26 +439,37 @@ class DeviceDropdown:
 
 
 class MascotGallery:
-    """Visual 5x5 thumbnail grid modal showing all 24 pixel-art mascots + custom sprite option."""
+    """Visual scrollable 7x5 thumbnail grid showing all built-in + saved custom sprites + 4 Save Preset slots."""
 
-    COLS = 5
+    COLS = 7
     ROWS = 5
 
     def __init__(self, width: int, height: int) -> None:
         self.is_open = False
         self.width = width
         self.height = height
-        self.panel_rect = pygame.Rect(24, 34, width - 48, height - 68)
+        self.scroll_row: int = 0
+        self.max_scroll_row: int = 0
+        self.panel_rect = pygame.Rect(22, 26, width - 44, height - 52)
         self.tile_rects: List[Tuple[pygame.Rect, str]] = []
-        self._thumb_cache: Dict[Tuple[str, str], pygame.Surface] = {}
+        self.delete_custom_rects: List[Tuple[pygame.Rect, str]] = []
+        self.preset_rects: List[Tuple[pygame.Rect, int]] = []
+        self._btn_save_preset = Button(pygame.Rect(0, 0, 10, 10), "+ Sauver", active=True, accent=(44, 128, 152))
+        self._thumb_cache: Dict[Tuple[str, str, int], pygame.Surface] = {}
 
     def open(self) -> None:
         self.is_open = True
+        self.scroll_row = 0
 
     def close(self) -> None:
         self.is_open = False
 
-    def _get_thumb(self, char: SpriteCharacter, state: str, size: int = 54) -> pygame.Surface:
+    def handle_scroll(self, delta_y: int) -> None:
+        if not self.is_open:
+            return
+        self.scroll_row = max(0, min(self.max_scroll_row, self.scroll_row - delta_y))
+
+    def _get_thumb(self, char: SpriteCharacter, state: str, size: int = 48) -> pygame.Surface:
         cache_key = (char.key, state, size)
         if cache_key not in self._thumb_cache:
             src = char.get_frame(state)
@@ -476,7 +487,10 @@ class MascotGallery:
         self,
         surface: pygame.Surface,
         characters: List[SpriteCharacter],
+        custom_characters: List[Tuple[str, SpriteCharacter]],
+        sprite_presets: List[Optional[SpritePreset]],
         current_key: str,
+        current_custom_path: str,
         band_label: str,
         band_color: Tuple[int, int, int],
         font_small: pygame.font.Font,
@@ -491,38 +505,55 @@ class MascotGallery:
         dim.fill((6, 6, 14, 195))
         surface.blit(dim, (0, 0))
 
-        self.panel_rect = pygame.Rect(22, 32, self.width - 44, self.height - 64)
+        self.panel_rect = pygame.Rect(20, 24, self.width - 40, self.height - 48)
         pygame.draw.rect(surface, (24, 25, 46), self.panel_rect, border_radius=16)
         pygame.draw.rect(surface, band_color, self.panel_rect, width=2, border_radius=16)
 
-        hdr = font_title.render(f"Mascottes ({len(characters)}) - {band_label}", True, TEXT_MAIN)
-        surface.blit(hdr, (self.panel_rect.left + 18, self.panel_rect.top + 14))
-        hint = font_small.render("Survole pour prévisualiser • Esc pour fermer", True, TEXT_MUTED)
-        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 18, self.panel_rect.top + 19))
+        total_count = len(characters) + len(custom_characters)
+        hdr = font_title.render(f"Mascottes ({total_count}) - {band_label}", True, TEXT_MAIN)
+        surface.blit(hdr, (self.panel_rect.left + 16, self.panel_rect.top + 12))
+        hint = font_small.render("Clic = choisir • Clic droit sur slot = écraser • Esc = fermer", True, TEXT_MUTED)
+        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, self.panel_rect.top + 17))
 
-        # 6x4 grid of tiles (23 built-in mascots + 1 "+ Perso" tile = 24 tiles)
-        pad_x = 16
-        top_y = self.panel_rect.top + 52
-        gap = 8
-        avail_w = self.panel_rect.width - pad_x * 2
-        avail_h = self.panel_rect.bottom - top_y - 16
+        # Build full tile entries: built-in mascots + saved custom sprites + "+ Perso"
+        entries: List[Tuple[str, Optional[SpriteCharacter], str, Optional[str]]] = [
+            (c.key, c, c.name, None) for c in characters
+        ]
+        for cpath, cchar in custom_characters:
+            entries.append((f"saved_custom:{cpath}", cchar, cchar.name, cpath))
+        entries.append(("custom", None, "+ Perso", None))
+
+        total_rows = max(1, (len(entries) + self.COLS - 1) // self.COLS)
+        self.max_scroll_row = max(0, total_rows - self.ROWS)
+        self.scroll_row = max(0, min(self.max_scroll_row, self.scroll_row))
+
+        # Grid area (leaving 54px at bottom for the Saved Sprite Presets bar)
+        pad_x = 14
+        top_y = self.panel_rect.top + 46
+        preset_bar_h = 54
+        gap = 7
+        avail_w = self.panel_rect.width - pad_x * 2 - (10 if self.max_scroll_row > 0 else 0)
+        avail_h = self.panel_rect.bottom - top_y - preset_bar_h - 10
         tile_w = (avail_w - gap * (self.COLS - 1)) // self.COLS
         tile_h = (avail_h - gap * (self.ROWS - 1)) // self.ROWS
 
         self.tile_rects = []
-        entries: List[Tuple[str, Optional[SpriteCharacter], str]] = [
-            (c.key, c, c.name) for c in characters
-        ]
-        entries.append(("custom", None, "+ Perso"))
+        self.delete_custom_rects = []
 
-        for idx, (key, char, label) in enumerate(entries[: self.COLS * self.ROWS]):
-            col = idx % self.COLS
-            row = idx // self.COLS
+        start_idx = self.scroll_row * self.COLS
+        end_idx = start_idx + self.COLS * self.ROWS
+
+        for local_idx, (key, char, label, custom_path) in enumerate(entries[start_idx:end_idx]):
+            col = local_idx % self.COLS
+            row = local_idx // self.COLS
             tx = self.panel_rect.left + pad_x + col * (tile_w + gap)
             ty = top_y + row * (tile_h + gap)
             rect = pygame.Rect(tx, ty, tile_w, tile_h)
             hovered = rect.collidepoint(mouse_pos)
-            selected = key == current_key
+            selected = (
+                (custom_path is not None and custom_path == current_custom_path)
+                or (custom_path is None and not current_custom_path and key == current_key)
+            )
 
             if selected:
                 bg = lerp_color((36, 38, 68), band_color, 0.34)
@@ -537,32 +568,124 @@ class MascotGallery:
                 border = PANEL_BORDER
                 bw = 1
 
-            pygame.draw.rect(surface, bg, rect, border_radius=10)
-            pygame.draw.rect(surface, border, rect, width=bw, border_radius=10)
+            pygame.draw.rect(surface, bg, rect, border_radius=9)
+            pygame.draw.rect(surface, border, rect, width=bw, border_radius=9)
 
             if char is not None:
                 thumb_state = "hype" if hovered else "idle"
-                thumb = self._get_thumb(char, thumb_state, size=min(54, max(36, tile_h - 26)))
-                surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 20) // 2 + 2)))
+                thumb = self._get_thumb(char, thumb_state, size=min(48, max(32, tile_h - 24)))
+                surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 18) // 2 + 1)))
             else:
-                # Vector "+" icon for custom PNG/GIF sprite
-                cx, cy = rect.centerx, rect.top + (tile_h - 24) // 2 + 2
-                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 12, cy - 2, 24, 4), border_radius=2)
-                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 2, cy - 12, 4, 24), border_radius=2)
+                cx, cy = rect.centerx, rect.top + (tile_h - 18) // 2 + 1
+                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 10, cy - 2, 20, 4), border_radius=2)
+                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 2, cy - 10, 4, 20), border_radius=2)
+
+            # Delete button "x" on hover for saved custom sprites
+            if custom_path is not None and hovered:
+                del_r = pygame.Rect(rect.right - 18, rect.top + 3, 15, 15)
+                pygame.draw.rect(surface, (186, 46, 78), del_r, border_radius=4)
+                xt = font_small.render("x", True, TEXT_MAIN)
+                surface.blit(xt, xt.get_rect(center=del_r.center))
+                self.delete_custom_rects.append((del_r, custom_path))
 
             lbl_str = truncate_text(font_small, label, rect.width - 8)
             txt = font_small.render(lbl_str, True, TEXT_MAIN if (selected or hovered) else TEXT_MUTED)
-            surface.blit(txt, txt.get_rect(midbottom=(rect.centerx, rect.bottom - 6)))
+            surface.blit(txt, txt.get_rect(midbottom=(rect.centerx, rect.bottom - 4)))
             self.tile_rects.append((rect, key))
 
-    def handle_click(self, pos: Tuple[int, int], on_select: Callable[[str], None]) -> bool:
+        # Scrollbar if needed
+        if self.max_scroll_row > 0:
+            sb_x = self.panel_rect.right - 16
+            pygame.draw.rect(surface, (36, 38, 66), (sb_x, top_y, 5, avail_h), border_radius=3)
+            th = max(24, int(avail_h * (self.ROWS / total_rows)))
+            ty_sb = top_y + int((avail_h - th) * (self.scroll_row / self.max_scroll_row))
+            pygame.draw.rect(surface, ACCENT_CYAN, (sb_x, ty_sb, 5, th), border_radius=3)
+
+        # ---- Bottom Saved Sprite Presets Bar (4 slots + "+ Sauver") ----
+        bar_y = self.panel_rect.bottom - preset_bar_h + 6
+        pygame.draw.line(
+            surface,
+            PANEL_BORDER,
+            (self.panel_rect.left + 14, bar_y - 6),
+            (self.panel_rect.right - 14, bar_y - 6),
+            1,
+        )
+
+        lbl_sv = font_small.render("Sélections sauvegardées :", True, ACCENT_CYAN)
+        surface.blit(lbl_sv, (self.panel_rect.left + 16, bar_y + 10))
+
+        self._btn_save_preset = Button(
+            pygame.Rect(self.panel_rect.right - 110, bar_y + 4, 94, 30),
+            "+ Sauver",
+            active=True,
+            accent=(44, 128, 152),
+        )
+        self._btn_save_preset.draw(surface, font_small, mouse_pos)
+
+        slots_left = self.panel_rect.left + 162
+        slots_right = self._btn_save_preset.rect.left - 10
+        slot_gap = 6
+        slot_w = max(72, (slots_right - slots_left - slot_gap * 3) // 4)
+        self.preset_rects = []
+        for idx in range(4):
+            pr = sprite_presets[idx] if idx < len(sprite_presets) else None
+            sr = pygame.Rect(slots_left + idx * (slot_w + slot_gap), bar_y + 4, slot_w, 30)
+            hov = sr.collidepoint(mouse_pos)
+            has_data = pr is not None and len(pr.sprites) > 0
+            bg = (42, 46, 82) if (has_data and hov) else ((34, 38, 66) if has_data else (26, 28, 48))
+            bd = ACCENT_CYAN if hov else (BTN_ACTIVE_BORDER if has_data else PANEL_BORDER)
+            pygame.draw.rect(surface, bg, sr, border_radius=7)
+            pygame.draw.rect(surface, bd, sr, width=1, border_radius=7)
+
+            slbl = f"{idx + 1}: {pr.name}" if has_data else f"{idx + 1}: (vide)"
+            stxt = font_small.render(truncate_text(font_small, slbl, sr.width - 10), True, TEXT_MAIN if has_data else TEXT_MUTED)
+            surface.blit(stxt, stxt.get_rect(center=sr.center))
+            self.preset_rects.append((sr, idx))
+
+    def handle_click(
+        self,
+        pos: Tuple[int, int],
+        button: int,
+        on_select: Callable[[str], None],
+        on_load_preset: Callable[[int], None],
+        on_save_preset: Callable[[int], None],
+        on_save_next_preset: Callable[[], None],
+        on_delete_custom: Callable[[str], None],
+    ) -> bool:
         if not self.is_open:
             return False
+
+        # Right-click on preset slot overwrites it directly
+        if button == 3:
+            for sr, idx in self.preset_rects:
+                if sr.collidepoint(pos):
+                    on_save_preset(idx)
+                    return True
+            return True
+
+        if button != 1:
+            return True
+
+        if self._btn_save_preset.hit(pos):
+            on_save_next_preset()
+            return True
+
+        for sr, idx in self.preset_rects:
+            if sr.collidepoint(pos):
+                on_load_preset(idx)
+                return True
+
+        for dr, cpath in self.delete_custom_rects:
+            if dr.collidepoint(pos):
+                on_delete_custom(cpath)
+                return True
+
         for rect, key in self.tile_rects:
             if rect.collidepoint(pos):
                 self.close()
                 on_select(key)
                 return True
+
         if not self.panel_rect.collidepoint(pos):
             self.close()
             return True

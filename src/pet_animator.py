@@ -277,8 +277,8 @@ class PetAnimator:
                 self.blink_duration = 0.14
                 self.blink_timer = random.uniform(2.4, 5.2)
 
-        # Continuous beak open/close oscillation for Coin-Coin while audio is active
-        if self.character.key == "coin_coin" and band_active and energy > 0.10:
+        # Continuous beak open/close oscillation for ducks while audio is active
+        if self.character.key in ("coin_coin", "duck_loulou", "duck_daisy") and band_active and energy > 0.10:
             self.talk_timer += dt * (1.0 + energy * 1.4)
             if self.talk_timer >= 0.16:
                 self.talk_timer = 0.0

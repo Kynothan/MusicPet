@@ -1186,6 +1186,395 @@ def draw_coin_coin(state: str) -> Image.Image:
     return c.img
 
 
+def _draw_cat_base(
+    c: PixelCanvas,
+    state: str,
+    fur: Tuple[int, int, int, int],
+    fur_sh: Tuple[int, int, int, int],
+    belly: Tuple[int, int, int, int],
+    ear_in: Tuple[int, int, int, int],
+    tail_col: Tuple[int, int, int, int],
+) -> Tuple[int, int, int]:
+    """Cute pixel-cat silhouette shared by Félix & Mimi."""
+    dx, dy = _state_offsets(state)
+    hy = dy + (3 if state == "sleep" else 0)
+
+    tail_pts = {
+        "idle": [(23, 24), (24, 23), (25, 22), (25, 20), (24, 19)],
+        "blink": [(23, 24), (24, 23), (25, 22), (25, 21), (24, 20)],
+        "sleep": [(23, 27), (25, 27), (26, 26), (25, 25)],
+        "groove_left": [(23, 24), (25, 23), (26, 21), (26, 19), (27, 18)],
+        "groove_right": [(22, 25), (24, 25), (25, 24), (26, 23)],
+        "hype": [(23, 22), (25, 20), (26, 18), (25, 16), (24, 15)],
+    }[state]
+    for tx, ty in tail_pts:
+        c.rect(tx + dx, ty + dy, 2, 2, fur_sh)
+        c.dot(tx + dx, ty + dy, tail_col)
+
+    if state == "sleep":
+        c.ellipse(16, 25, 8.0, 4.5, fur)
+        c.ellipse(16, 26, 7.0, 3.0, fur_sh)
+        c.ellipse(16, 25, 5.0, 2.4, belly)
+    else:
+        c.rounded_box(10 + dx, 19 + dy, 12, 9, fur)
+        c.rect(10 + dx, 25 + dy, 12, 3, fur_sh)
+        c.rounded_box(12 + dx, 21 + dy, 8, 6, belly)
+
+        if state == "groove_left":
+            c.rect(10 + dx, 27 + dy, 3, 2, fur)
+            c.rect(18 + dx, 26 + dy, 3, 2, fur_sh)
+        elif state == "groove_right":
+            c.rect(11 + dx, 26 + dy, 3, 2, fur_sh)
+            c.rect(19 + dx, 27 + dy, 3, 2, fur)
+        else:
+            c.rect(11 + dx, 27 + dy, 3, 2, fur)
+            c.rect(18 + dx, 27 + dy, 3, 2, fur)
+
+        if state == "groove_left":
+            c.rect(7 + dx, 17 + dy, 3, 4, fur)
+            c.rect(21 + dx, 22 + dy, 3, 3, fur_sh)
+        elif state == "groove_right":
+            c.rect(8 + dx, 22 + dy, 3, 3, fur_sh)
+            c.rect(22 + dx, 17 + dy, 3, 4, fur)
+        elif state == "hype":
+            c.rect(6 + dx, 15 + dy, 3, 5, fur)
+            c.rect(23 + dx, 15 + dy, 3, 5, fur)
+        else:
+            c.rect(8 + dx, 21 + dy, 2, 4, fur)
+            c.rect(22 + dx, 21 + dy, 2, 4, fur)
+
+    c.rounded_box(8 + dx, 9 + hy, 16, 11, fur)
+    c.rect(8 + dx, 18 + hy, 16, 2, fur_sh)
+    for ex in (9 + dx, 19 + dx):
+        c.rect(ex, 6 + hy, 4, 3, fur)
+        c.rect(ex + 1, 5 + hy, 2, 1, fur)
+        c.rect(ex + 1, 7 + hy, 2, 2, ear_in)
+
+    return dx, dy, hy
+
+
+# 22. Félix (Ginger Tabby Cat with Blue Bandana & Cap)
+def draw_cat_felix(state: str) -> Image.Image:
+    c = PixelCanvas()
+    fur = (244, 154, 66, 255)
+    fur_sh = (204, 110, 38, 255)
+    stripe = (176, 82, 24, 255)
+    belly = (255, 232, 194, 255)
+    ear_in = (255, 168, 164, 255)
+    blue = (64, 162, 246, 255)
+    blue_sh = (42, 118, 202, 255)
+    green_eye = (54, 186, 108, 255)
+
+    dx, dy, hy = _draw_cat_base(c, state, fur, fur_sh, belly, ear_in, fur)
+
+    # Ginger tabby stripes
+    c.rect(15 + dx, 9 + hy, 2, 2, stripe)
+    c.dot(13 + dx, 9 + hy, stripe)
+    c.dot(18 + dx, 9 + hy, stripe)
+
+    # Cute blue cap tucked between ears + blue bandana
+    c.rounded_box(12 + dx, 5 + hy, 8, 4, blue)
+    c.rect(10 + dx, 7 + hy, 6, 2, blue_sh)
+    if state != "sleep":
+        c.rect(10 + dx, 19 + dy, 12, 2, blue)
+        c.rect(13 + dx, 21 + dy, 6, 2, blue_sh)
+
+    _draw_standard_eyes(c, 11 + dx, 19 + dx, 13 + hy, state, eye=green_eye)
+    c.rect(10 + dx, 16 + hy, 2, 1, ear_in)
+    c.rect(20 + dx, 16 + hy, 2, 1, ear_in)
+    if state == "hype":
+        c.rect(14 + dx, 16 + hy, 4, 2, (242, 104, 126, 255))
+    else:
+        c.dot(14 + dx, 16 + hy, DARK)
+        c.dot(15 + dx, 17 + hy, DARK)
+        c.dot(16 + dx, 16 + hy, DARK)
+        c.dot(17 + dx, 17 + hy, DARK)
+
+    c.outline(DARK)
+    return c.img
+
+
+# 23. Mimi (Cream/White Calico Cat with Pink Ear Bow & Eyelashes)
+def draw_cat_mimi(state: str) -> Image.Image:
+    c = PixelCanvas()
+    fur = (255, 248, 242, 255)
+    fur_sh = (232, 218, 210, 255)
+    peach = (255, 192, 146, 255)
+    choco = (128, 88, 76, 255)
+    ear_in = (255, 152, 186, 255)
+    pink = (255, 108, 174, 255)
+    pink_hi = (255, 172, 210, 255)
+
+    dx, dy, hy = _draw_cat_base(c, state, fur, fur_sh, WHITE, ear_in, peach)
+
+    # Soft calico patches
+    c.rect(8 + dx, 10 + hy, 4, 4, peach)
+    c.rect(20 + dx, 10 + hy, 4, 3, choco)
+
+    # Cute pink ribbon bow on right ear + pink collar with gold bell!
+    c.rect(18 + dx, 5 + hy, 5, 3, pink)
+    c.dot(20 + dx, 6 + hy, pink_hi)
+    if state != "sleep":
+        c.rect(10 + dx, 19 + dy, 12, 2, pink)
+        c.rect(15 + dx, 20 + dy, 2, 2, STAR_GOLD)
+        c.rect(10 + dx, 25 + dy, 12, 2, pink_hi)  # cute skirt trim
+
+    # Pretty eyes + eyelashes!
+    _draw_standard_eyes(c, 11 + dx, 19 + dx, 13 + hy, state)
+    if state not in ("blink", "sleep"):
+        c.dot(10 + dx, 13 + hy, DARK)
+        c.dot(21 + dx, 13 + hy, DARK)
+
+    c.rect(10 + dx, 16 + hy, 2, 1, ear_in)
+    c.rect(20 + dx, 16 + hy, 2, 1, ear_in)
+    if state == "hype":
+        c.rect(14 + dx, 16 + hy, 4, 2, pink)
+    else:
+        c.dot(14 + dx, 16 + hy, DARK)
+        c.dot(15 + dx, 17 + hy, DARK)
+        c.dot(16 + dx, 16 + hy, DARK)
+        c.dot(17 + dx, 17 + hy, DARK)
+
+    c.outline(DARK)
+    return c.img
+
+
+def _draw_duck_body(
+    c: PixelCanvas,
+    state: str,
+    body_col: Tuple[int, int, int, int],
+    body_hi: Tuple[int, int, int, int],
+    body_sh: Tuple[int, int, int, int],
+    lashes: bool,
+) -> Tuple[int, int]:
+    """Shared cute pixel duck with opening/closing orange quacking beak."""
+    dx, dy = _state_offsets(state)
+    beak = (255, 148, 38, 255)
+    beak_sh = (218, 102, 22, 255)
+    mouth_in = (232, 68, 96, 255)
+    tongue = (255, 134, 158, 255)
+    blush = (255, 142, 174, 255)
+    eye = (30, 24, 42, 255)
+
+    # Tail
+    c.rect(22 + dx, 21 + dy, 4, 3, body_col)
+    c.rect(24 + dx, 19 + dy, 3, 2, body_hi)
+
+    # Body & wings
+    c.ellipse(16 + dx, 22 + dy, 8.2, 5.6, body_col)
+    c.rect(10 + dx, 24 + dy, 12, 3, body_sh)
+    if state == "hype":
+        c.rect(4 + dx, 15 + dy, 5, 4, body_col)
+        c.rect(23 + dx, 15 + dy, 5, 4, body_col)
+    elif state == "groove_left":
+        c.rect(4 + dx, 17 + dy, 5, 4, body_col)
+        c.rect(23 + dx, 21 + dy, 3, 4, body_sh)
+    elif state == "groove_right":
+        c.rect(6 + dx, 21 + dy, 3, 4, body_sh)
+        c.rect(23 + dx, 17 + dy, 5, 4, body_col)
+    else:
+        c.rect(7 + dx, 20 + dy, 3, 5, body_sh)
+        c.rect(22 + dx, 20 + dy, 3, 5, body_sh)
+
+    # Feet
+    c.rect(11 + dx, 27 + dy, 4, 2, beak)
+    c.rect(17 + dx, 27 + dy, 4, 2, beak)
+
+    # Head & feather tuft
+    c.ellipse(16 + dx, 12.5 + dy, 7.2, 6.2, body_col)
+    c.rect(13 + dx, 7 + dy, 5, 2, body_hi)
+    c.rect(14 + dx, 4 + dy, 2, 3, body_col)
+    c.rect(16 + dx, 5 + dy, 2, 2, body_hi)
+
+    # Eyes (+ eyelashes for girl duck)
+    if state == "blink":
+        c.rect(11 + dx, 12 + dy, 3, 1, eye)
+        c.rect(18 + dx, 12 + dy, 3, 1, eye)
+    elif state == "sleep":
+        c.rect(11 + dx, 12 + dy, 3, 1, eye)
+        c.dot(12 + dx, 13 + dy, eye)
+        c.rect(18 + dx, 12 + dy, 3, 1, eye)
+        c.dot(19 + dx, 13 + dy, eye)
+    elif state == "hype":
+        c.rect(11 + dx, 10 + dy, 3, 3, eye)
+        c.rect(18 + dx, 10 + dy, 3, 3, eye)
+        c.dot(12 + dx, 11 + dy, STAR_GOLD)
+        c.dot(19 + dx, 11 + dy, STAR_GOLD)
+        c.dot(11 + dx, 10 + dy, WHITE)
+        c.dot(18 + dx, 10 + dy, WHITE)
+    else:
+        c.rect(11 + dx, 10 + dy, 2, 3, eye)
+        c.rect(19 + dx, 10 + dy, 2, 3, eye)
+        c.dot(11 + dx, 10 + dy, WHITE)
+        c.dot(19 + dx, 10 + dy, WHITE)
+        if lashes:
+            c.dot(10 + dx, 10 + dy, eye)
+            c.dot(21 + dx, 10 + dy, eye)
+
+    c.rect(9 + dx, 14 + dy, 2, 1, blush)
+    c.rect(21 + dx, 14 + dy, 2, 1, blush)
+
+    # Opening & closing orange beak!
+    by = 14 + dy
+    if state == "groove_left":
+        c.rect(13 + dx, by - 1, 6, 2, beak)
+        c.rect(14 + dx, by + 1, 4, 2, mouth_in)
+        c.rect(15 + dx, by + 2, 2, 1, tongue)
+        c.rect(13 + dx, by + 3, 6, 1, beak_sh)
+    elif state == "hype":
+        c.rect(12 + dx, by - 2, 8, 2, beak)
+        c.rect(13 + dx, by, 6, 3, mouth_in)
+        c.rect(14 + dx, by + 1, 4, 2, tongue)
+        c.rect(12 + dx, by + 3, 8, 2, beak_sh)
+    else:
+        c.rounded_box(13 + dx, by, 6, 3, beak)
+        c.rect(14 + dx, by + 2, 4, 1, beak_sh)
+
+    return dx, dy
+
+
+# 24. Loulou (Sunny Yellow Duck with Blue Cap & Bowtie)
+def draw_duck_loulou(state: str) -> Image.Image:
+    c = PixelCanvas()
+    yellow = (255, 224, 78, 255)
+    yellow_hi = (255, 244, 152, 255)
+    yellow_sh = (224, 178, 42, 255)
+    blue = (64, 162, 246, 255)
+    blue_sh = (42, 118, 202, 255)
+
+    dx, dy = _draw_duck_body(c, state, yellow, yellow_hi, yellow_sh, lashes=False)
+    # Little blue backwards cap & bowtie
+    c.rect(12 + dx, 5 + dy, 9, 3, blue)
+    c.rect(19 + dx, 7 + dy, 4, 2, blue_sh)
+    c.rect(13 + dx, 19 + dy, 6, 2, blue)
+    c.rect(15 + dx, 19 + dy, 2, 2, blue_sh)
+    c.outline(DARK)
+    return c.img
+
+
+# 25. Daisy (Snowy White Duck with Pink Head Bow & Necklace)
+def draw_duck_daisy(state: str) -> Image.Image:
+    c = PixelCanvas()
+    white = (255, 250, 242, 255)
+    shade = (234, 222, 212, 255)
+    pink = (255, 112, 178, 255)
+    pink_hi = (255, 182, 216, 255)
+
+    dx, dy = _draw_duck_body(c, state, white, WHITE, shade, lashes=True)
+    # Cute pink ribbon bow on head + pink necklace!
+    c.rect(12 + dx, 4 + dy, 8, 3, pink)
+    c.rect(15 + dx, 5 + dy, 2, 2, pink_hi)
+    c.rect(11 + dx, 19 + dy, 10, 2, pink)
+    c.rect(15 + dx, 20 + dy, 2, 2, pink_hi)
+    c.outline(DARK)
+    return c.img
+
+
+def _draw_bunny_base(
+    c: PixelCanvas,
+    state: str,
+    fur: Tuple[int, int, int, int],
+    fur_sh: Tuple[int, int, int, int],
+    inner: Tuple[int, int, int, int],
+) -> Tuple[int, int]:
+    """Shared bouncy long-eared pixel bunny silhouette."""
+    dx, dy = _state_offsets(state)
+
+    if state == "hype":
+        c.rect(9 + dx, 2 + dy, 4, 9, fur)
+        c.rect(19 + dx, 2 + dy, 4, 9, fur)
+        c.rect(10 + dx, 4 + dy, 2, 6, inner)
+        c.rect(20 + dx, 4 + dy, 2, 6, inner)
+    elif state == "groove_left":
+        c.rect(6 + dx, 4 + dy, 4, 7, fur)
+        c.rect(7 + dx, 5 + dy, 2, 5, inner)
+        c.rect(19 + dx, 4 + dy, 4, 8, fur)
+        c.rect(20 + dx, 6 + dy, 2, 5, inner)
+    elif state == "groove_right":
+        c.rect(9 + dx, 4 + dy, 4, 8, fur)
+        c.rect(10 + dx, 6 + dy, 2, 5, inner)
+        c.rect(22 + dx, 4 + dy, 4, 7, fur)
+        c.rect(23 + dx, 5 + dy, 2, 5, inner)
+    elif state == "sleep":
+        c.rect(5 + dx, 12 + dy, 5, 4, fur)
+        c.rect(22 + dx, 12 + dy, 5, 4, fur)
+    else:
+        c.rect(10 + dx, 3 + dy, 4, 8, fur)
+        c.rect(18 + dx, 3 + dy, 4, 8, fur)
+        c.rect(11 + dx, 5 + dy, 2, 5, inner)
+        c.rect(19 + dx, 5 + dy, 2, 5, inner)
+
+    c.ellipse(23 + dx, 24 + dy, 2.8, 2.8, fur)
+    c.rounded_box(10 + dx, 19 + dy, 12, 9, fur)
+    c.rect(11 + dx, 26 + dy, 10, 2, fur_sh)
+    c.rect(11 + dx, 27 + dy, 3, 2, fur)
+    c.rect(18 + dx, 27 + dy, 3, 2, fur)
+    c.rounded_box(9 + dx, 10 + dy, 14, 10, fur)
+    return dx, dy
+
+
+# 26. Lino (Warm Cocoa-Grey Bunny with Blue Overalls)
+def draw_bunny_lino(state: str) -> Image.Image:
+    c = PixelCanvas()
+    fur = (188, 166, 152, 255)
+    fur_sh = (150, 128, 116, 255)
+    inner = (242, 184, 184, 255)
+    blue = (64, 162, 246, 255)
+    blue_sh = (42, 118, 202, 255)
+
+    dx, dy = _draw_bunny_base(c, state, fur, fur_sh, inner)
+
+    # Cute blue overalls + scarf
+    c.rect(11 + dx, 20 + dy, 10, 2, blue)
+    c.rect(12 + dx, 22 + dy, 2, 5, blue_sh)
+    c.rect(18 + dx, 22 + dy, 2, 5, blue_sh)
+    c.rect(11 + dx, 24 + dy, 10, 3, blue_sh)
+    c.dot(13 + dx, 24 + dy, STAR_GOLD)
+    c.dot(18 + dx, 24 + dy, STAR_GOLD)
+
+    _draw_standard_eyes(c, 11 + dx, 19 + dx, 13 + dy, state)
+    c.rect(10 + dx, 16 + dy, 2, 1, inner)
+    c.rect(20 + dx, 16 + dy, 2, 1, inner)
+    c.rect(15 + dx, 15 + dy, 2, 1, inner)
+    if state == "hype":
+        c.rect(15 + dx, 17 + dy, 2, 2, (242, 112, 134, 255))
+
+    c.outline(DARK)
+    return c.img
+
+
+# 27. Lily (Snowy White Bunny with Pink Ear Bow, Dress & Eyelashes)
+def draw_bunny_lily(state: str) -> Image.Image:
+    c = PixelCanvas()
+    fur = (255, 248, 252, 255)
+    fur_sh = (232, 214, 228, 255)
+    inner = (255, 164, 204, 255)
+    pink = (255, 110, 178, 255)
+    pink_hi = (255, 186, 222, 255)
+
+    dx, dy = _draw_bunny_base(c, state, fur, fur_sh, inner)
+
+    # Cute pink ribbon bow on ear + pink dress!
+    c.rect(18 + dx, 7 + dy, 5, 3, pink)
+    c.dot(20 + dx, 8 + dy, pink_hi)
+    c.rounded_box(10 + dx, 20 + dy, 12, 6, pink)
+    c.rect(11 + dx, 24 + dy, 10, 2, pink_hi)
+
+    _draw_standard_eyes(c, 11 + dx, 19 + dx, 13 + dy, state)
+    if state not in ("blink", "sleep"):
+        c.dot(10 + dx, 13 + dy, DARK)
+        c.dot(21 + dx, 13 + dy, DARK)
+
+    c.rect(10 + dx, 16 + dy, 2, 1, inner)
+    c.rect(20 + dx, 16 + dy, 2, 1, inner)
+    c.rect(15 + dx, 15 + dy, 2, 1, inner)
+    if state == "hype":
+        c.rect(15 + dx, 17 + dy, 2, 2, pink)
+
+    c.outline(DARK)
+    return c.img
+
+
 EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "frog_bass": ("Kero Bass", draw_frog_bass),
     "ghost_lofi": ("Boo Lo-Fi", draw_ghost_lofi),
@@ -1208,4 +1597,10 @@ EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "star_spark": ("Nova Spark", draw_star_spark),
     "cassette_retro": ("K7 Retro", draw_cassette_retro),
     "coin_coin": ("Coin-Coin", draw_coin_coin),
+    "cat_felix": ("Félix", draw_cat_felix),
+    "cat_mimi": ("Mimi", draw_cat_mimi),
+    "duck_loulou": ("Loulou", draw_duck_loulou),
+    "duck_daisy": ("Daisy", draw_duck_daisy),
+    "bunny_lino": ("Lino", draw_bunny_lino),
+    "bunny_lily": ("Lily", draw_bunny_lily),
 }
