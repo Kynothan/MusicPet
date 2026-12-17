@@ -91,6 +91,7 @@ class SettingsPage:
         self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
         self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through: OFF")
         self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), "Topmost: ON")
+        self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), "Bureau OBS: ON")
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), "Mascotte...")
         self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Perso")
@@ -228,6 +229,11 @@ class SettingsPage:
                 callbacks["on_toggle_topmost"]()
                 return True
 
+            # Bureau OBS visibility toggle (omits WS_EX_TOOLWINDOW so OBS sees each pet window)
+            if self._btn_obs_bureau.hit(pos):
+                callbacks["on_toggle_obs_bureau"]()
+                return True
+
             # Pet selector tabs
             for idx, btn in self._pet_tabs:
                 if btn.hit(pos):
@@ -326,9 +332,9 @@ class SettingsPage:
         self._btn_fps = Button(pygame.Rect(w - 132, 66, 96, 28), f"{settings.frame_rate} fps")
         self._btn_fps.draw(surface, f_bold, mouse_pos)
 
-        # Row 2 inside global card: Click-Through + Always on Top + Hotkey note
+        # Row 2 inside global card: Click-Through + Always on Top + Bureau OBS
         self._btn_click_through = Button(
-            pygame.Rect(36, 104, 194, 28),
+            pygame.Rect(36, 104, 174, 28),
             f"Click-Through : {'ON' if settings.click_through else 'OFF'}",
             active=settings.click_through,
             accent=(196, 62, 148),
@@ -336,17 +342,25 @@ class SettingsPage:
         self._btn_click_through.draw(surface, f_sm_b, mouse_pos)
 
         self._btn_topmost = Button(
-            pygame.Rect(240, 104, 170, 28),
-            f"Always on Top : {'ON' if settings.always_on_top else 'OFF'}",
+            pygame.Rect(218, 104, 152, 28),
+            f"Topmost : {'ON' if settings.always_on_top else 'OFF'}",
             active=settings.always_on_top,
             accent=(44, 128, 152),
         )
         self._btn_topmost.draw(surface, f_sm_b, mouse_pos)
 
-        hk_max_w = max(80, g_card.right - 14 - 420)
-        hk_str = truncate_text(f_sm, "Bureau : Ctrl+Alt+C (Click-Through) • Ctrl+Alt+T (Retour)", hk_max_w)
+        self._btn_obs_bureau = Button(
+            pygame.Rect(378, 104, 156, 28),
+            f"Bureau OBS : {'ON' if settings.obs_visible_bureau else 'OFF'}",
+            active=settings.obs_visible_bureau,
+            accent=(34, 156, 84),
+        )
+        self._btn_obs_bureau.draw(surface, f_sm_b, mouse_pos)
+
+        hk_max_w = max(80, g_card.right - 14 - 544)
+        hk_str = truncate_text(f_sm, "Ctrl+Alt+C (Click-Through) • Ctrl+Alt+T (Bureau)", hk_max_w)
         hk_txt = f_sm.render(hk_str, True, TEXT_MUTED)
-        surface.blit(hk_txt, (420, 111))
+        surface.blit(hk_txt, (544, 111))
 
         # ---- Pet Selector Tabs ----
         self._pet_tabs = []

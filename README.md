@@ -114,6 +114,20 @@ Utilise le bouton **`↻`** à droite de la barre Source pour rafraîchir la lis
   - **`Ctrl + Alt + C`** : réactiver / désactiver le Click-Through
   - **`Ctrl + Alt + T`** : quitter / activer le Mode Bureau
 
+### 4. Utiliser MusicPet dans OBS Studio
+
+Deux méthodes au choix :
+
+- **Méthode 1 — Mode OBS dédié (recommandé, 100 % compatible toutes versions OBS)** :
+  1. Clique sur le bouton **`OBS`** (ou touche **`O`**) dans MusicPet : la fenêtre passe sans interface sur un fond uni (**Vert `#00FF00`** par défaut ; appuie sur **`B`** pour alterner *Vert / Bleu / Magenta / Sombre* si ta mascotte est verte !).
+  2. Dans OBS Studio : **Sources → `+` → Capture de fenêtre** → sélectionne **`[python.exe]: MusicPet - Capture OBS`**.
+  3. Ajoute un filtre **Clé chromatique (Chroma Key)** sur la source → transparence propre sans aucun bouton ! *(Clic droit ou `O` pour quitter le Mode OBS).*
+
+- **Méthode 2 — Capturer chaque pet individuellement en Mode Bureau** :
+  1. Vérifie que **`Bureau OBS : ON`** est actif dans **Réglages (`S`)** (activé par défaut — retire le drapeau Windows `WS_EX_TOOLWINDOW` qu'OBS ignore).
+  2. Passe en **Mode Bureau (`T`)**.
+  3. Dans OBS Studio : **Capture de fenêtre** → chaque pet apparaît séparément sous le nom **`MusicPet - Pet 1 (Basses)`**, **`MusicPet - Pet 2 (Mids)`**, etc. (choisis la méthode de capture **Windows 10 (1903 et ultérieures)**).
+
 ---
 
 ## Les 23 mascottes intégrées & Sprites personnalisés
@@ -218,6 +232,7 @@ Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux rep
 | `V` | Afficher / masquer l'égaliseur et les particules |
 | `D` | Activer / désactiver le **Mode Démo (124 BPM)** |
 | `C` | Activer / désactiver **Click-Through** |
+| `O` | Activer / quitter le **Mode OBS** (fond vert sans interface ; `B` change la couleur du fond) |
 | `T` | Activer / quitter le **Mode Bureau** |
 | `Échap` | Fermer la fenêtre modale / Réglages / quitter |
 | **`Ctrl + Alt + C`** *(global)* | Activer / désactiver **Click-Through** depuis n'importe quelle application |

@@ -531,19 +531,26 @@ class DesktopPetManager:
         y: int,
         image_size: int,
         click_through: bool,
+        title: str = "",
+        obs_visible: bool = True,
     ) -> Optional[DesktopPetWindow]:
         if not self._register_class():
             return None
 
         w, h = self.canvas_size_for_pet(image_size)
-        ex_style = WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW
+        # Note: OBS Studio's Window Capture ignores windows with WS_EX_TOOLWINDOW.
+        # Omit WS_EX_TOOLWINDOW when obs_visible=True so OBS lists each pet cleanly!
+        ex_style = WS_EX_LAYERED | WS_EX_TOPMOST
+        if not obs_visible:
+            ex_style |= WS_EX_TOOLWINDOW
         if click_through:
             ex_style |= WS_EX_TRANSPARENT
 
+        win_title = title or f"MusicPet - Pet {pet_idx + 1}"
         hwnd = _user32.CreateWindowExW(
             ex_style,
             self.CLASS_NAME,
-            f"MusicPet_{pet_idx}",
+            win_title,
             WS_POPUP | WS_VISIBLE,
             int(x),
             int(y),

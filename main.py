@@ -90,6 +90,14 @@ class MusicPetApp:
         self.settings = AppSettings.load(self.settings_path)
         self.stage_size: Tuple[int, int] = DEFAULT_STAGE_SIZE
         self.transparent_mode = False
+        self.obs_mode = False
+        self.obs_bg_index = 0
+        self.obs_bg_options = [
+            ("Fond Vert", (0, 255, 0)),
+            ("Fond Bleu", (0, 0, 255)),
+            ("Fond Magenta", (255, 0, 255)),
+            ("Fond Sombre", (14, 15, 30)),
+        ]
         self.in_settings_page = False
         self.running = True
 
@@ -138,6 +146,7 @@ class MusicPetApp:
         self.btn_settings = Button(pygame.Rect(0, 0, 10, 10), "Réglages")
         self.btn_pin = Button(pygame.Rect(0, 0, 10, 10), "Épinglé", accent=(44, 128, 152))
         self.btn_demo = Button(pygame.Rect(0, 0, 10, 10), "Démo", accent=(196, 62, 148))
+        self.btn_obs = Button(pygame.Rect(0, 0, 10, 10), "OBS", accent=(34, 156, 84))
         self.btn_bureau = Button(pygame.Rect(0, 0, 10, 10), "Bureau")
         self.btn_source = Button(pygame.Rect(0, 0, 10, 10), "Source audio...")
         self.btn_refresh = Button(pygame.Rect(0, 0, 10, 10), "")
@@ -213,10 +222,11 @@ class MusicPetApp:
         inner_w = w - 68
 
         # Header pills right-aligned
-        self.btn_bureau.rect = pygame.Rect(w - 96, 16, 76, 30)
-        self.btn_demo.rect = pygame.Rect(self.btn_bureau.rect.left - 78, 16, 70, 30)
-        self.btn_pin.rect = pygame.Rect(self.btn_demo.rect.left - 82, 16, 74, 30)
-        self.btn_settings.rect = pygame.Rect(self.btn_pin.rect.left - 92, 16, 84, 30)
+        self.btn_bureau.rect = pygame.Rect(w - 94, 16, 74, 30)
+        self.btn_obs.rect = pygame.Rect(self.btn_bureau.rect.left - 62, 16, 54, 30)
+        self.btn_demo.rect = pygame.Rect(self.btn_obs.rect.left - 74, 16, 66, 30)
+        self.btn_pin.rect = pygame.Rect(self.btn_demo.rect.left - 80, 16, 72, 30)
+        self.btn_settings.rect = pygame.Rect(self.btn_pin.rect.left - 90, 16, 82, 30)
 
         # Row 1: Source + Refresh
         self.btn_refresh.rect = pygame.Rect(inner_x + inner_w - 34, dock_top + 16, 34, 34)
@@ -372,8 +382,32 @@ class MusicPetApp:
                 cfg.bureau_x = int(clamp(cx - cw // 2, 10, max(10, scr_w - cw - 10)))
                 cfg.bureau_y = int(clamp(scr_h - ch - 46, 10, max(10, scr_h - ch - 10)))
 
+    def toggle_obs_mode(self) -> None:
+        if self.transparent_mode:
+            self.toggle_transparent_mode()
+        self.obs_mode = not self.obs_mode
+        self.in_settings_page = False
+        self.dropdown.close()
+        self.gallery.close()
+        self._dragging_pet_idx = None
+        self._resizing_pet_idx = None
+        if self.obs_mode:
+            pygame.display.set_caption("MusicPet - Capture OBS")
+            bg_name, _ = self.obs_bg_options[self.obs_bg_index]
+            self._notify(f"Mode OBS ({bg_name}) • [B] Changer fond • [O/Clic droit] Quitter", 3.2)
+        else:
+            pygame.display.set_caption("MusicPet — Compagnons 2D Réactifs à la Musique")
+            self._notify("Retour au mode Scène", 1.8)
+
+    def toggle_obs_visible_bureau(self) -> None:
+        self.settings.obs_visible_bureau = not self.settings.obs_visible_bureau
+        self._save_settings()
+        state = "ON (visible dans Capture de fenêtre OBS)" if self.settings.obs_visible_bureau else "OFF (masqué de la barre des tâches)"
+        self._notify(f"Bureau OBS : {state}", 2.6)
+
     def toggle_transparent_mode(self) -> None:
         self.transparent_mode = not self.transparent_mode
+        self.obs_mode = False
         self.in_settings_page = False
         self.dropdown.close()
         self.gallery.close()
@@ -393,6 +427,8 @@ class MusicPetApp:
                     cfg.bureau_y or 100,
                     cfg.image_size,
                     self.settings.click_through,
+                    title=f"MusicPet - Pet {pet_idx + 1} ({cfg.name})",
+                    obs_visible=self.settings.obs_visible_bureau,
                 )
                 if win is not None:
                     created_any = True
@@ -405,6 +441,7 @@ class MusicPetApp:
         else:
             self.desktop_pets.close_all()
             set_stage_window_visible(True)
+            pygame.display.set_caption("MusicPet — Compagnons 2D Réactifs à la Musique")
             set_always_on_top(self.settings.always_on_top)
             self._layout_stage_buttons()
             self._notify("Retour au mode Scène")
@@ -452,6 +489,7 @@ class MusicPetApp:
             "on_set_num_pets": self._set_num_pets,
             "on_toggle_click_through": self.toggle_click_through,
             "on_toggle_topmost": self.toggle_always_on_top,
+            "on_toggle_obs_bureau": self.toggle_obs_visible_bureau,
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
             "on_pick_custom": lambda: self._assign_mascot_to_pet(self.selected_pet_idx, "custom"),
@@ -561,10 +599,18 @@ class MusicPetApp:
                 if event.key == pygame.K_ESCAPE:
                     if self.dropdown.is_open:
                         self.dropdown.close()
+                    elif self.obs_mode:
+                        self.toggle_obs_mode()
                     elif self.transparent_mode:
                         self.toggle_transparent_mode()
                     else:
                         self.running = False
+                elif event.key == pygame.K_o:
+                    self.toggle_obs_mode()
+                elif event.key == pygame.K_b and self.obs_mode:
+                    self.obs_bg_index = (self.obs_bg_index + 1) % len(self.obs_bg_options)
+                    bg_name, _ = self.obs_bg_options[self.obs_bg_index]
+                    self._notify(f"OBS : {bg_name}", 1.5)
                 elif event.key == pygame.K_t:
                     self.toggle_transparent_mode()
                 elif event.key == pygame.K_s and not self.transparent_mode:
@@ -604,10 +650,16 @@ class MusicPetApp:
                     self.dropdown.handle_click(event.pos, self._select_audio_device)
                 continue
 
-            # Mouse wheel over a pet on stage resizes it smoothly!
+            # Right-click exits Mode OBS cleanly back to Stage
+            if self.obs_mode and event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+                self.toggle_obs_mode()
+                continue
+
+            # Mouse wheel over a pet on stage (or in Mode OBS) resizes it smoothly!
             if event.type == pygame.MOUSEWHEEL:
                 mpos = pygame.mouse.get_pos()
-                if self._stage_area_rect().collidepoint(mpos) and self.pet_rects:
+                area = self.screen.get_rect() if self.obs_mode else self._stage_area_rect()
+                if area.collidepoint(mpos) and self.pet_rects:
                     target = self._nearest_pet_to_point(mpos)
                     self.selected_pet_idx = target
                     self._resize_pet(target, 16 if event.y > 0 else -16)
@@ -633,7 +685,7 @@ class MusicPetApp:
                     cfg.image_size = int(clamp(self._resize_start_size + dy * 2, 64, 1024))
                     continue
                 if self._dragging_pet_idx is not None:
-                    stage = self._stage_area_rect()
+                    stage = self.screen.get_rect() if self.obs_mode else self._stage_area_rect()
                     cfg = self.settings.pets[self._dragging_pet_idx]
                     cfg.pos_x_rel = clamp((event.pos[0] - stage.left) / max(1, stage.width), 0.06, 0.94)
                     cfg.pos_y_rel = clamp((event.pos[1] - stage.top) / max(1, stage.height), 0.25, 0.95)
@@ -642,12 +694,22 @@ class MusicPetApp:
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 pos = event.pos
+                if self.obs_mode:
+                    for idx in range(len(self.pet_rects) - 1, -1, -1):
+                        if self.pet_rects[idx].collidepoint(pos):
+                            self.selected_pet_idx = idx
+                            self._dragging_pet_idx = idx
+                            self._dragging_pet_moved = False
+                            break
+                    continue
                 if self.btn_settings.hit(pos):
                     self.in_settings_page = True
                 elif self.btn_pin.hit(pos):
                     self.toggle_always_on_top()
                 elif self.btn_demo.hit(pos):
                     self._toggle_demo()
+                elif self.btn_obs.hit(pos):
+                    self.toggle_obs_mode()
                 elif self.btn_bureau.hit(pos):
                     self.toggle_transparent_mode()
                 elif self.btn_source.hit(pos):
@@ -764,6 +826,8 @@ class MusicPetApp:
         self.btn_pin.draw(self.screen, self.fonts["bold"], mouse_pos)
         self.btn_demo.active = self.audio.demo_mode
         self.btn_demo.draw(self.screen, self.fonts["bold"], mouse_pos)
+        self.btn_obs.active = self.obs_mode
+        self.btn_obs.draw(self.screen, self.fonts["bold"], mouse_pos)
         self.btn_bureau.draw(self.screen, self.fonts["bold"], mouse_pos)
 
         # Draw all active pets (1..6) at their drag-and-drop anchors!
@@ -915,6 +979,43 @@ class MusicPetApp:
             mouse_pos,
         )
 
+    def _draw_obs_stage(self, audio: AudioFrame) -> None:
+        """Clean UI-free Chroma Key / OBS Window Capture mode (press B for Green/Blue/Magenta/Dark)."""
+        w, h = self.stage_size
+        _, bg_col = self.obs_bg_options[self.obs_bg_index]
+        self.screen.fill(bg_col)
+        self.pet_rects = []
+
+        for i, cfg in enumerate(self.settings.pets):
+            sig = audio.pet_signals[i] if i < len(audio.pet_signals) else PetAudioSignal()
+            ax = int(cfg.pos_x_rel * w)
+            ay = int(cfg.pos_y_rel * h)
+            if cfg.visible:
+                r = self.animators[i].draw(
+                    self.screen,
+                    anchor_x=ax,
+                    ground_y=ay,
+                    cfg=cfg,
+                    sig=sig,
+                    show_effects=self.settings.show_visualizer,
+                    transparent_mode=True,
+                    selected=False,
+                )
+                self.pet_rects.append(r)
+            else:
+                self.pet_rects.append(pygame.Rect(0, 0, 0, 0))
+
+        # Brief fade-out hint toast only right after entering OBS mode (disappears completely for clean capture!)
+        if self.toast_timer > 0.0 and self.toast_text:
+            alpha = min(220, int(220 * min(1.0, self.toast_timer * 2.0)))
+            msg = truncate_text(self.fonts["small"], self.toast_text, w - 80)
+            tw, th = self.fonts["small"].size(msg)
+            toast_surf = pygame.Surface((tw + 24, th + 10), pygame.SRCALPHA)
+            pygame.draw.rect(toast_surf, (18, 20, 40, alpha), toast_surf.get_rect(), border_radius=10)
+            txt = self.fonts["small"].render(msg, True, TEXT_MAIN)
+            toast_surf.blit(txt, (12, 5))
+            self.screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 16)))
+
     def _draw_transparent_pets(self, audio: AudioFrame) -> None:
         for pet_idx, win in list(self.desktop_pets.windows.items()):
             if pet_idx >= len(self.settings.pets):
@@ -952,6 +1053,9 @@ class MusicPetApp:
 
                 if self.transparent_mode:
                     self._draw_transparent_pets(audio_frame)
+                elif self.obs_mode:
+                    self._draw_obs_stage(audio_frame)
+                    pygame.display.flip()
                 elif self.in_settings_page:
                     sel_sig = (
                         audio_frame.pet_signals[self.selected_pet_idx]

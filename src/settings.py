@@ -174,6 +174,7 @@ class AppSettings:
     always_on_top: bool = True
     click_through: bool = False
     show_visualizer: bool = True
+    obs_visible_bureau: bool = True
     pets: List[PetConfig] = field(default_factory=lambda: make_default_pets(3))
 
     def sanitize(self) -> None:
@@ -234,6 +235,7 @@ class AppSettings:
                 always_on_top=bool(raw.get("always_on_top", True)),
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),
+                obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
                 pets=pets if pets else make_default_pets(3),
             )
             settings.sanitize()
