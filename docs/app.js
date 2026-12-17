@@ -24,6 +24,7 @@ const MASCOTS = [
   { key: "boba_swing", name: "Boba Swing", tag: "Bubble Tea" },
   { key: "star_spark", name: "Nova Spark", tag: "Étoile" },
   { key: "cassette_retro", name: "K7 Retro", tag: "Cassette 80s" },
+  { key: "coin_coin", name: "Coin-Coin", tag: "Canard Bec Animé" },
 ];
 
 const FRAME_SIZE = 32;

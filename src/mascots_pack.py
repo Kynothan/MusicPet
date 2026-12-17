@@ -1096,6 +1096,96 @@ def draw_cassette_retro(state: str) -> Image.Image:
     return c.img
 
 
+# 21. Coin-Coin (Classic Cute Pixel Duck with Opening/Closing Quacking Beak!)
+def draw_coin_coin(state: str) -> Image.Image:
+    c = PixelCanvas()
+    dx, dy = _state_offsets(state)
+    white = (255, 250, 236, 255)
+    shade = (232, 222, 198, 255)
+    beak = (255, 148, 38, 255)
+    beak_sh = (218, 102, 22, 255)
+    mouth_in = (232, 68, 96, 255)
+    tongue = (255, 134, 158, 255)
+    blush = (255, 142, 174, 255)
+    eye = (30, 24, 42, 255)
+
+    # Tail
+    c.rect(22 + dx, 21 + dy, 4, 3, white)
+    c.rect(24 + dx, 19 + dy, 3, 2, WHITE)
+
+    # Plump duck body
+    c.ellipse(16 + dx, 22 + dy, 8.2, 5.6, white)
+    c.rect(10 + dx, 24 + dy, 12, 3, shade)
+
+    # Flapping wings
+    if state == "hype":
+        c.rect(4 + dx, 15 + dy, 5, 4, white)
+        c.rect(23 + dx, 15 + dy, 5, 4, white)
+    elif state == "groove_left":
+        c.rect(4 + dx, 17 + dy, 5, 4, white)
+        c.rect(23 + dx, 21 + dy, 3, 4, shade)
+    elif state == "groove_right":
+        c.rect(6 + dx, 21 + dy, 3, 4, shade)
+        c.rect(23 + dx, 17 + dy, 5, 4, white)
+    else:
+        c.rect(7 + dx, 20 + dy, 3, 5, shade)
+        c.rect(22 + dx, 20 + dy, 3, 5, shade)
+
+    # Orange webbed feet
+    c.rect(11 + dx, 27 + dy, 4, 2, beak)
+    c.rect(17 + dx, 27 + dy, 4, 2, beak)
+
+    # Round head + top feather tuft
+    c.ellipse(16 + dx, 12.5 + dy, 7.2, 6.2, white)
+    c.rect(13 + dx, 7 + dy, 5, 2, WHITE)
+    c.rect(14 + dx, 4 + dy, 2, 3, white)
+    c.rect(16 + dx, 5 + dy, 2, 2, WHITE)
+
+    # Expressive eyes
+    if state == "blink":
+        c.rect(11 + dx, 12 + dy, 3, 1, eye)
+        c.rect(18 + dx, 12 + dy, 3, 1, eye)
+    elif state == "sleep":
+        c.rect(11 + dx, 12 + dy, 3, 1, eye)
+        c.dot(12 + dx, 13 + dy, eye)
+        c.rect(18 + dx, 12 + dy, 3, 1, eye)
+        c.dot(19 + dx, 13 + dy, eye)
+    elif state == "hype":
+        c.rect(11 + dx, 10 + dy, 3, 3, eye)
+        c.rect(18 + dx, 10 + dy, 3, 3, eye)
+        c.dot(12 + dx, 11 + dy, STAR_GOLD)
+        c.dot(19 + dx, 11 + dy, STAR_GOLD)
+        c.dot(11 + dx, 10 + dy, WHITE)
+        c.dot(18 + dx, 10 + dy, WHITE)
+    else:
+        c.rect(11 + dx, 10 + dy, 2, 3, eye)
+        c.rect(19 + dx, 10 + dy, 2, 3, eye)
+        c.dot(11 + dx, 10 + dy, WHITE)
+        c.dot(19 + dx, 10 + dy, WHITE)
+
+    c.rect(9 + dx, 14 + dy, 2, 1, blush)
+    c.rect(21 + dx, 14 + dy, 2, 1, blush)
+
+    # Opening & closing orange duck beak!
+    by = 14 + dy
+    if state == "groove_left":
+        c.rect(13 + dx, by - 1, 6, 2, beak)
+        c.rect(14 + dx, by + 1, 4, 2, mouth_in)
+        c.rect(15 + dx, by + 2, 2, 1, tongue)
+        c.rect(13 + dx, by + 3, 6, 1, beak_sh)
+    elif state == "hype":
+        c.rect(12 + dx, by - 2, 8, 2, beak)
+        c.rect(13 + dx, by, 6, 3, mouth_in)
+        c.rect(14 + dx, by + 1, 4, 2, tongue)
+        c.rect(12 + dx, by + 3, 8, 2, beak_sh)
+    else:
+        c.rounded_box(13 + dx, by, 6, 3, beak)
+        c.rect(14 + dx, by + 2, 4, 1, beak_sh)
+
+    c.outline(DARK)
+    return c.img
+
+
 EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "frog_bass": ("Kero Bass", draw_frog_bass),
     "ghost_lofi": ("Boo Lo-Fi", draw_ghost_lofi),
@@ -1117,4 +1207,5 @@ EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "boba_swing": ("Boba Swing", draw_boba_swing),
     "star_spark": ("Nova Spark", draw_star_spark),
     "cassette_retro": ("K7 Retro", draw_cassette_retro),
+    "coin_coin": ("Coin-Coin", draw_coin_coin),
 }
