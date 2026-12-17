@@ -56,7 +56,7 @@
 ### Prérequis
 
 - **Windows 10 / 11** (64 bits recommandé pour le Mode Bureau et WASAPI Loopback)
-- **Python 3.10+** (testé avec Python 3.12)
+- **Python 3.10 à 3.15** (wheels précompilés disponibles pour toutes ces versions via `pygame-ce`)
 
 ### Installer les dépendances
 
@@ -65,7 +65,7 @@ pip install -r requirements.txt
 ```
 
 Dépendances installées :
-- `pygame` — rendu 2D, animations, particules et interface
+- `pygame-ce` — Pygame Community Edition (compatible Python 3.10–3.15, rendu 2D, animations et interface)
 - `pyaudiowpatch` — capture audio Windows WASAPI (Loopback + entrées)
 - `numpy` — FFT temps réel, filtrage par bande et pré-multiplication alpha BGRA
 - `Pillow` — génération des spritesheets pixel-art et chargement PNG/GIF animés
@@ -261,5 +261,7 @@ D:\MusicPet\
   - Appuie sur **`Ctrl + Alt + C`** pour désactiver le Click-Through, ou **`Ctrl + Alt + T`** pour revenir immédiatement en Mode Scène.
 - **Un pet est parti hors de l'écran :**
   - Reviens en Mode Scène (`Ctrl + Alt + T`), ouvre **`Réglages`** (`S`) et clique sur **`Recentrer les pets`**.
+- **Erreur `Failed to build 'pygame'` sur Python 3.14 / 3.15 :**
+  - Le projet utilise **`pygame-ce`** (Pygame Community Edition) qui fournit des wheels précompilés jusqu'à Python 3.15. Fais simplement `git pull` puis `pip install -r requirements.txt` (si l'ancien `pygame` était déjà installé, lance `pip uninstall -y pygame && pip install -r requirements.txt`).
 - **Erreur au lancement sur `pyaudiowpatch` :**
   - Réinstalle les dépendances avec `pip install -r requirements.txt` (sur Windows, `pyaudiowpatch` s'installe directement via wheel précompilé).
