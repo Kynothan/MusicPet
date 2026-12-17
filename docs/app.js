@@ -25,6 +25,12 @@ const MASCOTS = [
   { key: "star_spark", name: "Nova Spark", tag: "Étoile" },
   { key: "cassette_retro", name: "K7 Retro", tag: "Cassette 80s" },
   { key: "coin_coin", name: "Coin-Coin", tag: "Canard Bec Animé" },
+  { key: "cat_felix", name: "Félix", tag: "Chat Roux" },
+  { key: "cat_mimi", name: "Mimi", tag: "Chat Calico" },
+  { key: "duck_loulou", name: "Loulou", tag: "Canard Jaune" },
+  { key: "duck_daisy", name: "Daisy", tag: "Canard Blanc" },
+  { key: "bunny_lino", name: "Lino", tag: "Lapin Brun" },
+  { key: "bunny_lily", name: "Lily", tag: "Lapin Blanc" },
 ];
 
 const FRAME_SIZE = 32;
