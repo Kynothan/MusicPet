@@ -70,6 +70,12 @@ class PetConfig:
     visible: bool = True
     color: Tuple[int, int, int] = (255, 98, 190)
 
+    # Per-pet audio source (used when AppSettings.audio_mode == "per_pet")
+    # source_kind: "global" | "window" | "device" | "demo"
+    source_kind: str = "global"
+    source_id: str = ""               # exe name (e.g. "discord.exe") or device name
+    source_label: str = ""            # human-readable label shown in UI
+
     # Frequency band (Hz)
     freq_min: float = 20.0
     freq_max: float = 165.0
@@ -115,6 +121,8 @@ class PetConfig:
         self.timing_offset_ms = clamp(float(self.timing_offset_ms), -500.0, 500.0)
         self.pos_x_rel = clamp(float(self.pos_x_rel), 0.06, 0.94)
         self.pos_y_rel = clamp(float(self.pos_y_rel), 0.22, 0.96)
+        if self.source_kind not in ("global", "window", "device", "demo"):
+            self.source_kind = "global"
         if self.bureau_x is not None:
             self.bureau_x = int(self.bureau_x)
         if self.bureau_y is not None:
@@ -175,10 +183,13 @@ class AppSettings:
     click_through: bool = False
     show_visualizer: bool = True
     obs_visible_bureau: bool = True
+    audio_mode: str = "global"        # "global" (1 shared source) | "per_pet" (source per pet)
     pets: List[PetConfig] = field(default_factory=lambda: make_default_pets(3))
 
     def sanitize(self) -> None:
         self.num_pets = int(clamp(self.num_pets, 1, 6))
+        if self.audio_mode not in ("global", "per_pet"):
+            self.audio_mode = "global"
         if self.frame_rate not in FRAME_RATE_OPTIONS:
             # Snap to nearest supported frame rate
             self.frame_rate = min(FRAME_RATE_OPTIONS, key=lambda r: abs(r - int(self.frame_rate)))
@@ -236,6 +247,7 @@ class AppSettings:
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),
                 obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
+                audio_mode=str(raw.get("audio_mode", "global")),
                 pets=pets if pets else make_default_pets(3),
             )
             settings.sanitize()

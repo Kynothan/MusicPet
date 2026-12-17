@@ -83,13 +83,19 @@ python main.py
 
 ## Sources audio prises en charge
 
-Clique sur la barre **Source** (en bas du mode Scène) pour ouvrir la liste des périphériques détectés :
+Clique sur la barre **Source** (en bas du mode Scène) pour choisir entre **2 modes** :
 
-- **`[Audio PC] ...`** (*WASAPI Loopback*) : capture directement ce qui sort sur tes haut-parleurs, ton casque, ton écran ou ta carte son. Sélectionné automatiquement par défaut au démarrage.
+### 1. Mode Global (1 source pour tous les pets)
+- **`[Audio PC] ...`** (*WASAPI Loopback*) : capture directement ce qui sort sur tes haut-parleurs, ton casque, ton écran ou ta carte son. Tous les pets partagent ce flux et réagissent chacun sur sa plage de fréquences (`Freq min / Freq max`).
 - **`[Entrée] ...`** : capture un microphone ou une entrée ligne / instrument.
-- **`[Démo] Groove synthétique 124 BPM`** (ou bouton **`Démo`** / touche `D`) : génère un rythme de test multi-bandes (kick dans les basses, snare/accords dans les mids, hi-hats dans les aigus) pour tester et régler tes pets sans lancer de musique.
+- **`[Démo] Groove synthétique 124 BPM`** (touche `D`) : rythme de test multi-bandes.
 
-Utilise le bouton **`↻`** à droite de la barre Source pour rafraîchir la liste si tu branches un casque ou une enceinte Bluetooth après le lancement.
+### 2. Mode Source / Pet (Fenêtres WASAPI Process Loopback)
+- Assigne une **source audio indépendante à chaque pet** directement depuis les onglets `Pet 1 .. Pet N` du menu Source :
+  - **`[Fenêtre • Audio] ...` / `[Fenêtre] ...`** : capture le **vrai flux PCM isolé** d'une application Windows précise (**Spotify**, **Discord**, **Chrome**, un jeu...) via l'API native Windows 10/11 **WASAPI Process Loopback** (`VAD\Process_Loopback`) — avec **FFT complet** et sans câble virtuel !
+  - **`[Audio PC]` / `[Entrée]`** : tu peux aussi combiner une fenêtre pour Pet 1, ton micro pour Pet 2, et le son global pour Pet 3 !
+
+Utilise le bouton **`Rafraîchir`** (ou `↻`) si tu ouvres une nouvelle fenêtre ou branches un périphérique audio après le lancement.
 
 ---
 

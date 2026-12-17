@@ -10,6 +10,8 @@ import numpy as np
 import pygame
 
 from .audio_engine import AudioDevice, AudioFrame
+from .process_loopback import WindowAudioTarget
+from .settings import PetConfig
 from .sprite_loader import SpriteCharacter
 
 # Color theme (midnight synth / lo-fi studio)
@@ -208,95 +210,227 @@ class StageBackground:
 
 
 class DeviceDropdown:
-    """Clean modal overlay menu to select any Windows WASAPI loopback or input device."""
+    """Modal overlay to switch between Global audio mode and Source-per-Pet (WASAPI Process Loopback / Device)."""
 
     def __init__(self, width: int, height: int) -> None:
         self.is_open = False
         self.width = width
         self.height = height
-        self.item_rects: List[Tuple[pygame.Rect, Optional[AudioDevice]]] = []
-        self.panel_rect = pygame.Rect(34, 86, width - 68, 324)
+        self.scroll_offset: int = 0
+        self.max_scroll: int = 0
+        self.panel_rect = pygame.Rect(34, 44, width - 68, height - 88)
+
+        self._btn_mode_global = Button(pygame.Rect(0, 0, 10, 10), "Mode Global (1 source)")
+        self._btn_mode_per_pet = Button(pygame.Rect(0, 0, 10, 10), "Mode Source / Pet (Fenêtres)")
+        self._btn_refresh = Button(pygame.Rect(0, 0, 10, 10), "Rafraîchir")
+        self._pet_btns: List[Tuple[int, Button]] = []
+        # Each entry: (rect, payload_tuple) where payload is ("device", dev) | ("window", win) | ("demo", None) | ("global", None)
+        self.item_rects: List[Tuple[pygame.Rect, Tuple[str, object]]] = []
 
     def open(self) -> None:
         self.is_open = True
+        self.scroll_offset = 0
 
     def close(self) -> None:
         self.is_open = False
 
+    def handle_scroll(self, delta_y: int) -> None:
+        if not self.is_open:
+            return
+        self.scroll_offset = max(0, min(self.max_scroll, self.scroll_offset - delta_y))
+
     def draw(
         self,
         surface: pygame.Surface,
+        audio_mode: str,
         devices: List[AudioDevice],
+        windows: List[WindowAudioTarget],
         current_device: Optional[AudioDevice],
         demo_mode: bool,
+        pets: List[PetConfig],
+        selected_pet_idx: int,
         font: pygame.font.Font,
         title_font: pygame.font.Font,
+        small_font: pygame.font.Font,
         mouse_pos: Tuple[int, int],
     ) -> None:
         if not self.is_open:
             return
 
         self.width, self.height = surface.get_size()
-        # Dim stage behind menu
         dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-        dim.fill((6, 6, 14, 175))
+        dim.fill((6, 6, 14, 188))
         surface.blit(dim, (0, 0))
 
-        # Items: Demo mode + all discovered devices
-        row_h = 34
-        visible_count = min(8, len(devices) + 1)
-        panel_h = 54 + visible_count * (row_h + 6) + 10
-        self.panel_rect = pygame.Rect(34, max(62, (self.height - panel_h) // 2 - 20), self.width - 68, panel_h)
+        self.panel_rect = pygame.Rect(34, 34, self.width - 68, self.height - 68)
+        pygame.draw.rect(surface, (24, 26, 48), self.panel_rect, border_radius=16)
+        pygame.draw.rect(surface, BTN_ACTIVE_BORDER, self.panel_rect, width=1, border_radius=16)
 
-        pygame.draw.rect(surface, (26, 28, 50), self.panel_rect, border_radius=14)
-        pygame.draw.rect(surface, BTN_ACTIVE_BORDER, self.panel_rect, width=1, border_radius=14)
+        px = self.panel_rect.left + 16
+        pw = self.panel_rect.width - 32
+        py = self.panel_rect.top + 14
 
-        hdr = title_font.render("Choisir la source audio", True, TEXT_MAIN)
-        surface.blit(hdr, (self.panel_rect.left + 16, self.panel_rect.top + 14))
+        hdr = title_font.render("Source Audio", True, TEXT_MAIN)
+        surface.blit(hdr, (px, py))
 
-        hint = font.render("Esc pour fermer", True, TEXT_MUTED)
-        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, self.panel_rect.top + 17))
+        self._btn_refresh = Button(pygame.Rect(self.panel_rect.right - 208, py - 2, 90, 28), "Rafraîchir")
+        self._btn_refresh.draw(surface, small_font, mouse_pos)
+        hint = small_font.render("Esc pour fermer", True, TEXT_MUTED)
+        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, py + 5))
+
+        # 2-Tab Mode Switcher: Global vs Source par Pet
+        tab_y = py + 36
+        half_w = (pw - 10) // 2
+        self._btn_mode_global = Button(
+            pygame.Rect(px, tab_y, half_w, 34),
+            "Mode Global (1 source pour tous)",
+            active=(audio_mode == "global"),
+            accent=BTN_ACTIVE,
+        )
+        self._btn_mode_per_pet = Button(
+            pygame.Rect(px + half_w + 10, tab_y, half_w, 34),
+            "Mode Source / Pet (Fenêtres WASAPI)",
+            active=(audio_mode == "per_pet"),
+            accent=(44, 128, 152),
+        )
+        self._btn_mode_global.draw(surface, font, mouse_pos)
+        self._btn_mode_per_pet.draw(surface, font, mouse_pos)
+
+        list_top = tab_y + 44
+        self._pet_btns = []
+
+        # In per_pet mode, show Pet selector bar so user can assign each pet in one go!
+        if audio_mode == "per_pet" and pets:
+            n = len(pets)
+            gap = 6
+            bw = (pw - gap * (n - 1)) // n
+            for i, pc in enumerate(pets):
+                bx = px + i * (bw + gap)
+                accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
+                lbl = f"Pet {i + 1}: {pc.name}"
+                btn = Button(pygame.Rect(bx, list_top, bw, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
+                btn.draw(surface, small_font, mouse_pos)
+                pygame.draw.circle(surface, pc.color, (btn.rect.left + 9, btn.rect.centery), 4)
+                self._pet_btns.append((i, btn))
+            list_top += 42
+
+        # Build selectable source entries
+        # Entry tuple: (is_header, label, payload, selected, tag_color)
+        entries: List[Tuple[bool, str, Tuple[str, object], bool, Tuple[int, int, int]]] = []
+        sel_pet = pets[selected_pet_idx] if (pets and 0 <= selected_pet_idx < len(pets)) else None
+
+        if audio_mode == "global":
+            entries.append((True, "Périphériques Windows (Audio PC Loopback & Entrées)", ("none", None), False, ACCENT_CYAN))
+            for dev in devices:
+                is_sel = (not demo_mode) and current_device is not None and dev.index == current_device.index
+                suffix = " (Défaut)" if dev.is_default else ""
+                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
+            entries.append((True, "Test", ("none", None), False, ACCENT_PINK))
+            entries.append((False, "[Démo] Rythme synthétique 124 BPM (Test)", ("demo", None), demo_mode, ACCENT_PINK))
+        else:
+            entries.append((True, "Fenêtres / Applications (WASAPI Process Loopback — vrai FFT)", ("none", None), False, ACCENT_MINT))
+            if not windows:
+                entries.append((True, "  Aucune fenêtre détectée — cliquez sur Rafraîchir", ("none", None), False, TEXT_MUTED))
+            for win in windows:
+                is_sel = (
+                    sel_pet is not None
+                    and sel_pet.source_kind == "window"
+                    and sel_pet.source_id.lower() == win.exe_name.lower()
+                )
+                col = ACCENT_MINT if win.has_audio_session else TEXT_MUTED
+                entries.append((False, win.display_name, ("window", win), is_sel, col))
+
+            entries.append((True, "Périphériques Audio (Sorties PC & Micros)", ("none", None), False, ACCENT_CYAN))
+            for dev in devices:
+                is_sel = (
+                    sel_pet is not None
+                    and sel_pet.source_kind == "device"
+                    and (sel_pet.source_id == dev.display_name or sel_pet.source_id == dev.name)
+                )
+                suffix = " (Défaut)" if dev.is_default else ""
+                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
+
+            entries.append((True, "Autres", ("none", None), False, ACCENT_GOLD))
+            is_glob = sel_pet is not None and sel_pet.source_kind == "global"
+            glob_name = current_device.display_name if current_device else "Audio PC par défaut"
+            entries.append((False, f"[Global] Utiliser la source globale ({glob_name})", ("global", None), is_glob, ACCENT_GOLD))
+            is_demo = sel_pet is not None and sel_pet.source_kind == "demo"
+            entries.append((False, "[Démo] Rythme synthétique 124 BPM (Test)", ("demo", None), is_demo, ACCENT_PINK))
+
+        # Render scrollable list viewport
+        list_bottom = self.panel_rect.bottom - 18
+        avail_h = max(60, list_bottom - list_top)
+        row_h = 32
+        row_gap = 5
+        step = row_h + row_gap
+        visible_rows = max(1, avail_h // step)
+        self.max_scroll = max(0, len(entries) - visible_rows)
+        self.scroll_offset = max(0, min(self.max_scroll, self.scroll_offset))
 
         self.item_rects = []
-        y = self.panel_rect.top + 48
-        entries: List[Tuple[str, Optional[AudioDevice], bool]] = []
-        for dev in devices[:7]:
-            is_sel = (not demo_mode) and current_device is not None and dev.index == current_device.index
-            suffix = " (Défaut)" if dev.is_default else ""
-            entries.append((f"{dev.display_name}{suffix}", dev, is_sel))
-        entries.append(("[Démo] Rythme synthétique 124 BPM (Test)", None, demo_mode))
-
-        for label, dev, selected in entries:
-            r = pygame.Rect(self.panel_rect.left + 14, y, self.panel_rect.width - 28, row_h)
-            hovered = r.collidepoint(mouse_pos)
-            if selected:
-                bg = BTN_ACTIVE
-                border = BTN_ACTIVE_BORDER
-            elif hovered:
-                bg = BTN_HOVER
-                border = ACCENT_CYAN
+        y = list_top
+        for is_hdr, label, payload, selected, tag_col in entries[self.scroll_offset : self.scroll_offset + visible_rows]:
+            if is_hdr:
+                h_txt = small_font.render(truncate_text(small_font, label, pw - 16), True, tag_col)
+                surface.blit(h_txt, (px + 4, y + 9))
             else:
-                bg = (34, 36, 62)
-                border = PANEL_BORDER
-            pygame.draw.rect(surface, bg, r, border_radius=8)
-            pygame.draw.rect(surface, border, r, width=1, border_radius=8)
+                r = pygame.Rect(px, y, pw - (14 if self.max_scroll > 0 else 0), row_h)
+                hovered = r.collidepoint(mouse_pos)
+                if selected:
+                    bg = BTN_ACTIVE if audio_mode == "global" else lerp_color((32, 34, 60), ACCENT_MINT, 0.28)
+                    border = BTN_ACTIVE_BORDER if audio_mode == "global" else ACCENT_MINT
+                elif hovered:
+                    bg = BTN_HOVER
+                    border = ACCENT_CYAN
+                else:
+                    bg = (34, 36, 62)
+                    border = PANEL_BORDER
+                pygame.draw.rect(surface, bg, r, border_radius=8)
+                pygame.draw.rect(surface, border, r, width=1, border_radius=8)
 
-            txt = font.render(truncate_text(font, label, r.width - 24), True, TEXT_MAIN)
-            surface.blit(txt, (r.left + 12, r.centery - txt.get_height() // 2))
-            self.item_rects.append((r, dev))
-            y += row_h + 6
+                pygame.draw.circle(surface, tag_col, (r.left + 12, r.centery), 3)
+                txt = font.render(truncate_text(font, label, r.width - 30), True, TEXT_MAIN)
+                surface.blit(txt, (r.left + 22, r.centery - txt.get_height() // 2))
+                self.item_rects.append((r, payload))
+            y += step
+
+        # Scrollbar indicator when list exceeds viewport
+        if self.max_scroll > 0:
+            sb_x = self.panel_rect.right - 22
+            sb_track = pygame.Rect(sb_x, list_top, 6, avail_h)
+            pygame.draw.rect(surface, (36, 38, 66), sb_track, border_radius=3)
+            thumb_h = max(24, int(avail_h * (visible_rows / len(entries))))
+            thumb_y = list_top + int((avail_h - thumb_h) * (self.scroll_offset / self.max_scroll))
+            pygame.draw.rect(surface, ACCENT_CYAN, (sb_x, thumb_y, 6, thumb_h), border_radius=3)
 
     def handle_click(
         self,
         pos: Tuple[int, int],
-        on_select_device: Callable[[Optional[AudioDevice]], None],
+        on_set_mode: Callable[[str], None],
+        on_select_pet: Callable[[int], None],
+        on_select_source: Callable[[str, object], None],
+        on_refresh: Callable[[], None],
     ) -> bool:
         if not self.is_open:
             return False
-        for rect, dev in self.item_rects:
+        if self._btn_refresh.hit(pos):
+            on_refresh()
+            return True
+        if self._btn_mode_global.hit(pos):
+            self.scroll_offset = 0
+            on_set_mode("global")
+            return True
+        if self._btn_mode_per_pet.hit(pos):
+            self.scroll_offset = 0
+            on_set_mode("per_pet")
+            return True
+        for idx, btn in self._pet_btns:
+            if btn.hit(pos):
+                on_select_pet(idx)
+                return True
+        for rect, (kind, obj) in self.item_rects:
             if rect.collidepoint(pos):
-                on_select_device(dev)
-                self.close()
+                on_select_source(kind, obj)
                 return True
         if not self.panel_rect.collidepoint(pos):
             self.close()
