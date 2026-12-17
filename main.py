@@ -124,8 +124,11 @@ class MusicPetApp:
 
         # Audio engine
         self.audio = AudioEngine()
+        self.audio.audio_mode = self.settings.audio_mode
         if not self.audio.start():
             self.audio.demo_mode = True
+        if self.settings.audio_mode == "per_pet":
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
 
         # Fonts
         self.fonts = {
@@ -303,9 +306,80 @@ class MusicPetApp:
         self._save_settings()
         self._notify("Nouveau groupe aléatoire généré !", 2.0)
 
+    def _set_audio_mode(self, mode: str) -> None:
+        if mode not in ("global", "per_pet"):
+            return
+        self.settings.audio_mode = mode
+        self.audio.audio_mode = mode
+        if mode == "per_pet":
+            self.audio.demo_mode = False
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
+            self._notify("Mode Source / Pet activé (WASAPI Process Loopback)", 2.4)
+        else:
+            self.audio.stop_all_pet_streams()
+            self._notify("Mode Global activé (1 source pour tous les pets)", 2.2)
+        self._save_settings()
+
+    def _on_dropdown_select_source(self, kind: str, obj: object) -> None:
+        if self.settings.audio_mode == "global":
+            if kind == "demo":
+                self._select_audio_device(None)
+            elif kind == "device" and isinstance(obj, AudioDevice):
+                self._select_audio_device(obj)
+            self.dropdown.close()
+            return
+
+        # Mode Source / Pet: assign to selected_pet_idx (keep modal open so user can quickly configure all pets!)
+        idx = self.selected_pet_idx
+        cfg = self.settings.pets[idx]
+        if kind == "window":
+            ok = self.audio.set_pet_window_source(idx, obj)
+            if ok:
+                cfg.source_kind = "window"
+                cfg.source_id = obj.exe_name
+                cfg.source_label = obj.display_name
+                self._save_settings()
+                self._notify(f"Pet {idx + 1} -> {obj.display_name}", 2.2)
+            else:
+                self._notify(self.audio.error_message or "Erreur capture fenêtre", 3.2)
+        elif kind == "device" and isinstance(obj, AudioDevice):
+            ok = self.audio.set_pet_device_source(idx, obj)
+            if ok:
+                cfg.source_kind = "device"
+                cfg.source_id = obj.display_name
+                cfg.source_label = obj.display_name
+                self._save_settings()
+                self._notify(f"Pet {idx + 1} -> {obj.display_name}", 2.2)
+            else:
+                self._notify(self.audio.error_message or "Erreur ouverture périphérique", 3.2)
+        elif kind == "demo":
+            self.audio.set_pet_demo_source(idx)
+            cfg.source_kind = "demo"
+            cfg.source_id = "demo"
+            cfg.source_label = "[Démo] 124 BPM"
+            self._save_settings()
+            self._notify(f"Pet {idx + 1} -> Mode Démo 124 BPM", 2.0)
+        elif kind == "global":
+            self.audio.set_pet_global_source(idx)
+            cfg.source_kind = "global"
+            cfg.source_id = ""
+            cfg.source_label = ""
+            self._save_settings()
+            self._notify(f"Pet {idx + 1} -> Source globale", 2.0)
+
+    def _refresh_all_audio_sources(self) -> None:
+        self.audio.refresh_devices()
+        self.audio.refresh_windows()
+        self._notify(
+            f"{len(self.audio.windows)} fenêtres & {len(self.audio.devices)} périphériques détectés",
+            2.2,
+        )
+
     def _set_num_pets(self, count: int) -> None:
         self.settings.set_num_pets(count, preserve_existing=True)
         self._sync_animators_from_settings()
+        if self.settings.audio_mode == "per_pet":
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
         self._layout_stage_buttons()
         self._save_settings()
         self._notify(f"Nombre de pets : {count}", 1.8)
@@ -646,8 +720,16 @@ class MusicPetApp:
 
             # ---- Stage Mode ----
             if self.dropdown.is_open:
-                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.dropdown.handle_click(event.pos, self._select_audio_device)
+                if event.type == pygame.MOUSEWHEEL:
+                    self.dropdown.handle_scroll(event.y)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    self.dropdown.handle_click(
+                        event.pos,
+                        on_set_mode=self._set_audio_mode,
+                        on_select_pet=self._select_pet,
+                        on_select_source=self._on_dropdown_select_source,
+                        on_refresh=self._refresh_all_audio_sources,
+                    )
                 continue
 
             # Right-click exits Mode OBS cleanly back to Stage
@@ -714,10 +796,10 @@ class MusicPetApp:
                     self.toggle_transparent_mode()
                 elif self.btn_source.hit(pos):
                     self.audio.refresh_devices()
+                    self.audio.refresh_windows()
                     self.dropdown.open()
                 elif self.btn_refresh.hit(pos):
-                    self.audio.refresh_devices()
-                    self._notify(f"{len(self.audio.devices)} périphériques audio détectés", 2.0)
+                    self._refresh_all_audio_sources()
                 elif self.btn_prev_mascot.hit(pos):
                     self._cycle_mascot(self.selected_pet_idx, -1)
                 elif self.btn_next_mascot.hit(pos):
@@ -782,7 +864,11 @@ class MusicPetApp:
         pygame.draw.rect(self.screen, bg, rect, border_radius=8)
         pygame.draw.rect(self.screen, border, rect, width=2 if selected else 1, border_radius=8)
 
-        hz_lbl = f"{cfg.name} ({int(cfg.freq_min)}-{int(cfg.freq_max)})"
+        if self.settings.audio_mode == "per_pet":
+            short_src = cfg.source_label.replace("[Fenêtre • Audio] ", "").replace("[Fenêtre] ", "").replace("[Audio PC] ", "").replace("[Entrée] ", "")
+            hz_lbl = short_src if short_src else f"{cfg.name} (Global)"
+        else:
+            hz_lbl = f"{cfg.name} ({int(cfg.freq_min)}-{int(cfg.freq_max)})"
         lbl = self.fonts["small_bold"].render(
             truncate_text(self.fonts["small_bold"], hz_lbl, bw - 12),
             True,
@@ -880,12 +966,18 @@ class MusicPetApp:
         pygame.draw.rect(self.screen, PANEL_BORDER, dock, width=1, border_radius=16)
 
         # Row 1: Source Audio + Refresh
-        if self.audio.demo_mode:
-            src_label = "Source : [Démo] Groove synthétique 124 BPM (Multi-bandes)"
+        sel_cfg_top = self.settings.pets[self.selected_pet_idx]
+        if self.settings.audio_mode == "per_pet":
+            pet_src = sel_cfg_top.source_label or (
+                f"[Global] {self.audio.current_device.display_name}" if self.audio.current_device else "[Global] Audio PC"
+            )
+            src_label = f"Source [Pet {self.selected_pet_idx + 1}] : {pet_src}"
+        elif self.audio.demo_mode:
+            src_label = "Source [Global] : [Démo] Groove synthétique 124 BPM"
         elif self.audio.current_device:
-            src_label = f"Source : {self.audio.current_device.display_name}"
+            src_label = f"Source [Global] : {self.audio.current_device.display_name}"
         else:
-            src_label = "Source : Aucune (cliquez pour choisir)"
+            src_label = "Source [Global] : Aucune (cliquez pour choisir)"
         self.btn_source.label = src_label
         self.btn_source.draw(self.screen, self.fonts["ui"], mouse_pos)
         cx_ch, cy_ch = self.btn_source.rect.right - 16, self.btn_source.rect.centery
@@ -954,11 +1046,16 @@ class MusicPetApp:
         # Modals
         self.dropdown.draw(
             self.screen,
+            self.settings.audio_mode,
             self.audio.devices,
+            self.audio.windows,
             self.audio.current_device,
             self.audio.demo_mode,
+            self.settings.pets,
+            self.selected_pet_idx,
             self.fonts["ui"],
             self.fonts["title"],
+            self.fonts["small"],
             mouse_pos,
         )
         self._draw_gallery_if_open(mouse_pos)
@@ -1046,7 +1143,7 @@ class MusicPetApp:
                 if self.toast_timer > 0.0:
                     self.toast_timer = max(0.0, self.toast_timer - dt)
 
-                audio_frame = self.audio.analyze(dt, self.settings.pets)
+                audio_frame = self.audio.analyze(dt, self.settings.pets, focus_pet_idx=self.selected_pet_idx)
                 for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets)):
                     sig = audio_frame.pet_signals[i] if i < len(audio_frame.pet_signals) else PetAudioSignal()
                     anim.update(dt, cfg, sig, audio_frame.active)
