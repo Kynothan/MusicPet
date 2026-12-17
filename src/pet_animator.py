@@ -54,8 +54,9 @@ class PetAnimator:
         self.silence_timer: float = 0.0
         self.state: str = "idle"
 
-        # Dance state
+        # Dance & lip-sync state
         self.groove_side: int = random.choice((-1, 1))
+        self.talk_timer: float = 0.0
         self.hype_timer: float = 0.0
         self.blink_timer: float = random.uniform(1.8, 4.5)
         self.blink_duration: float = 0.0
@@ -275,6 +276,15 @@ class PetAnimator:
             if self.blink_timer <= 0.0:
                 self.blink_duration = 0.14
                 self.blink_timer = random.uniform(2.4, 5.2)
+
+        # Continuous beak open/close oscillation for Coin-Coin while audio is active
+        if self.character.key == "coin_coin" and band_active and energy > 0.10:
+            self.talk_timer += dt * (1.0 + energy * 1.4)
+            if self.talk_timer >= 0.16:
+                self.talk_timer = 0.0
+                self.groove_side *= -1
+        else:
+            self.talk_timer = 0.0
 
         if self.silence_timer > 4.8:
             self.state = "sleep"

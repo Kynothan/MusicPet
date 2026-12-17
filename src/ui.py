@@ -439,10 +439,10 @@ class DeviceDropdown:
 
 
 class MascotGallery:
-    """Visual 6x4 thumbnail grid modal showing all 23 pixel-art mascots + custom sprite option."""
+    """Visual 5x5 thumbnail grid modal showing all 24 pixel-art mascots + custom sprite option."""
 
-    COLS = 6
-    ROWS = 4
+    COLS = 5
+    ROWS = 5
 
     def __init__(self, width: int, height: int) -> None:
         self.is_open = False
@@ -458,14 +458,18 @@ class MascotGallery:
     def close(self) -> None:
         self.is_open = False
 
-    def _get_thumb(self, char: SpriteCharacter, state: str, size: int = 56) -> pygame.Surface:
-        cache_key = (char.key, state)
+    def _get_thumb(self, char: SpriteCharacter, state: str, size: int = 54) -> pygame.Surface:
+        cache_key = (char.key, state, size)
         if cache_key not in self._thumb_cache:
             src = char.get_frame(state)
+            sw, sh = src.get_size()
+            scale = size / max(1, max(sw, sh))
+            tw = max(1, int(round(sw * scale)))
+            th = max(1, int(round(sh * scale)))
             if char.is_pixel_art:
-                self._thumb_cache[cache_key] = pygame.transform.scale(src, (size, size))
+                self._thumb_cache[cache_key] = pygame.transform.scale(src, (tw, th))
             else:
-                self._thumb_cache[cache_key] = pygame.transform.smoothscale(src, (size, size))
+                self._thumb_cache[cache_key] = pygame.transform.smoothscale(src, (tw, th))
         return self._thumb_cache[cache_key]
 
     def draw(
@@ -538,8 +542,8 @@ class MascotGallery:
 
             if char is not None:
                 thumb_state = "hype" if hovered else "idle"
-                thumb = self._get_thumb(char, thumb_state, size=min(62, tile_h - 32))
-                surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 24) // 2 + 2)))
+                thumb = self._get_thumb(char, thumb_state, size=min(54, max(36, tile_h - 26)))
+                surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 20) // 2 + 2)))
             else:
                 # Vector "+" icon for custom PNG/GIF sprite
                 cx, cy = rect.centerx, rect.top + (tile_h - 24) // 2 + 2
