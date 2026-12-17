@@ -1,0 +1,1 @@
+"""MusicPet package."""

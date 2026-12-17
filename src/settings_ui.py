@@ -1,0 +1,459 @@
+"""Full Settings page UI with per-pet editable numeric fields, live threshold meter, and global toggles."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, List, Optional, Tuple
+
+import pygame
+
+from .audio_engine import PetAudioSignal
+from .settings import AppSettings, FRAME_RATE_OPTIONS, PetConfig, clamp
+from .ui import (
+    ACCENT_CYAN,
+    ACCENT_GOLD,
+    ACCENT_MINT,
+    ACCENT_PINK,
+    BG_BOTTOM,
+    BG_TOP,
+    BTN_ACTIVE,
+    BTN_BG,
+    BTN_HOVER,
+    PANEL_BG,
+    PANEL_BORDER,
+    TEXT_MAIN,
+    TEXT_MUTED,
+    Button,
+    lerp_color,
+    truncate_text,
+)
+
+
+@dataclass
+class FieldSpec:
+    attr: str
+    label: str
+    lo: float
+    hi: float
+    step: float
+    is_int: bool = False
+    decimals: int = 2
+
+
+LEFT_FIELDS: List[FieldSpec] = [
+    FieldSpec("freq_min", "Freq min (20~18000 Hz)", 20.0, 18000.0, 20.0, is_int=True),
+    FieldSpec("freq_max", "Freq max (30~20000 Hz)", 30.0, 20000.0, 50.0, is_int=True),
+    FieldSpec("sensitivity", "Sensitivity (0.1~10x)", 0.1, 10.0, 0.1, decimals=2),
+    FieldSpec("threshold", "Threshold (0~0.95)", 0.0, 0.95, 0.02, decimals=2),
+    FieldSpec("attack_ms", "Attack (1~2000 ms)", 1.0, 2000.0, 10.0, decimals=1),
+    FieldSpec("release_ms", "Release (1~5000 ms)", 1.0, 5000.0, 15.0, decimals=1),
+    FieldSpec("peak_threshold", "Peak threshold (0~1)", 0.0, 1.0, 0.02, decimals=2),
+    FieldSpec("min_peak_gap_ms", "Min. peak gap (20~2000 ms)", 20.0, 2000.0, 15.0, decimals=1),
+]
+
+RIGHT_FIELDS: List[FieldSpec] = [
+    FieldSpec("squash_amount", "Squash amount (0~60 %)", 0.0, 60.0, 2.0, decimals=1),
+    FieldSpec("horizontal_link", "Horizontal link (0~150 %)", 0.0, 150.0, 5.0, decimals=1),
+    FieldSpec("spring_freq", "Spring frequency (1~12 Hz)", 1.0, 12.0, 0.25, decimals=2),
+    FieldSpec("spring_damping", "Spring damping (1~40)", 1.0, 40.0, 1.0, decimals=1),
+    FieldSpec("image_size", "Image size (64~1024 px)", 64.0, 1024.0, 16.0, is_int=True),
+    FieldSpec("opacity", "Opacity (6~100 %)", 6.0, 100.0, 5.0, decimals=0),
+    FieldSpec("timing_offset_ms", "Timing offset (ms)", -500.0, 500.0, 10.0, decimals=0),
+]
+
+FREQ_PRESETS: List[Tuple[str, str, float, float]] = [
+    ("Basses", "Basses", 20.0, 165.0),
+    ("Mids", "Mids", 165.0, 2000.0),
+    ("Aigus", "Aigus", 2000.0, 14000.0),
+    ("Full", "Full", 20.0, 16000.0),
+]
+
+
+def _fmt_value(spec: FieldSpec, val: float) -> str:
+    if spec.is_int:
+        return str(int(round(val)))
+    s = f"{val:.{max(spec.decimals, 3)}f}".rstrip("0").rstrip(".")
+    return s if s else "0"
+
+
+class SettingsPage:
+    """Dedicated Settings page for configuring pet count, frequencies, click-through, FPS, and per-pet params."""
+
+    def __init__(self) -> None:
+        self.focused_attr: Optional[str] = None
+        self.edit_text: str = ""
+        self.cursor_blink: float = 0.0
+
+        # Cached interactive rects rebuilt each draw so the page adapts seamlessly to any window size
+        self._btn_back = Button(pygame.Rect(0, 0, 10, 10), "Retour Scène", active=True)
+        self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), "Reset")
+        self._count_btns: List[Tuple[int, Button]] = []
+        self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
+        self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through: OFF")
+        self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), "Topmost: ON")
+        self._pet_tabs: List[Tuple[int, Button]] = []
+        self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), "Mascotte...")
+        self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Perso")
+        self._btn_recenter = Button(pygame.Rect(0, 0, 10, 10), "Recentrer pets")
+        self._preset_btns: List[Tuple[str, float, float, Button]] = []
+
+        # Per-field rects: (spec, input_rect, minus_rect, plus_rect, row_rect)
+        self._field_widgets: List[Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]] = []
+        self._all_specs: List[FieldSpec] = LEFT_FIELDS + RIGHT_FIELDS
+
+    def clear_focus(self, pet_cfg: Optional[PetConfig] = None) -> None:
+        if self.focused_attr is not None and pet_cfg is not None:
+            self._commit_text(pet_cfg)
+        self.focused_attr = None
+        self.edit_text = ""
+
+    def _commit_text(self, pet_cfg: PetConfig) -> bool:
+        if self.focused_attr is None:
+            return False
+        spec = next((s for s in self._all_specs if s.attr == self.focused_attr), None)
+        if spec is None:
+            return False
+        raw = self.edit_text.strip().replace(",", ".")
+        try:
+            val = float(raw)
+        except ValueError:
+            return False
+        val = clamp(val, spec.lo, spec.hi)
+        setattr(pet_cfg, spec.attr, int(round(val)) if spec.is_int else val)
+        pet_cfg.sanitize()
+        return True
+
+    def _nudge_field(self, pet_cfg: PetConfig, spec: FieldSpec, direction: int) -> None:
+        cur = float(getattr(pet_cfg, spec.attr))
+        new_val = clamp(cur + direction * spec.step, spec.lo, spec.hi)
+        if spec.is_int:
+            setattr(pet_cfg, spec.attr, int(round(new_val)))
+        else:
+            setattr(pet_cfg, spec.attr, round(new_val, 4))
+        pet_cfg.sanitize()
+        if self.focused_attr == spec.attr:
+            self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+
+    def handle_event(
+        self,
+        event: pygame.event.Event,
+        settings: AppSettings,
+        selected_pet_idx: int,
+        callbacks: dict[str, Callable],
+    ) -> bool:
+        """Process input events on the Settings page. Returns True if event was consumed."""
+        pet_cfg = settings.pets[selected_pet_idx]
+
+        # Keyboard typing into focused numeric field
+        if event.type == pygame.KEYDOWN:
+            if self.focused_attr is not None:
+                if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    self._commit_text(pet_cfg)
+                    self.focused_attr = None
+                    callbacks["on_settings_changed"]()
+                    return True
+                if event.key == pygame.K_ESCAPE:
+                    self.focused_attr = None
+                    self.edit_text = ""
+                    return True
+                if event.key == pygame.K_TAB:
+                    self._commit_text(pet_cfg)
+                    callbacks["on_settings_changed"]()
+                    idx = next((i for i, s in enumerate(self._all_specs) if s.attr == self.focused_attr), 0)
+                    nxt = self._all_specs[(idx + (1 if not (event.mod & pygame.KMOD_SHIFT) else -1)) % len(self._all_specs)]
+                    self.focused_attr = nxt.attr
+                    self.edit_text = _fmt_value(nxt, float(getattr(pet_cfg, nxt.attr)))
+                    return True
+                if event.key == pygame.K_BACKSPACE:
+                    self.edit_text = self.edit_text[:-1]
+                    return True
+                if event.unicode and event.unicode in "0123456789.-,":
+                    if len(self.edit_text) < 12:
+                        self.edit_text += "." if event.unicode == "," else event.unicode
+                    return True
+                return True
+
+            if event.key in (pygame.K_ESCAPE, pygame.K_s):
+                callbacks["on_close"]()
+                return True
+            return False
+
+        # Mouse wheel nudges hovered numeric field cleanly
+        if event.type == pygame.MOUSEWHEEL:
+            mpos = pygame.mouse.get_pos()
+            for spec, inp_r, _, _, row_r in self._field_widgets:
+                if row_r.collidepoint(mpos) or inp_r.collidepoint(mpos):
+                    self._nudge_field(pet_cfg, spec, 1 if event.y > 0 else -1)
+                    callbacks["on_settings_changed"]()
+                    return True
+            return False
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            pos = event.pos
+
+            # Commit any currently focused field before handling click
+            was_focused = self.focused_attr
+            if was_focused is not None:
+                self._commit_text(pet_cfg)
+                self.focused_attr = None
+                callbacks["on_settings_changed"]()
+
+            if self._btn_back.hit(pos):
+                callbacks["on_close"]()
+                return True
+            if self._btn_reset.hit(pos):
+                callbacks["on_reset_defaults"]()
+                return True
+
+            # Pet count 1..6
+            for n, btn in self._count_btns:
+                if btn.hit(pos):
+                    callbacks["on_set_num_pets"](n)
+                    return True
+
+            # Frame rate cycler
+            if self._btn_fps.hit(pos):
+                cur_idx = FRAME_RATE_OPTIONS.index(settings.frame_rate) if settings.frame_rate in FRAME_RATE_OPTIONS else 1
+                settings.frame_rate = FRAME_RATE_OPTIONS[(cur_idx + 1) % len(FRAME_RATE_OPTIONS)]
+                callbacks["on_settings_changed"]()
+                return True
+
+            # Click-through toggle
+            if self._btn_click_through.hit(pos):
+                callbacks["on_toggle_click_through"]()
+                return True
+
+            # Always on top toggle
+            if self._btn_topmost.hit(pos):
+                callbacks["on_toggle_topmost"]()
+                return True
+
+            # Pet selector tabs
+            for idx, btn in self._pet_tabs:
+                if btn.hit(pos):
+                    callbacks["on_select_pet"](idx)
+                    return True
+
+            if self._btn_gallery.hit(pos):
+                callbacks["on_open_gallery"]()
+                return True
+            if self._btn_custom.hit(pos):
+                callbacks["on_pick_custom"]()
+                return True
+            if self._btn_recenter.hit(pos):
+                callbacks["on_recenter_pets"]()
+                return True
+
+            for name, fmin, fmax, btn in self._preset_btns:
+                if btn.hit(pos):
+                    pet_cfg.name = name
+                    pet_cfg.freq_min = fmin
+                    pet_cfg.freq_max = fmax
+                    pet_cfg.sanitize()
+                    callbacks["on_settings_changed"]()
+                    return True
+
+            # Per-pet numeric field clicks (- / + / input box)
+            for spec, inp_r, minus_r, plus_r, _ in self._field_widgets:
+                if minus_r.collidepoint(pos):
+                    self._nudge_field(pet_cfg, spec, -1)
+                    callbacks["on_settings_changed"]()
+                    return True
+                if plus_r.collidepoint(pos):
+                    self._nudge_field(pet_cfg, spec, 1)
+                    callbacks["on_settings_changed"]()
+                    return True
+                if inp_r.collidepoint(pos):
+                    self.focused_attr = spec.attr
+                    self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+                    self.cursor_blink = 0.0
+                    return True
+
+        return False
+
+    def draw(
+        self,
+        surface: pygame.Surface,
+        dt: float,
+        settings: AppSettings,
+        selected_pet_idx: int,
+        pet_signal: PetAudioSignal,
+        mascot_name: str,
+        fonts: dict[str, pygame.font.Font],
+    ) -> None:
+        self.cursor_blink = (self.cursor_blink + dt) % 1.0
+        w, h = surface.get_size()
+        mouse_pos = pygame.mouse.get_pos()
+
+        # Gradient background
+        for y in range(0, h, 2):
+            col = lerp_color(BG_TOP, BG_BOTTOM, y / max(1, h - 1))
+            pygame.draw.rect(surface, col, (0, y, w, 2))
+
+        f_title = fonts["title"]
+        f_ui = fonts["ui"]
+        f_bold = fonts["bold"]
+        f_sm = fonts["small"]
+        f_sm_b = fonts["small_bold"]
+
+        # Header bar
+        hdr = f_title.render("Réglages MusicPet", True, TEXT_MAIN)
+        surface.blit(hdr, (24, 16))
+
+        self._btn_reset = Button(pygame.Rect(w - 238, 16, 86, 30), "Reset")
+        self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), "Retour Scène", active=True)
+        self._btn_reset.draw(surface, f_bold, mouse_pos)
+        self._btn_back.draw(surface, f_bold, mouse_pos)
+
+        # ---- Global Settings Card ----
+        g_card = pygame.Rect(20, 56, w - 40, 88)
+        pygame.draw.rect(surface, PANEL_BG, g_card, border_radius=14)
+        pygame.draw.rect(surface, PANEL_BORDER, g_card, width=1, border_radius=14)
+
+        # Row 1 inside global card: Nombre de pets (1..6) + Frame rate
+        lbl_cnt = f_bold.render("Nombre de pets :", True, TEXT_MAIN)
+        surface.blit(lbl_cnt, (36, 72))
+        self._count_btns = []
+        cx = 166
+        for n in range(1, 7):
+            b = Button(pygame.Rect(cx, 66, 34, 28), str(n), active=(settings.num_pets == n))
+            b.draw(surface, f_bold, mouse_pos)
+            self._count_btns.append((n, b))
+            cx += 40
+
+        lbl_fps = f_bold.render("Frame rate :", True, TEXT_MAIN)
+        surface.blit(lbl_fps, (w - 224, 72))
+        self._btn_fps = Button(pygame.Rect(w - 132, 66, 96, 28), f"{settings.frame_rate} fps")
+        self._btn_fps.draw(surface, f_bold, mouse_pos)
+
+        # Row 2 inside global card: Click-Through + Always on Top + Hotkey note
+        self._btn_click_through = Button(
+            pygame.Rect(36, 104, 194, 28),
+            f"Click-Through : {'ON' if settings.click_through else 'OFF'}",
+            active=settings.click_through,
+            accent=(196, 62, 148),
+        )
+        self._btn_click_through.draw(surface, f_sm_b, mouse_pos)
+
+        self._btn_topmost = Button(
+            pygame.Rect(240, 104, 170, 28),
+            f"Always on Top : {'ON' if settings.always_on_top else 'OFF'}",
+            active=settings.always_on_top,
+            accent=(44, 128, 152),
+        )
+        self._btn_topmost.draw(surface, f_sm_b, mouse_pos)
+
+        hk_max_w = max(80, g_card.right - 14 - 420)
+        hk_str = truncate_text(f_sm, "Bureau : Ctrl+Alt+C (Click-Through) • Ctrl+Alt+T (Retour)", hk_max_w)
+        hk_txt = f_sm.render(hk_str, True, TEXT_MUTED)
+        surface.blit(hk_txt, (420, 111))
+
+        # ---- Pet Selector Tabs ----
+        self._pet_tabs = []
+        tab_y = 156
+        n_pets = len(settings.pets)
+        tab_gap = 8
+        tab_w = (w - 40 - tab_gap * (n_pets - 1)) // max(1, n_pets)
+        for i, pc in enumerate(settings.pets):
+            tx = 20 + i * (tab_w + tab_gap)
+            accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
+            lbl = f"Pet {i + 1}: {pc.name}"
+            btn = Button(pygame.Rect(tx, tab_y, tab_w, 34), lbl, active=(i == selected_pet_idx), accent=accent_bg)
+            btn.draw(surface, f_sm_b if btn.active else f_sm, mouse_pos)
+            pygame.draw.circle(surface, pc.color, (btn.rect.left + 10, btn.rect.centery), 4)
+            self._pet_tabs.append((i, btn))
+
+        # ---- Per-Pet Settings Card ----
+        pet_cfg = settings.pets[selected_pet_idx]
+        p_card = pygame.Rect(20, 198, w - 40, h - 216)
+        pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
+        pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
+
+        # Quick bar inside pet card: Mascot, Custom, Freq Presets, Live Band Meter
+        qy = p_card.top + 12
+        self._btn_gallery = Button(pygame.Rect(34, qy, 178, 30), f"Mascotte : {mascot_name}", active=True)
+        self._btn_custom = Button(pygame.Rect(220, qy, 88, 30), "+ Perso")
+        self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
+        self._btn_custom.draw(surface, f_sm, mouse_pos)
+
+        self._preset_btns = []
+        px = 318
+        for p_lbl, fmin, fmax, _ in [(x[0], x[2], x[3], x[1]) for x in FREQ_PRESETS]:
+            pb = Button(pygame.Rect(px, qy, 58, 30), p_lbl)
+            pb.draw(surface, f_sm, mouse_pos)
+            self._preset_btns.append((p_lbl, fmin, fmax, pb))
+            px += 64
+
+        # Live Band Signal Meter (shows live level + Threshold & Peak threshold markers!)
+        meter_x = px + 8
+        meter_w = max(80, p_card.right - 14 - meter_x)
+        meter_rect = pygame.Rect(meter_x, qy + 12, meter_w, 12)
+        m_lbl = f_sm.render(f"Bande {int(pet_cfg.freq_min)}-{int(pet_cfg.freq_max)} Hz", True, pet_cfg.color)
+        surface.blit(m_lbl, (meter_x, qy - 2))
+        pygame.draw.rect(surface, (36, 38, 66), meter_rect, border_radius=5)
+        raw_w = int(meter_rect.width * clamp(pet_signal.raw_level, 0.0, 1.0))
+        if raw_w > 0:
+            pygame.draw.rect(surface, lerp_color((60, 64, 96), pet_cfg.color, 0.45), (meter_rect.left, meter_rect.top, raw_w, meter_rect.height), border_radius=5)
+        env_w = int(meter_rect.width * clamp(pet_signal.energy, 0.0, 1.0))
+        if env_w > 0:
+            pygame.draw.rect(surface, pet_cfg.color, (meter_rect.left, meter_rect.top, env_w, meter_rect.height), border_radius=5)
+        # Threshold marker (gold) & Peak threshold marker (cyan)
+        th_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.threshold, 0.0, 1.0))
+        pk_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.peak_threshold, 0.0, 1.0))
+        pygame.draw.line(surface, ACCENT_GOLD, (th_x, meter_rect.top - 2), (th_x, meter_rect.bottom + 2), 2)
+        pygame.draw.line(surface, ACCENT_CYAN, (pk_x, meter_rect.top - 2), (pk_x, meter_rect.bottom + 2), 2)
+
+        # ---- 2-Column Numeric Parameter Form ----
+        self._field_widgets = []
+        col_gap = 22
+        inner_w = p_card.width - 28
+        col_w = (inner_w - col_gap) // 2
+        row_h = 34
+        row_step = 40
+        start_y = qy + 44
+
+        for col_idx, fields in enumerate((LEFT_FIELDS, RIGHT_FIELDS)):
+            col_x = p_card.left + 14 + col_idx * (col_w + col_gap)
+            for row_i, spec in enumerate(fields):
+                ry = start_y + row_i * row_step
+                row_rect = pygame.Rect(col_x, ry, col_w, row_h)
+
+                # Label on left
+                lbl_s = truncate_text(f_sm, spec.label, col_w - 156)
+                lbl_surf = f_sm.render(lbl_s, True, TEXT_MAIN)
+                surface.blit(lbl_surf, (col_x + 2, ry + (row_h - lbl_surf.get_height()) // 2))
+
+                # Minus, Text Input, Plus on right
+                plus_r = pygame.Rect(col_x + col_w - 26, ry + 3, 26, row_h - 6)
+                inp_r = pygame.Rect(plus_r.left - 96, ry + 3, 92, row_h - 6)
+                minus_r = pygame.Rect(inp_r.left - 30, ry + 3, 26, row_h - 6)
+
+                is_focused = self.focused_attr == spec.attr
+                inp_bg = (18, 20, 38) if is_focused else (32, 34, 58)
+                inp_bd = ACCENT_CYAN if is_focused else (PANEL_BORDER if not inp_r.collidepoint(mouse_pos) else (106, 114, 172))
+                pygame.draw.rect(surface, inp_bg, inp_r, border_radius=7)
+                pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=7)
+
+                val_str = self.edit_text if is_focused else _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+                if is_focused and self.cursor_blink < 0.52:
+                    val_str += "|"
+                val_surf = f_ui.render(truncate_text(f_ui, val_str, inp_r.width - 12), True, TEXT_MAIN)
+                surface.blit(val_surf, (inp_r.left + 8, inp_r.centery - val_surf.get_height() // 2))
+
+                for r_btn, sym in ((minus_r, "-"), (plus_r, "+")):
+                    hov = r_btn.collidepoint(mouse_pos)
+                    pygame.draw.rect(surface, BTN_HOVER if hov else BTN_BG, r_btn, border_radius=6)
+                    pygame.draw.rect(surface, PANEL_BORDER, r_btn, width=1, border_radius=6)
+                    s_surf = f_bold.render(sym, True, TEXT_MAIN)
+                    surface.blit(s_surf, s_surf.get_rect(center=r_btn.center))
+
+                self._field_widgets.append((spec, inp_r, minus_r, plus_r, row_rect))
+
+        # Bottom-right row inside right column: Recenter pets + Drag/Resize hint
+        recenter_y = start_y + len(RIGHT_FIELDS) * row_step
+        right_col_x = p_card.left + 14 + col_w + col_gap
+        self._btn_recenter = Button(pygame.Rect(right_col_x, recenter_y + 2, 148, 30), "Recentrer les pets")
+        self._btn_recenter.draw(surface, f_sm_b, mouse_pos)
+
+        drag_hint = f_sm.render("Bureau : Ctrl+Glisser = déplacer • Ctrl+Molette = resize (même en Click-Through)", True, TEXT_MUTED)
+        surface.blit(drag_hint, (p_card.left + 16, p_card.bottom - 24))

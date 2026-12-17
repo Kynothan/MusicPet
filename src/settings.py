@@ -1,0 +1,242 @@
+"""Persistent settings models for MusicPet (multi-pet config, per-pet DSP & physics)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+FRAME_RATE_OPTIONS: Tuple[int, ...] = (30, 60, 90, 120, 144, 240)
+
+PET_COLORS: Tuple[Tuple[int, int, int], ...] = (
+    (255, 98, 190),   # Pink (Bass)
+    (255, 216, 92),   # Gold (Mid)
+    (104, 248, 174),  # Mint (High)
+    (76, 238, 250),   # Cyan
+    (176, 138, 255),  # Lavender
+    (255, 148, 86),   # Coral/Orange
+)
+
+DEFAULT_MASCOT_ORDER: Tuple[str, ...] = (
+    "slime_groove",
+    "neko_beats",
+    "robo_dj",
+    "capy_vibe",
+    "axolotl_pop",
+    "cassette_retro",
+)
+
+# Default frequency splits for 1..6 pets: (label, freq_min, freq_max)
+DEFAULT_BAND_PRESETS: Dict[int, List[Tuple[str, float, float]]] = {
+    1: [("Full", 20.0, 16000.0)],
+    2: [("Basses", 20.0, 220.0), ("Mids/Aigus", 220.0, 14000.0)],
+    3: [("Basses", 20.0, 165.0), ("Mids", 165.0, 2000.0), ("Aigus", 2000.0, 14000.0)],
+    4: [
+        ("Sub", 20.0, 90.0),
+        ("Basses", 90.0, 260.0),
+        ("Mids", 260.0, 2200.0),
+        ("Aigus", 2200.0, 14000.0),
+    ],
+    5: [
+        ("Sub", 20.0, 80.0),
+        ("Basses", 80.0, 220.0),
+        ("Low-Mid", 220.0, 900.0),
+        ("Hi-Mid", 900.0, 3200.0),
+        ("Aigus", 3200.0, 14000.0),
+    ],
+    6: [
+        ("Sub", 20.0, 70.0),
+        ("Kick", 70.0, 180.0),
+        ("Low-Mid", 180.0, 650.0),
+        ("Vocals", 650.0, 2200.0),
+        ("Presence", 2200.0, 6000.0),
+        ("Air", 6000.0, 16000.0),
+    ],
+}
+
+
+def clamp(val: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, val))
+
+
+@dataclass
+class PetConfig:
+    """Full per-pet configuration matching all DSP, physics, visual, and layout settings."""
+
+    name: str = "Basses"
+    mascot_key: str = "neko_beats"
+    custom_sprite_path: str = ""
+    visible: bool = True
+    color: Tuple[int, int, int] = (255, 98, 190)
+
+    # Frequency band (Hz)
+    freq_min: float = 20.0
+    freq_max: float = 165.0
+
+    # Audio & envelope settings
+    sensitivity: float = 1.0          # 0.1 ~ 10.0x
+    threshold: float = 0.08           # 0.0 ~ 0.95
+    attack_ms: float = 45.0           # 1 ~ 2000 ms
+    release_ms: float = 140.0         # 1 ~ 5000 ms
+    peak_threshold: float = 0.16      # 0.0 ~ 1.0
+    min_peak_gap_ms: float = 170.0    # 20 ~ 2000 ms
+    timing_offset_ms: float = 0.0     # -500 ~ 500 ms
+
+    # Spring & squash physics
+    squash_amount: float = 38.0       # 0 ~ 60 %
+    horizontal_link: float = 75.0     # 0 ~ 150 %
+    spring_freq: float = 3.8          # 1 ~ 12 Hz
+    spring_damping: float = 12.0      # 1 ~ 40
+
+    # Visual size, opacity & free drag positions (stage relative + independent Bureau screen coords)
+    image_size: int = 152             # 64 ~ 1024 px
+    opacity: float = 100.0            # 6 ~ 100 %
+    pos_x_rel: float = 0.5            # 0.05 ~ 0.95 (Stage mode)
+    pos_y_rel: float = 0.84           # 0.25 ~ 0.96 (Stage mode)
+    bureau_x: Optional[int] = None    # Independent desktop X coordinate (Mode Bureau)
+    bureau_y: Optional[int] = None    # Independent desktop Y coordinate (Mode Bureau)
+
+    def sanitize(self) -> None:
+        self.freq_min = clamp(float(self.freq_min), 20.0, 18000.0)
+        self.freq_max = clamp(float(self.freq_max), max(30.0, self.freq_min + 10.0), 20000.0)
+        self.sensitivity = clamp(float(self.sensitivity), 0.1, 10.0)
+        self.threshold = clamp(float(self.threshold), 0.0, 0.95)
+        self.attack_ms = clamp(float(self.attack_ms), 1.0, 2000.0)
+        self.release_ms = clamp(float(self.release_ms), 1.0, 5000.0)
+        self.squash_amount = clamp(float(self.squash_amount), 0.0, 60.0)
+        self.horizontal_link = clamp(float(self.horizontal_link), 0.0, 150.0)
+        self.spring_freq = clamp(float(self.spring_freq), 1.0, 12.0)
+        self.spring_damping = clamp(float(self.spring_damping), 1.0, 40.0)
+        self.peak_threshold = clamp(float(self.peak_threshold), 0.0, 1.0)
+        self.min_peak_gap_ms = clamp(float(self.min_peak_gap_ms), 20.0, 2000.0)
+        self.image_size = int(clamp(round(float(self.image_size)), 64, 1024))
+        self.opacity = clamp(float(self.opacity), 6.0, 100.0)
+        self.timing_offset_ms = clamp(float(self.timing_offset_ms), -500.0, 500.0)
+        self.pos_x_rel = clamp(float(self.pos_x_rel), 0.06, 0.94)
+        self.pos_y_rel = clamp(float(self.pos_y_rel), 0.22, 0.96)
+        if self.bureau_x is not None:
+            self.bureau_x = int(self.bureau_x)
+        if self.bureau_y is not None:
+            self.bureau_y = int(self.bureau_y)
+        if isinstance(self.color, list):
+            self.color = (int(self.color[0]), int(self.color[1]), int(self.color[2]))
+
+
+def make_default_pets(count: int) -> List[PetConfig]:
+    """Generate cleanly spaced default PetConfig entries for 1..6 pets."""
+    count = int(clamp(count, 1, 6))
+    presets = DEFAULT_BAND_PRESETS[count]
+    pets: List[PetConfig] = []
+    default_size = 184 if count == 1 else (164 if count == 2 else (152 if count == 3 else (132 if count == 4 else 116)))
+
+    for i in range(count):
+        lbl, fmin, fmax = presets[i]
+        rel_x = (i + 0.5) / count
+        # Tune slightly distinct spring & squash feel for low vs high bands
+        t = i / max(1, count - 1)
+        squash = 44.0 - t * 14.0
+        s_freq = 3.4 + t * 1.4
+        gap_ms = 190.0 - t * 65.0
+        pets.append(
+            PetConfig(
+                name=lbl,
+                mascot_key=DEFAULT_MASCOT_ORDER[i % len(DEFAULT_MASCOT_ORDER)],
+                color=PET_COLORS[i % len(PET_COLORS)],
+                freq_min=fmin,
+                freq_max=fmax,
+                sensitivity=1.0,
+                threshold=0.08,
+                attack_ms=45.0,
+                release_ms=145.0 - t * 35.0,
+                squash_amount=round(squash, 1),
+                horizontal_link=75.0,
+                spring_freq=round(s_freq, 2),
+                spring_damping=12.0,
+                peak_threshold=0.16,
+                min_peak_gap_ms=round(gap_ms, 1),
+                image_size=default_size,
+                opacity=100.0,
+                timing_offset_ms=0.0,
+                pos_x_rel=round(rel_x, 3),
+                pos_y_rel=0.84,
+            )
+        )
+    return pets
+
+
+@dataclass
+class AppSettings:
+    """Global application settings plus per-pet configs."""
+
+    num_pets: int = 3
+    frame_rate: int = 60
+    always_on_top: bool = True
+    click_through: bool = False
+    show_visualizer: bool = True
+    pets: List[PetConfig] = field(default_factory=lambda: make_default_pets(3))
+
+    def sanitize(self) -> None:
+        self.num_pets = int(clamp(self.num_pets, 1, 6))
+        if self.frame_rate not in FRAME_RATE_OPTIONS:
+            # Snap to nearest supported frame rate
+            self.frame_rate = min(FRAME_RATE_OPTIONS, key=lambda r: abs(r - int(self.frame_rate)))
+        if not self.pets:
+            self.pets = make_default_pets(self.num_pets)
+        self.set_num_pets(self.num_pets, preserve_existing=True)
+        for p in self.pets:
+            p.sanitize()
+
+    def set_num_pets(self, count: int, preserve_existing: bool = True) -> None:
+        count = int(clamp(count, 1, 6))
+        self.num_pets = count
+        defaults = make_default_pets(count)
+        if not preserve_existing:
+            self.pets = defaults
+            return
+
+        new_list: List[PetConfig] = []
+        for i in range(count):
+            if i < len(self.pets):
+                p = self.pets[i]
+                # Re-center evenly along x when count changes
+                p.pos_x_rel = round((i + 0.5) / count, 3)
+                new_list.append(p)
+            else:
+                new_list.append(defaults[i])
+        self.pets = new_list
+
+    def save(self, path: Path) -> None:
+        try:
+            self.sanitize()
+            data = asdict(self)
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+
+    @classmethod
+    def load(cls, path: Path) -> "AppSettings":
+        if not path.exists():
+            return cls()
+        try:
+            raw: Dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+            raw_pets = raw.get("pets", [])
+            pets: List[PetConfig] = []
+            for rp in raw_pets:
+                if isinstance(rp, dict):
+                    valid_fields = {k: v for k, v in rp.items() if k in PetConfig.__dataclass_fields__}
+                    pc = PetConfig(**valid_fields)
+                    pc.sanitize()
+                    pets.append(pc)
+            settings = cls(
+                num_pets=int(raw.get("num_pets", len(pets) or 3)),
+                frame_rate=int(raw.get("frame_rate", 60)),
+                always_on_top=bool(raw.get("always_on_top", True)),
+                click_through=bool(raw.get("click_through", False)),
+                show_visualizer=bool(raw.get("show_visualizer", True)),
+                pets=pets if pets else make_default_pets(3),
+            )
+            settings.sanitize()
+            return settings
+        except Exception:
+            return cls()
