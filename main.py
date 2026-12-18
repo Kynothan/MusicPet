@@ -21,6 +21,7 @@ import pygame
 
 from src.audio_engine import AudioDevice, AudioEngine, AudioFrame, PetAudioSignal
 from src.desktop_pets import DesktopPetManager
+from src.i18n import set_language, t
 from src.pet_animator import PetAnimator
 from src.settings import AppSettings, PetConfig, clamp, make_default_pets
 from src.settings_ui import SettingsPage
@@ -63,10 +64,10 @@ def open_sprite_file_dialog(pet_label: str) -> Optional[str]:
         root.withdraw()
         root.attributes("-topmost", True)
         path = filedialog.askopenfilename(
-            title=f"Choisir un sprite 2D pour {pet_label} (PNG, GIF animé, spritesheet...)",
+            title=t("file_dialog_title", pet=pet_label),
             filetypes=[
-                ("Images & Sprites 2D", "*.png *.gif *.webp *.jpg *.jpeg *.bmp"),
-                ("Tous les fichiers", "*.*"),
+                (t("file_dialog_filter_sprites"), "*.png *.gif *.webp *.jpg *.jpeg *.bmp"),
+                (t("file_dialog_filter_all"), "*.*"),
             ],
         )
         root.destroy()
@@ -80,23 +81,24 @@ class MusicPetApp:
 
     def __init__(self) -> None:
         pygame.init()
-        pygame.display.set_caption("MusicPet — Compagnons 2D Réactifs à la Musique")
 
         self.root_dir = Path(__file__).resolve().parent
         self.sprites_dir = self.root_dir / "assets" / "sprites"
         self.settings_path = self.root_dir / "settings.json"
 
-        # Load persistent settings
+        # Load persistent settings, then apply saved UI language
         self.settings = AppSettings.load(self.settings_path)
+        set_language(self.settings.language)
+        pygame.display.set_caption(t("app_caption"))
         self.stage_size: Tuple[int, int] = DEFAULT_STAGE_SIZE
         self.transparent_mode = False
         self.obs_mode = False
         self.obs_bg_index = 0
         self.obs_bg_options = [
-            ("Fond Vert", (0, 255, 0)),
-            ("Fond Bleu", (0, 0, 255)),
-            ("Fond Magenta", (255, 0, 255)),
-            ("Fond Sombre", (14, 15, 30)),
+            ("obs_bg_green", (0, 255, 0)),
+            ("obs_bg_blue", (0, 0, 255)),
+            ("obs_bg_magenta", (255, 0, 255)),
+            ("obs_bg_dark", (14, 15, 30)),
         ]
         self.in_settings_page = False
         self.running = True
@@ -146,21 +148,21 @@ class MusicPetApp:
         self.settings_page = SettingsPage()
 
         # Interactive Stage buttons (repositioned dynamically on resize)
-        self.btn_settings = Button(pygame.Rect(0, 0, 10, 10), "Réglages")
-        self.btn_pin = Button(pygame.Rect(0, 0, 10, 10), "Épinglé", accent=(44, 128, 152))
-        self.btn_demo = Button(pygame.Rect(0, 0, 10, 10), "Démo", accent=(196, 62, 148))
+        self.btn_settings = Button(pygame.Rect(0, 0, 10, 10), t("btn_settings"))
+        self.btn_pin = Button(pygame.Rect(0, 0, 10, 10), t("btn_pin"), accent=(44, 128, 152))
+        self.btn_demo = Button(pygame.Rect(0, 0, 10, 10), t("btn_demo"), accent=(196, 62, 148))
         self.btn_obs = Button(pygame.Rect(0, 0, 10, 10), "OBS", accent=(34, 156, 84))
-        self.btn_bureau = Button(pygame.Rect(0, 0, 10, 10), "Bureau")
-        self.btn_source = Button(pygame.Rect(0, 0, 10, 10), "Source audio...")
+        self.btn_bureau = Button(pygame.Rect(0, 0, 10, 10), t("btn_bureau"))
+        self.btn_source = Button(pygame.Rect(0, 0, 10, 10), t("btn_source"))
         self.btn_refresh = Button(pygame.Rect(0, 0, 10, 10), "")
         self.btn_prev_mascot = Button(pygame.Rect(0, 0, 10, 10), "<")
-        self.btn_gallery = Button(pygame.Rect(0, 0, 10, 10), "Galerie", active=True)
+        self.btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_gallery"), active=True)
         self.btn_next_mascot = Button(pygame.Rect(0, 0, 10, 10), ">")
-        self.btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Sprite Perso")
-        self.btn_hide = Button(pygame.Rect(0, 0, 10, 10), "Masquer")
-        self.btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through", accent=(196, 62, 148))
-        self.btn_recenter = Button(pygame.Rect(0, 0, 10, 10), "Recentrer")
-        self.btn_random = Button(pygame.Rect(0, 0, 10, 10), "Aléatoire")
+        self.btn_custom = Button(pygame.Rect(0, 0, 10, 10), t("btn_custom"))
+        self.btn_hide = Button(pygame.Rect(0, 0, 10, 10), t("btn_hide"))
+        self.btn_click_through = Button(pygame.Rect(0, 0, 10, 10), t("btn_click_through"), accent=(196, 62, 148))
+        self.btn_recenter = Button(pygame.Rect(0, 0, 10, 10), t("btn_recenter"))
+        self.btn_random = Button(pygame.Rect(0, 0, 10, 10), t("btn_random"))
         self.pet_tab_buttons: List[Button] = []
 
         # Stage hitboxes & drag/resize state
@@ -180,9 +182,9 @@ class MusicPetApp:
 
         self._layout_stage_buttons()
         if self.audio.current_device:
-            self._notify(f"Audio actif : {self.audio.current_device.display_name}")
+            self._notify(t("notif_audio_active", device=self.audio.current_device.display_name))
         elif self.audio.demo_mode:
-            self._notify("Mode Démo 124 BPM actif (cliquez sur Source pour choisir l'audio)")
+            self._notify(t("notif_demo_active_hint"))
 
     def _resolve_character(self, cfg: PetConfig) -> SpriteCharacter:
         if cfg.custom_sprite_path:
@@ -236,7 +238,7 @@ class MusicPetApp:
         pr = self.settings.save_sprite_preset(slot_idx, labels)
         if pr is not None:
             self._save_settings()
-            self._notify(f"Sélection sauvée dans Slot {slot_idx + 1} ({pr.name})", 2.4)
+            self._notify(t("notif_preset_saved", slot=slot_idx + 1, name=pr.name), 2.4)
 
     def _save_preset_next_slot(self) -> None:
         for i, pr in enumerate(self.settings.sprite_presets):
@@ -264,12 +266,12 @@ class MusicPetApp:
         self._sync_animators_from_settings()
         self._save_settings()
         self.gallery.close()
-        self._notify(f"Sélection chargée : Slot {slot_idx + 1} ({pr.name})", 2.2)
+        self._notify(t("notif_preset_loaded", slot=slot_idx + 1, name=pr.name), 2.2)
 
     def _delete_saved_custom_sprite(self, path_str: str) -> None:
         self.settings.remove_custom_sprite(path_str)
         self._save_settings()
-        self._notify("Sprite perso retiré des sauvegardes", 1.8)
+        self._notify(t("notif_custom_removed"), 1.8)
 
     def _notify(self, text: str, duration: float = 2.4) -> None:
         self.toast_text = text
@@ -320,7 +322,7 @@ class MusicPetApp:
     def _assign_mascot_to_pet(self, pet_idx: int, choice_key: str) -> None:
         cfg = self.settings.pets[pet_idx]
         if choice_key == "custom":
-            chosen = open_sprite_file_dialog(f"Pet {pet_idx + 1} ({cfg.name})")
+            chosen = open_sprite_file_dialog(t("sprite_for_pet", n=pet_idx + 1, name=cfg.name))
             if chosen:
                 self._load_custom_for_pet(pet_idx, chosen)
             return
@@ -334,7 +336,7 @@ class MusicPetApp:
             cfg.visible = True
             self.animators[pet_idx].set_character(self.builtin_by_key[choice_key])
             self._save_settings()
-            self._notify(f"Pet {pet_idx + 1} ({cfg.name}) -> {self.builtin_by_key[choice_key].name}", 1.8)
+            self._notify(t("notif_pet_mascot", n=pet_idx + 1, name=cfg.name, mascot=self.builtin_by_key[choice_key].name), 1.8)
 
     def _load_custom_for_pet(self, pet_idx: int, path_str: str) -> None:
         try:
@@ -347,10 +349,10 @@ class MusicPetApp:
             self.settings.remember_custom_sprite(norm_path)
             self.animators[pet_idx].set_character(char)
             self._save_settings()
-            frames_info = f" ({len(char.frames)} frames)" if len(char.frames) > 1 else ""
-            self._notify(f"Pet {pet_idx + 1} -> {char.name}{frames_info}", 2.5)
+            frames_info = t("frames_suffix", n=len(char.frames)) if len(char.frames) > 1 else ""
+            self._notify(t("notif_pet_custom", n=pet_idx + 1, name=char.name, frames=frames_info), 2.5)
         except Exception as exc:
-            self._notify(f"Erreur chargement sprite : {exc}", 3.5)
+            self._notify(t("notif_sprite_error", error=exc), 3.5)
 
     def _cycle_mascot(self, pet_idx: int, delta: int) -> None:
         keys = [c.key for c in self.builtin_characters]
@@ -368,7 +370,7 @@ class MusicPetApp:
             cfg.visible = True
             self.animators[i].set_character(char)
         self._save_settings()
-        self._notify("Nouveau groupe aléatoire généré !", 2.0)
+        self._notify(t("notif_random_group"), 2.0)
 
     def _set_audio_mode(self, mode: str) -> None:
         if mode not in ("global", "per_pet"):
@@ -378,10 +380,10 @@ class MusicPetApp:
         if mode == "per_pet":
             self.audio.demo_mode = False
             self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
-            self._notify("Mode Source / Pet activé (WASAPI Process Loopback)", 2.4)
+            self._notify(t("notif_mode_per_pet"), 2.4)
         else:
             self.audio.stop_all_pet_streams()
-            self._notify("Mode Global activé (1 source pour tous les pets)", 2.2)
+            self._notify(t("notif_mode_global"), 2.2)
         self._save_settings()
 
     def _on_dropdown_select_source(self, kind: str, obj: object) -> None:
@@ -403,9 +405,9 @@ class MusicPetApp:
                 cfg.source_id = obj.exe_name
                 cfg.source_label = obj.display_name
                 self._save_settings()
-                self._notify(f"Pet {idx + 1} -> {obj.display_name}", 2.2)
+                self._notify(t("notif_pet_source", n=idx + 1, src=obj.display_name), 2.2)
             else:
-                self._notify(self.audio.error_message or "Erreur capture fenêtre", 3.2)
+                self._notify(self.audio.error_message or t("notif_pet_window_err"), 3.2)
         elif kind == "device" and isinstance(obj, AudioDevice):
             ok = self.audio.set_pet_device_source(idx, obj)
             if ok:
@@ -413,29 +415,29 @@ class MusicPetApp:
                 cfg.source_id = obj.display_name
                 cfg.source_label = obj.display_name
                 self._save_settings()
-                self._notify(f"Pet {idx + 1} -> {obj.display_name}", 2.2)
+                self._notify(t("notif_pet_source", n=idx + 1, src=obj.display_name), 2.2)
             else:
-                self._notify(self.audio.error_message or "Erreur ouverture périphérique", 3.2)
+                self._notify(self.audio.error_message or t("notif_pet_device_err"), 3.2)
         elif kind == "demo":
             self.audio.set_pet_demo_source(idx)
             cfg.source_kind = "demo"
             cfg.source_id = "demo"
-            cfg.source_label = "[Démo] 124 BPM"
+            cfg.source_label = t("demo_source_label")
             self._save_settings()
-            self._notify(f"Pet {idx + 1} -> Mode Démo 124 BPM", 2.0)
+            self._notify(t("notif_pet_demo", n=idx + 1), 2.0)
         elif kind == "global":
             self.audio.set_pet_global_source(idx)
             cfg.source_kind = "global"
             cfg.source_id = ""
             cfg.source_label = ""
             self._save_settings()
-            self._notify(f"Pet {idx + 1} -> Source globale", 2.0)
+            self._notify(t("notif_pet_global", n=idx + 1), 2.0)
 
     def _refresh_all_audio_sources(self) -> None:
         self.audio.refresh_devices()
         self.audio.refresh_windows()
         self._notify(
-            f"{len(self.audio.windows)} fenêtres & {len(self.audio.devices)} périphériques détectés",
+            t("notif_sources_refreshed", windows=len(self.audio.windows), devices=len(self.audio.devices)),
             2.2,
         )
 
@@ -446,7 +448,7 @@ class MusicPetApp:
             self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
         self._layout_stage_buttons()
         self._save_settings()
-        self._notify(f"Nombre de pets : {count}", 1.8)
+        self._notify(t("notif_num_pets", count=count), 1.8)
 
     def _recenter_pets(self) -> None:
         n = len(self.settings.pets)
@@ -456,7 +458,7 @@ class MusicPetApp:
             cfg.bureau_x = None
             cfg.bureau_y = None
         self._save_settings()
-        self._notify("Positions Scène & Bureau recentrées", 1.8)
+        self._notify(t("notif_recentered"), 1.8)
 
     def _reset_defaults(self) -> None:
         # Reset DSP/physics defaults while preserving the user's selected sprites!
@@ -470,26 +472,26 @@ class MusicPetApp:
         self._sync_animators_from_settings()
         self._layout_stage_buttons()
         self._save_settings()
-        self._notify("Réglages par défaut restaurés (sprites conservés)", 2.2)
+        self._notify(t("notif_defaults_restored"), 2.2)
 
     def _select_audio_device(self, device: Optional[AudioDevice]) -> None:
         if device is None:
             self.audio.stop_stream()
             self.audio.demo_mode = True
-            self._notify("Mode Démo 124 BPM activé")
+            self._notify(t("notif_demo_active"))
         else:
             ok = self.audio.start(device)
             if ok:
-                self._notify(f"Source : {device.display_name}")
+                self._notify(t("notif_source", device=device.display_name))
             else:
-                self._notify(self.audio.error_message or "Erreur ouverture audio", 3.5)
+                self._notify(self.audio.error_message or t("notif_audio_open_err"), 3.5)
 
     def _toggle_demo(self) -> None:
         if self.audio.demo_mode:
             if self.audio.devices:
                 self._select_audio_device(self.audio.current_device or self.audio.devices[0])
             else:
-                self._notify("Aucun périphérique audio disponible")
+                self._notify(t("notif_no_audio_device"))
         else:
             self._select_audio_device(None)
 
@@ -498,15 +500,15 @@ class MusicPetApp:
         if not self.transparent_mode:
             set_always_on_top(self.settings.always_on_top)
         self._save_settings()
-        self._notify("Always on Top : ON" if self.settings.always_on_top else "Always on Top : OFF", 1.8)
+        self._notify(t("notif_topmost_on") if self.settings.always_on_top else t("notif_topmost_off"), 1.8)
 
     def toggle_click_through(self) -> None:
         self.settings.click_through = not self.settings.click_through
         if self.transparent_mode:
             self.desktop_pets.set_click_through_all(self.settings.click_through)
         self._save_settings()
-        state = "ON (clics traversent en Mode Bureau)" if self.settings.click_through else "OFF"
-        self._notify(f"Click-Through : {state}", 2.6)
+        state = t("click_through_on_bureau") if self.settings.click_through else t("off")
+        self._notify(t("notif_click_through", state=state), 2.6)
 
     def _visible_pet_indices(self) -> List[int]:
         vis = [i for i, cfg in enumerate(self.settings.pets) if cfg.visible]
@@ -535,18 +537,18 @@ class MusicPetApp:
         self._dragging_pet_idx = None
         self._resizing_pet_idx = None
         if self.obs_mode:
-            pygame.display.set_caption("MusicPet - Capture OBS")
-            bg_name, _ = self.obs_bg_options[self.obs_bg_index]
-            self._notify(f"Mode OBS ({bg_name}) • [B] Changer fond • [O/Clic droit] Quitter", 3.2)
+            pygame.display.set_caption(t("caption_obs"))
+            bg_key, _ = self.obs_bg_options[self.obs_bg_index]
+            self._notify(t("notif_obs_mode", bg=t(bg_key)), 3.2)
         else:
-            pygame.display.set_caption("MusicPet — Compagnons 2D Réactifs à la Musique")
-            self._notify("Retour au mode Scène", 1.8)
+            pygame.display.set_caption(t("app_caption"))
+            self._notify(t("notif_back_stage"), 1.8)
 
     def toggle_obs_visible_bureau(self) -> None:
         self.settings.obs_visible_bureau = not self.settings.obs_visible_bureau
         self._save_settings()
-        state = "ON (visible dans Capture de fenêtre OBS)" if self.settings.obs_visible_bureau else "OFF (masqué de la barre des tâches)"
-        self._notify(f"Bureau OBS : {state}", 2.6)
+        state = t("obs_bureau_on") if self.settings.obs_visible_bureau else t("obs_bureau_off")
+        self._notify(t("notif_bureau_obs", state=state), 2.6)
 
     def toggle_transparent_mode(self) -> None:
         self.transparent_mode = not self.transparent_mode
@@ -570,7 +572,7 @@ class MusicPetApp:
                     cfg.bureau_y or 100,
                     cfg.image_size,
                     self.settings.click_through,
-                    title=f"MusicPet - Pet {pet_idx + 1} ({cfg.name})",
+                    title=t("win_title_pet", n=pet_idx + 1) + f" ({cfg.name})",
                     obs_visible=self.settings.obs_visible_bureau,
                 )
                 if win is not None:
@@ -580,14 +582,14 @@ class MusicPetApp:
                 self._save_settings()
             else:
                 self.transparent_mode = False
-                self._notify("Mode Bureau indisponible sur cet OS")
+                self._notify(t("notif_bureau_unavailable"))
         else:
             self.desktop_pets.close_all()
             set_stage_window_visible(True)
-            pygame.display.set_caption("MusicPet — Compagnons 2D Réactifs à la Musique")
+            pygame.display.set_caption(t("app_caption"))
             set_always_on_top(self.settings.always_on_top)
             self._layout_stage_buttons()
-            self._notify("Retour au mode Scène")
+            self._notify(t("notif_back_stage"))
 
     def _resize_pet(self, pet_idx: int, delta_px: int) -> None:
         cfg = self.settings.pets[pet_idx]
@@ -599,7 +601,7 @@ class MusicPetApp:
             cfg.bureau_x = win.x
             cfg.bureau_y = win.y
         self._save_settings()
-        self._notify(f"Pet {pet_idx + 1} ({cfg.name}) : {cfg.image_size} px", 1.3)
+        self._notify(t("notif_pet_resize", n=pet_idx + 1, name=cfg.name, size=cfg.image_size), 1.3)
 
     def _stage_area_rect(self) -> pygame.Rect:
         w, h = self.stage_size
@@ -636,11 +638,21 @@ class MusicPetApp:
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
             "on_pick_custom": lambda: self._assign_mascot_to_pet(self.selected_pet_idx, "custom"),
+            "on_set_language": self._set_language,
             "on_settings_changed": self._on_settings_changed,
         }
 
     def _select_pet(self, idx: int) -> None:
         self.selected_pet_idx = int(clamp(idx, 0, len(self.settings.pets) - 1))
+
+    def _set_language(self, lang: str) -> None:
+        if lang not in ("fr", "en") or lang == self.settings.language:
+            return
+        self.settings.language = lang
+        set_language(lang)
+        self._save_settings()
+        self._layout_stage_buttons()
+        self._notify(t("notif_language_changed", lang=t(f"lang_name_{lang}")), 2.0)
 
     def _close_settings_page(self) -> None:
         self.settings_page.clear_focus(self.settings.pets[self.selected_pet_idx])
@@ -720,7 +732,7 @@ class MusicPetApp:
                     self.selected_pet_idx = target_idx
                     self._load_custom_for_pet(target_idx, str(dropped))
                 else:
-                    self._notify("Formats acceptés : PNG, GIF, WEBP, JPG")
+                    self._notify(t("notif_formats"))
                 continue
 
             # Gallery modal takes priority on BOTH Stage and Settings pages!
@@ -761,8 +773,8 @@ class MusicPetApp:
                     self.toggle_obs_mode()
                 elif event.key == pygame.K_b and self.obs_mode:
                     self.obs_bg_index = (self.obs_bg_index + 1) % len(self.obs_bg_options)
-                    bg_name, _ = self.obs_bg_options[self.obs_bg_index]
-                    self._notify(f"OBS : {bg_name}", 1.5)
+                    bg_key, _ = self.obs_bg_options[self.obs_bg_index]
+                    self._notify(t("notif_obs_bg", bg=t(bg_key)), 1.5)
                 elif event.key == pygame.K_t:
                     self.toggle_transparent_mode()
                 elif event.key == pygame.K_s and not self.transparent_mode:
@@ -775,7 +787,7 @@ class MusicPetApp:
                 elif event.key == pygame.K_v:
                     self.settings.show_visualizer = not self.settings.show_visualizer
                     self._save_settings()
-                    self._notify("Effets visuels : ON" if self.settings.show_visualizer else "Effets visuels : OFF", 1.5)
+                    self._notify(t("notif_visual_on") if self.settings.show_visualizer else t("notif_visual_off"), 1.5)
                 elif event.key == pygame.K_d:
                     self._toggle_demo()
                 elif event.key == pygame.K_r:
@@ -889,7 +901,7 @@ class MusicPetApp:
                 elif self.btn_hide.hit(pos):
                     cfg = self.settings.pets[self.selected_pet_idx]
                     if cfg.visible and len(self._visible_pet_indices()) <= 1:
-                        self._notify("Au moins 1 pet doit rester visible !", 2.0)
+                        self._notify(t("notif_keep_one_visible"), 2.0)
                     else:
                         cfg.visible = not cfg.visible
                         self._save_settings()
@@ -945,8 +957,10 @@ class MusicPetApp:
         pygame.draw.rect(self.screen, border, rect, width=2 if selected else 1, border_radius=8)
 
         if self.settings.audio_mode == "per_pet":
-            short_src = cfg.source_label.replace("[Fenêtre • Audio] ", "").replace("[Fenêtre] ", "").replace("[Audio PC] ", "").replace("[Entrée] ", "")
-            hz_lbl = short_src if short_src else f"{cfg.name} (Global)"
+            short_src = cfg.source_label
+            for _pfx in ("prefix_window_audio", "prefix_window", "prefix_audio_pc", "prefix_input"):
+                short_src = short_src.replace(t(_pfx) + " ", "")
+            hz_lbl = short_src if short_src else f"{cfg.name} ({t('badge_global_suffix')})"
         else:
             hz_lbl = f"{cfg.name} ({int(cfg.freq_min)}-{int(cfg.freq_max)})"
         lbl = self.fonts["small_bold"].render(
@@ -980,12 +994,20 @@ class MusicPetApp:
         pygame.draw.circle(self.screen, dot_col, (128, 30), dot_r)
 
         # BPM pill left of Settings button
-        bpm_text = f"{int(round(audio.bpm))} BPM" if audio.bpm >= 30 else "-- BPM"
+        bpm_text = t("bpm_format", bpm=int(round(audio.bpm))) if audio.bpm >= 30 else t("bpm_none")
         bpm_rect = pygame.Rect(self.btn_settings.rect.left - 84, 16, 76, 30)
         pygame.draw.rect(self.screen, (28, 30, 54), bpm_rect, border_radius=9)
         pygame.draw.rect(self.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9)
         bpm_surf = self.fonts["bold"].render(bpm_text, True, ACCENT_CYAN if audio.bpm >= 30 else TEXT_MUTED)
         self.screen.blit(bpm_surf, bpm_surf.get_rect(center=bpm_rect.center))
+
+        self.btn_settings.label = t("btn_settings")
+        self.btn_pin.label = t("btn_pin")
+        self.btn_demo.label = t("btn_demo")
+        self.btn_bureau.label = t("btn_bureau")
+        self.btn_custom.label = t("btn_custom")
+        self.btn_recenter.label = t("btn_recenter")
+        self.btn_random.label = t("btn_random")
 
         self.btn_settings.draw(self.screen, self.fonts["bold"], mouse_pos)
         self.btn_pin.active = self.settings.always_on_top
@@ -1033,7 +1055,7 @@ class MusicPetApp:
                 pygame.draw.rect(ph_s, (*cfg.color, 20 if is_sel else 10), ph_s.get_rect(), border_radius=14)
                 pygame.draw.rect(ph_s, (*cfg.color, 90 if is_sel else 45), ph_s.get_rect(), width=1, border_radius=14)
                 self.screen.blit(ph_s, ph.topleft)
-                mt = self.fonts["small"].render("Masqué", True, TEXT_MUTED)
+                mt = self.fonts["small"].render(t("masked_label"), True, TEXT_MUTED)
                 self.screen.blit(mt, mt.get_rect(center=ph.center))
 
             badge_y = min(stage.bottom - 26, ay + 12)
@@ -1049,15 +1071,17 @@ class MusicPetApp:
         sel_cfg_top = self.settings.pets[self.selected_pet_idx]
         if self.settings.audio_mode == "per_pet":
             pet_src = sel_cfg_top.source_label or (
-                f"[Global] {self.audio.current_device.display_name}" if self.audio.current_device else "[Global] Audio PC"
+                t("source_global_dev", dev=self.audio.current_device.display_name)
+                if self.audio.current_device
+                else t("source_global_audio_pc")
             )
-            src_label = f"Source [Pet {self.selected_pet_idx + 1}] : {pet_src}"
+            src_label = t("source_pet_fmt", n=self.selected_pet_idx + 1, src=pet_src)
         elif self.audio.demo_mode:
-            src_label = "Source [Global] : [Démo] Groove synthétique 124 BPM"
+            src_label = t("source_global_demo")
         elif self.audio.current_device:
-            src_label = f"Source [Global] : {self.audio.current_device.display_name}"
+            src_label = t("source_global_fmt", dev=self.audio.current_device.display_name)
         else:
-            src_label = "Source [Global] : Aucune (cliquez pour choisir)"
+            src_label = t("source_global_none")
         self.btn_source.label = src_label
         self.btn_source.draw(self.screen, self.fonts["ui"], mouse_pos)
         cx_ch, cy_ch = self.btn_source.rect.right - 16, self.btn_source.rect.centery
@@ -1071,7 +1095,7 @@ class MusicPetApp:
         # Row 2: Pet selector tabs
         for i, btn in enumerate(self.pet_tab_buttons):
             cfg = self.settings.pets[i]
-            cname = self.animators[i].character.name if (cfg.visible and self.animators[i].character) else "Masqué"
+            cname = self.animators[i].character.name if (cfg.visible and self.animators[i].character) else t("masked_label")
             btn.label = f"{cfg.name}: {cname}" if len(self.settings.pets) <= 3 else f"P{i + 1}: {cname}"
             btn.active = i == self.selected_pet_idx
             btn.draw(self.screen, self.fonts["small_bold"] if btn.active else self.fonts["small"], mouse_pos)
@@ -1080,26 +1104,31 @@ class MusicPetApp:
         # Row 3: Mascot controls for selected pet
         sel_cfg = self.settings.pets[self.selected_pet_idx]
         self.btn_prev_mascot.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_gallery.label = f"Galerie ({len(self.builtin_characters)}) - Pet {self.selected_pet_idx + 1}"
+        self.btn_gallery.label = t("btn_gallery_fmt", count=len(self.builtin_characters), n=self.selected_pet_idx + 1)
         self.btn_gallery.draw(self.screen, self.fonts["bold"], mouse_pos)
         self.btn_next_mascot.draw(self.screen, self.fonts["bold"], mouse_pos)
         self.btn_custom.active = bool(sel_cfg.custom_sprite_path)
         self.btn_custom.draw(self.screen, self.fonts["ui"], mouse_pos)
-        self.btn_hide.label = "Masquer" if sel_cfg.visible else "Afficher"
+        self.btn_hide.label = t("btn_hide") if sel_cfg.visible else t("btn_show")
         self.btn_hide.active = not sel_cfg.visible
         self.btn_hide.draw(self.screen, self.fonts["ui"], mouse_pos)
 
         # Row 4: Click-Through quick toggle + quick info + Random
-        self.btn_click_through.label = f"Click-Through : {'ON' if self.settings.click_through else 'OFF'}"
+        self.btn_click_through.label = f"{t('btn_click_through')} : {t('on') if self.settings.click_through else t('off')}"
         self.btn_click_through.active = self.settings.click_through
         self.btn_click_through.draw(self.screen, self.fonts["small_bold"], mouse_pos)
         self.btn_recenter.draw(self.screen, self.fonts["small_bold"], mouse_pos)
 
         info_x = self.btn_recenter.rect.right + 14
         info_max_w = max(60, self.btn_random.rect.left - 14 - info_x)
-        info_s = (
-            f"Pet {self.selected_pet_idx + 1} : {int(sel_cfg.freq_min)}-{int(sel_cfg.freq_max)} Hz  |  "
-            f"{sel_cfg.image_size} px  |  {int(sel_cfg.opacity)}%  |  {self.settings.frame_rate} fps"
+        info_s = t(
+            "stage_info_fmt",
+            n=self.selected_pet_idx + 1,
+            fmin=int(sel_cfg.freq_min),
+            fmax=int(sel_cfg.freq_max),
+            size=sel_cfg.image_size,
+            opacity=int(sel_cfg.opacity),
+            fps=self.settings.frame_rate,
         )
         info_surf = self.fonts["small"].render(truncate_text(self.fonts["small"], info_s, info_max_w), True, TEXT_MUTED)
         self.screen.blit(info_surf, (info_x, self.btn_click_through.rect.top + 8))
@@ -1108,7 +1137,7 @@ class MusicPetApp:
 
         # Footer hints
         tip = self.fonts["small"].render(
-            "Glisser un pet = déplacer • Molette = resize • Glisser PNG/GIF = sprite • [S] Réglages • [Ctrl+Alt+C] Click-Through",
+            t("stage_tip"),
             True,
             (122, 128, 164),
         )
@@ -1155,7 +1184,7 @@ class MusicPetApp:
             self.settings.sprite_presets,
             cur_key,
             sel_cfg.custom_sprite_path,
-            f"Pet {self.selected_pet_idx + 1} ({sel_cfg.name})",
+            t("gallery_band", n=self.selected_pet_idx + 1, name=sel_cfg.name),
             sel_cfg.color,
             self.fonts["small"],
             self.fonts["title"],
@@ -1253,7 +1282,7 @@ class MusicPetApp:
                         self.settings,
                         self.selected_pet_idx,
                         sel_sig,
-                        sel_char.name if sel_char else "Mascotte",
+                        sel_char.name if sel_char else t("mascot_fallback"),
                         self.fonts,
                         pet_animator=self.animators[self.selected_pet_idx],
                     )

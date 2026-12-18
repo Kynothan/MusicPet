@@ -10,6 +10,7 @@ import numpy as np
 import pygame
 
 from .audio_engine import AudioDevice, AudioFrame
+from .i18n import t
 from .process_loopback import WindowAudioTarget
 from .settings import PetConfig, SpritePreset
 from .sprite_loader import SpriteCharacter
@@ -220,9 +221,9 @@ class DeviceDropdown:
         self.max_scroll: int = 0
         self.panel_rect = pygame.Rect(34, 44, width - 68, height - 88)
 
-        self._btn_mode_global = Button(pygame.Rect(0, 0, 10, 10), "Mode Global (1 source)")
-        self._btn_mode_per_pet = Button(pygame.Rect(0, 0, 10, 10), "Mode Source / Pet (Fenêtres)")
-        self._btn_refresh = Button(pygame.Rect(0, 0, 10, 10), "Rafraîchir")
+        self._btn_mode_global = Button(pygame.Rect(0, 0, 10, 10), t("dd_mode_global_init"))
+        self._btn_mode_per_pet = Button(pygame.Rect(0, 0, 10, 10), t("dd_mode_per_pet_init"))
+        self._btn_refresh = Button(pygame.Rect(0, 0, 10, 10), t("btn_refresh"))
         self._pet_btns: List[Tuple[int, Button]] = []
         # Each entry: (rect, payload_tuple) where payload is ("device", dev) | ("window", win) | ("demo", None) | ("global", None)
         self.item_rects: List[Tuple[pygame.Rect, Tuple[str, object]]] = []
@@ -270,12 +271,12 @@ class DeviceDropdown:
         pw = self.panel_rect.width - 32
         py = self.panel_rect.top + 14
 
-        hdr = title_font.render("Source Audio", True, TEXT_MAIN)
+        hdr = title_font.render(t("src_title"), True, TEXT_MAIN)
         surface.blit(hdr, (px, py))
 
-        self._btn_refresh = Button(pygame.Rect(self.panel_rect.right - 208, py - 2, 90, 28), "Rafraîchir")
+        self._btn_refresh = Button(pygame.Rect(self.panel_rect.right - 208, py - 2, 90, 28), t("btn_refresh"))
         self._btn_refresh.draw(surface, small_font, mouse_pos)
-        hint = small_font.render("Esc pour fermer", True, TEXT_MUTED)
+        hint = small_font.render(t("dd_hint_close"), True, TEXT_MUTED)
         surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, py + 5))
 
         # 2-Tab Mode Switcher: Global vs Source par Pet
@@ -283,13 +284,13 @@ class DeviceDropdown:
         half_w = (pw - 10) // 2
         self._btn_mode_global = Button(
             pygame.Rect(px, tab_y, half_w, 34),
-            "Mode Global (1 source pour tous)",
+            t("dd_mode_global"),
             active=(audio_mode == "global"),
             accent=BTN_ACTIVE,
         )
         self._btn_mode_per_pet = Button(
             pygame.Rect(px + half_w + 10, tab_y, half_w, 34),
-            "Mode Source / Pet (Fenêtres WASAPI)",
+            t("dd_mode_per_pet"),
             active=(audio_mode == "per_pet"),
             accent=(44, 128, 152),
         )
@@ -307,7 +308,7 @@ class DeviceDropdown:
             for i, pc in enumerate(pets):
                 bx = px + i * (bw + gap)
                 accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
-                lbl = f"Pet {i + 1}: {pc.name}"
+                lbl = t("pet_tab_fmt", n=i + 1, name=pc.name)
                 btn = Button(pygame.Rect(bx, list_top, bw, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
                 btn.draw(surface, small_font, mouse_pos)
                 pygame.draw.circle(surface, pc.color, (btn.rect.left + 9, btn.rect.centery), 4)
@@ -320,17 +321,17 @@ class DeviceDropdown:
         sel_pet = pets[selected_pet_idx] if (pets and 0 <= selected_pet_idx < len(pets)) else None
 
         if audio_mode == "global":
-            entries.append((True, "Périphériques Windows (Audio PC Loopback & Entrées)", ("none", None), False, ACCENT_CYAN))
+            entries.append((True, t("dd_header_windows"), ("none", None), False, ACCENT_CYAN))
             for dev in devices:
                 is_sel = (not demo_mode) and current_device is not None and dev.index == current_device.index
-                suffix = " (Défaut)" if dev.is_default else ""
+                suffix = t("dd_default_suffix") if dev.is_default else ""
                 entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
-            entries.append((True, "Test", ("none", None), False, ACCENT_PINK))
-            entries.append((False, "[Démo] Rythme synthétique 124 BPM (Test)", ("demo", None), demo_mode, ACCENT_PINK))
+            entries.append((True, t("dd_header_test"), ("none", None), False, ACCENT_PINK))
+            entries.append((False, t("dd_demo_item"), ("demo", None), demo_mode, ACCENT_PINK))
         else:
-            entries.append((True, "Fenêtres / Applications (WASAPI Process Loopback — vrai FFT)", ("none", None), False, ACCENT_MINT))
+            entries.append((True, t("dd_header_windows_apps"), ("none", None), False, ACCENT_MINT))
             if not windows:
-                entries.append((True, "  Aucune fenêtre détectée — cliquez sur Rafraîchir", ("none", None), False, TEXT_MUTED))
+                entries.append((True, t("dd_no_windows"), ("none", None), False, TEXT_MUTED))
             for win in windows:
                 is_sel = (
                     sel_pet is not None
@@ -340,22 +341,22 @@ class DeviceDropdown:
                 col = ACCENT_MINT if win.has_audio_session else TEXT_MUTED
                 entries.append((False, win.display_name, ("window", win), is_sel, col))
 
-            entries.append((True, "Périphériques Audio (Sorties PC & Micros)", ("none", None), False, ACCENT_CYAN))
+            entries.append((True, t("dd_header_devices"), ("none", None), False, ACCENT_CYAN))
             for dev in devices:
                 is_sel = (
                     sel_pet is not None
                     and sel_pet.source_kind == "device"
                     and (sel_pet.source_id == dev.display_name or sel_pet.source_id == dev.name)
                 )
-                suffix = " (Défaut)" if dev.is_default else ""
+                suffix = t("dd_default_suffix") if dev.is_default else ""
                 entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
 
-            entries.append((True, "Autres", ("none", None), False, ACCENT_GOLD))
+            entries.append((True, t("dd_header_other"), ("none", None), False, ACCENT_GOLD))
             is_glob = sel_pet is not None and sel_pet.source_kind == "global"
-            glob_name = current_device.display_name if current_device else "Audio PC par défaut"
-            entries.append((False, f"[Global] Utiliser la source globale ({glob_name})", ("global", None), is_glob, ACCENT_GOLD))
+            glob_name = current_device.display_name if current_device else t("dd_audio_pc_default")
+            entries.append((False, t("dd_use_global_fmt", name=glob_name), ("global", None), is_glob, ACCENT_GOLD))
             is_demo = sel_pet is not None and sel_pet.source_kind == "demo"
-            entries.append((False, "[Démo] Rythme synthétique 124 BPM (Test)", ("demo", None), is_demo, ACCENT_PINK))
+            entries.append((False, t("dd_demo_item"), ("demo", None), is_demo, ACCENT_PINK))
 
         # Render scrollable list viewport
         list_bottom = self.panel_rect.bottom - 18
@@ -454,7 +455,7 @@ class MascotGallery:
         self.tile_rects: List[Tuple[pygame.Rect, str]] = []
         self.delete_custom_rects: List[Tuple[pygame.Rect, str]] = []
         self.preset_rects: List[Tuple[pygame.Rect, int]] = []
-        self._btn_save_preset = Button(pygame.Rect(0, 0, 10, 10), "+ Sauver", active=True, accent=(44, 128, 152))
+        self._btn_save_preset = Button(pygame.Rect(0, 0, 10, 10), t("gallery_btn_save"), active=True, accent=(44, 128, 152))
         self._thumb_cache: Dict[Tuple[str, str, int], pygame.Surface] = {}
 
     def open(self) -> None:
@@ -510,9 +511,9 @@ class MascotGallery:
         pygame.draw.rect(surface, band_color, self.panel_rect, width=2, border_radius=16)
 
         total_count = len(characters) + len(custom_characters)
-        hdr = font_title.render(f"Mascottes ({total_count}) - {band_label}", True, TEXT_MAIN)
+        hdr = font_title.render(t("gallery_hdr", count=total_count, band=band_label), True, TEXT_MAIN)
         surface.blit(hdr, (self.panel_rect.left + 16, self.panel_rect.top + 12))
-        hint = font_small.render("Clic = choisir • Clic droit sur slot = écraser • Esc = fermer", True, TEXT_MUTED)
+        hint = font_small.render(t("gallery_hint"), True, TEXT_MUTED)
         surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, self.panel_rect.top + 17))
 
         # Build full tile entries: built-in mascots + saved custom sprites + "+ Perso"
@@ -521,7 +522,7 @@ class MascotGallery:
         ]
         for cpath, cchar in custom_characters:
             entries.append((f"saved_custom:{cpath}", cchar, cchar.name, cpath))
-        entries.append(("custom", None, "+ Perso", None))
+        entries.append(("custom", None, t("btn_custom_short"), None))
 
         total_rows = max(1, (len(entries) + self.COLS - 1) // self.COLS)
         self.max_scroll_row = max(0, total_rows - self.ROWS)
@@ -611,12 +612,12 @@ class MascotGallery:
             1,
         )
 
-        lbl_sv = font_small.render("Sélections sauvegardées :", True, ACCENT_CYAN)
+        lbl_sv = font_small.render(t("gallery_saved_label"), True, ACCENT_CYAN)
         surface.blit(lbl_sv, (self.panel_rect.left + 16, bar_y + 10))
 
         self._btn_save_preset = Button(
             pygame.Rect(self.panel_rect.right - 110, bar_y + 4, 94, 30),
-            "+ Sauver",
+            t("gallery_btn_save"),
             active=True,
             accent=(44, 128, 152),
         )
@@ -637,7 +638,7 @@ class MascotGallery:
             pygame.draw.rect(surface, bg, sr, border_radius=7)
             pygame.draw.rect(surface, bd, sr, width=1, border_radius=7)
 
-            slbl = f"{idx + 1}: {pr.name}" if has_data else f"{idx + 1}: (vide)"
+            slbl = t("gallery_slot_filled", idx=idx + 1, name=pr.name) if has_data else t("gallery_slot_empty", idx=idx + 1)
             stxt = font_small.render(truncate_text(font_small, slbl, sr.width - 10), True, TEXT_MAIN if has_data else TEXT_MUTED)
             surface.blit(stxt, stxt.get_rect(center=sr.center))
             self.preset_rects.append((sr, idx))

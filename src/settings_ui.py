@@ -8,6 +8,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 import pygame
 
 from .audio_engine import PetAudioSignal
+from .i18n import t
 from .pet_animator import PetAnimator
 from .settings import AppSettings, FRAME_RATE_OPTIONS, PetConfig, clamp
 from .ui import (
@@ -42,30 +43,30 @@ class FieldSpec:
 
 
 LEFT_FIELDS: List[FieldSpec] = [
-    FieldSpec("freq_min", "Freq min (20~18000 Hz)", 20.0, 18000.0, 20.0, is_int=True),
-    FieldSpec("freq_max", "Freq max (30~20000 Hz)", 30.0, 20000.0, 50.0, is_int=True),
-    FieldSpec("sensitivity", "Sensitivity (0.1~10x)", 0.1, 10.0, 0.1, decimals=2),
-    FieldSpec("threshold", "Threshold (0~0.95)", 0.0, 0.95, 0.02, decimals=2),
-    FieldSpec("attack_ms", "Attack (1~2000 ms)", 1.0, 2000.0, 10.0, decimals=1),
-    FieldSpec("release_ms", "Release (1~5000 ms)", 1.0, 5000.0, 15.0, decimals=1),
-    FieldSpec("peak_threshold", "Peak threshold (0~1)", 0.0, 1.0, 0.02, decimals=2),
-    FieldSpec("min_peak_gap_ms", "Min. peak gap (20~2000 ms)", 20.0, 2000.0, 15.0, decimals=1),
+    FieldSpec("freq_min", "field_freq_min", 20.0, 18000.0, 20.0, is_int=True),
+    FieldSpec("freq_max", "field_freq_max", 30.0, 20000.0, 50.0, is_int=True),
+    FieldSpec("sensitivity", "field_sensitivity", 0.1, 10.0, 0.1, decimals=2),
+    FieldSpec("threshold", "field_threshold", 0.0, 0.95, 0.02, decimals=2),
+    FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1),
+    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1),
+    FieldSpec("peak_threshold", "field_peak_threshold", 0.0, 1.0, 0.02, decimals=2),
+    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1),
 ]
 
 RIGHT_FIELDS: List[FieldSpec] = [
-    FieldSpec("squash_amount", "Squash amount (0~60 %)", 0.0, 60.0, 2.0, decimals=1),
-    FieldSpec("horizontal_link", "Horizontal link (0~150 %)", 0.0, 150.0, 5.0, decimals=1),
-    FieldSpec("spring_freq", "Spring frequency (1~12 Hz)", 1.0, 12.0, 0.25, decimals=2),
-    FieldSpec("spring_damping", "Spring damping (1~40)", 1.0, 40.0, 1.0, decimals=1),
-    FieldSpec("image_size", "Image size (64~1024 px)", 64.0, 1024.0, 16.0, is_int=True),
-    FieldSpec("opacity", "Opacity (6~100 %)", 6.0, 100.0, 5.0, decimals=0),
-    FieldSpec("timing_offset_ms", "Timing offset (ms)", -500.0, 500.0, 10.0, decimals=0),
+    FieldSpec("squash_amount", "field_squash_amount", 0.0, 60.0, 2.0, decimals=1),
+    FieldSpec("horizontal_link", "field_horizontal_link", 0.0, 150.0, 5.0, decimals=1),
+    FieldSpec("spring_freq", "field_spring_freq", 1.0, 12.0, 0.25, decimals=2),
+    FieldSpec("spring_damping", "field_spring_damping", 1.0, 40.0, 1.0, decimals=1),
+    FieldSpec("image_size", "field_image_size", 64.0, 1024.0, 16.0, is_int=True),
+    FieldSpec("opacity", "field_opacity", 6.0, 100.0, 5.0, decimals=0),
+    FieldSpec("timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0),
 ]
 
 FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
     (
-        "Basses",
-        "Basses",
+        "preset_basses",
+        "preset_basses",
         20.0,
         165.0,
         {
@@ -83,8 +84,8 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         },
     ),
     (
-        "Mids",
-        "Mids",
+        "preset_mids",
+        "preset_mids",
         165.0,
         2000.0,
         {
@@ -102,8 +103,8 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         },
     ),
     (
-        "Aigus",
-        "Aigus",
+        "preset_aigus",
+        "preset_aigus",
         2000.0,
         14000.0,
         {
@@ -121,8 +122,8 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         },
     ),
     (
-        "Full",
-        "Full",
+        "preset_full",
+        "preset_full",
         20.0,
         16000.0,
         {
@@ -158,16 +159,17 @@ class SettingsPage:
         self.cursor_blink: float = 0.0
 
         # Cached interactive rects rebuilt each draw so the page adapts seamlessly to any window size
-        self._btn_back = Button(pygame.Rect(0, 0, 10, 10), "Retour Scène", active=True)
-        self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), "Reset all")
+        self._btn_back = Button(pygame.Rect(0, 0, 10, 10), t("btn_back_stage"), active=True)
+        self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_all"))
         self._count_btns: List[Tuple[int, Button]] = []
         self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
-        self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through: OFF")
-        self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), "Topmost: ON")
-        self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), "Bureau OBS: ON")
+        self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), t("label_click_through"))
+        self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), t("label_topmost"))
+        self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
         self._pet_tabs: List[Tuple[int, Button]] = []
-        self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), "Mascotte...")
-        self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Perso")
+        self._lang_btns: List[Tuple[str, Button]] = []
+        self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
+        self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), t("btn_custom_short"))
         self._preset_btns: List[Tuple[str, float, float, Dict[str, float], Button]] = []
 
         # Double-click to replace a numeric field + press-and-hold repeat on -/+ buttons
@@ -334,6 +336,12 @@ class SettingsPage:
             if self._btn_back.hit(pos):
                 callbacks["on_close"]()
                 return True
+
+            for lang_code, lang_btn in self._lang_btns:
+                if lang_btn.hit(pos):
+                    if lang_code != settings.language:
+                        callbacks["on_set_language"](lang_code)
+                    return True
             if self._btn_reset.hit(pos):
                 callbacks["on_reset_defaults"]()
                 return True
@@ -379,9 +387,9 @@ class SettingsPage:
                 callbacks["on_pick_custom"]()
                 return True
 
-            for name, fmin, fmax, pvals, btn in self._preset_btns:
+            for name_key, fmin, fmax, pvals, btn in self._preset_btns:
                 if btn.hit(pos):
-                    pet_cfg.name = name
+                    pet_cfg.name = t(name_key)
                     pet_cfg.freq_min = fmin
                     pet_cfg.freq_max = fmax
                     for attr, val in pvals.items():
@@ -445,11 +453,23 @@ class SettingsPage:
         f_sm_b = fonts["small_bold"]
 
         # Header bar
-        hdr = f_title.render("Réglages MusicPet", True, TEXT_MAIN)
+        hdr = f_title.render(t("settings_title"), True, TEXT_MAIN)
         surface.blit(hdr, (24, 16))
 
-        self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), "Retour Scène", active=True)
+        self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), t("btn_back_stage"), active=True)
         self._btn_back.draw(surface, f_bold, mouse_pos)
+
+        # Language selector (FR / EN) left of the Back button
+        self._lang_btns = []
+        lx = self._btn_back.rect.left - 8
+        for lang_code in ("en", "fr"):
+            lx -= 40
+            lb = Button(pygame.Rect(lx, 16, 40, 30), t(f"lang_code_{lang_code}"), active=(settings.language == lang_code))
+            lb.draw(surface, f_bold, mouse_pos)
+            self._lang_btns.append((lang_code, lb))
+            lx -= 4
+        lang_lbl = f_bold.render(t("label_language"), True, TEXT_MAIN)
+        surface.blit(lang_lbl, (lx - 6 - lang_lbl.get_width(), 22))
 
         # ---- Global Settings Card ----
         g_card = pygame.Rect(20, 56, w - 40, 88)
@@ -457,7 +477,7 @@ class SettingsPage:
         pygame.draw.rect(surface, PANEL_BORDER, g_card, width=1, border_radius=14)
 
         # Row 1 inside global card: Nombre de pets (1..6) + Frame rate
-        lbl_cnt = f_bold.render("Nombre de pets :", True, TEXT_MAIN)
+        lbl_cnt = f_bold.render(t("label_num_pets"), True, TEXT_MAIN)
         surface.blit(lbl_cnt, (36, 72))
         self._count_btns = []
         cx = 166
@@ -468,9 +488,9 @@ class SettingsPage:
             cx += 40
 
         # Frame rate value + Reset all button on its right
-        self._btn_reset = Button(pygame.Rect(w - 34 - 84, 66, 84, 28), "Reset all")
-        self._btn_fps = Button(pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), f"{settings.frame_rate} fps")
-        lbl_fps = f_bold.render("Frame rate :", True, TEXT_MAIN)
+        self._btn_reset = Button(pygame.Rect(w - 34 - 84, 66, 84, 28), t("btn_reset_all"))
+        self._btn_fps = Button(pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), t("fps_value", fps=settings.frame_rate))
+        lbl_fps = f_bold.render(t("label_frame_rate"), True, TEXT_MAIN)
         surface.blit(lbl_fps, (self._btn_fps.rect.left - 10 - lbl_fps.get_width(), 72))
         self._btn_fps.draw(surface, f_bold, mouse_pos)
         self._btn_reset.draw(surface, f_bold, mouse_pos)
@@ -478,7 +498,7 @@ class SettingsPage:
         # Row 2 inside global card: Click-Through + Always on Top + Bureau OBS
         self._btn_click_through = Button(
             pygame.Rect(36, 104, 174, 28),
-            f"Click-Through : {'ON' if settings.click_through else 'OFF'}",
+            f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}",
             active=settings.click_through,
             accent=(196, 62, 148),
         )
@@ -486,7 +506,7 @@ class SettingsPage:
 
         self._btn_topmost = Button(
             pygame.Rect(218, 104, 152, 28),
-            f"Topmost : {'ON' if settings.always_on_top else 'OFF'}",
+            f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}",
             active=settings.always_on_top,
             accent=(44, 128, 152),
         )
@@ -494,14 +514,14 @@ class SettingsPage:
 
         self._btn_obs_bureau = Button(
             pygame.Rect(378, 104, 156, 28),
-            f"Bureau OBS : {'ON' if settings.obs_visible_bureau else 'OFF'}",
+            f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}",
             active=settings.obs_visible_bureau,
             accent=(34, 156, 84),
         )
         self._btn_obs_bureau.draw(surface, f_sm_b, mouse_pos)
 
         hk_max_w = max(80, g_card.right - 14 - 544)
-        hk_str = truncate_text(f_sm, "Ctrl+Alt+C (Click-Through) • Ctrl+Alt+T (Bureau)", hk_max_w)
+        hk_str = truncate_text(f_sm, t("hint_hotkeys"), hk_max_w)
         hk_txt = f_sm.render(hk_str, True, TEXT_MUTED)
         surface.blit(hk_txt, (544, 111))
 
@@ -514,7 +534,7 @@ class SettingsPage:
         for i, pc in enumerate(settings.pets):
             tx = 20 + i * (tab_w + tab_gap)
             accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
-            lbl = f"Pet {i + 1}: {pc.name}"
+            lbl = t("pet_tab_fmt", n=i + 1, name=pc.name)
             btn = Button(pygame.Rect(tx, tab_y, tab_w, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
             btn.draw(surface, f_sm_b if btn.active else f_sm, mouse_pos)
             pygame.draw.circle(surface, pc.color, (btn.rect.left + 10, btn.rect.centery), 4)
@@ -528,24 +548,25 @@ class SettingsPage:
 
         # Quick bar inside pet card: Mascot, Custom, Freq Presets, Live Band Meter
         qy = p_card.top + 8
-        self._btn_gallery = Button(pygame.Rect(34, qy, 178, 30), f"Mascotte : {mascot_name}", active=True)
-        self._btn_custom = Button(pygame.Rect(220, qy, 88, 30), "+ Perso")
+        self._btn_gallery = Button(pygame.Rect(34, qy, 178, 30), t("btn_mascot_fmt", name=mascot_name), active=True)
+        self._btn_custom = Button(pygame.Rect(220, qy, 88, 30), t("btn_custom_short"))
         self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
         self._btn_custom.draw(surface, f_sm, mouse_pos)
 
         self._preset_btns = []
         px = 318
-        for p_lbl, fmin, fmax, pvals, _ in [(x[0], x[2], x[3], x[4], x[1]) for x in FREQ_PRESETS]:
+        for p_key, _name_key, fmin, fmax, pvals in FREQ_PRESETS:
+            p_lbl = t(p_key)
             pb = Button(pygame.Rect(px, qy, 58, 30), p_lbl)
             pb.draw(surface, f_sm, mouse_pos)
-            self._preset_btns.append((p_lbl, fmin, fmax, pvals, pb))
+            self._preset_btns.append((_name_key, fmin, fmax, pvals, pb))
             px += 64
 
         # Live Band Signal Meter (shows live level + Threshold & Peak threshold markers!)
         meter_x = px + 8
         meter_w = max(80, p_card.right - 14 - meter_x)
         meter_rect = pygame.Rect(meter_x, qy + 12, meter_w, 12)
-        m_lbl = f_sm.render(f"Bande {int(pet_cfg.freq_min)}-{int(pet_cfg.freq_max)} Hz", True, pet_cfg.color)
+        m_lbl = f_sm.render(t("meter_band", fmin=int(pet_cfg.freq_min), fmax=int(pet_cfg.freq_max)), True, pet_cfg.color)
         surface.blit(m_lbl, (meter_x, qy - 2))
         pygame.draw.rect(surface, (36, 38, 66), meter_rect, border_radius=5)
         raw_w = int(meter_rect.width * clamp(pet_signal.raw_level, 0.0, 1.0))
@@ -584,7 +605,7 @@ class SettingsPage:
                 row_rect = pygame.Rect(col_x, ry, col_w, row_h)
 
                 # Label on left
-                lbl_s = truncate_text(f_sm, spec.label, col_w - 156)
+                lbl_s = truncate_text(f_sm, t(spec.label), col_w - 156)
                 lbl_surf = f_sm.render(lbl_s, True, TEXT_MAIN)
                 surface.blit(lbl_surf, (col_x + 2, ry + (row_h - lbl_surf.get_height()) // 2))
 
@@ -634,7 +655,7 @@ class SettingsPage:
                 surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
             )
 
-        drag_hint = f_sm.render("Bureau : Ctrl+Glisser = déplacer • Ctrl+Molette = resize (même en Click-Through)", True, TEXT_MUTED)
+        drag_hint = f_sm.render(t("hint_bureau_drag"), True, TEXT_MUTED)
         surface.blit(drag_hint, (p_card.left + 16, p_card.bottom - 22))
 
     def _draw_pet_preview(
@@ -674,27 +695,27 @@ class SettingsPage:
             preview_cfg = replace(cfg, image_size=min(int(cfg.image_size), fit_size))
             animator.draw(surface, rect.centerx, ground_y, preview_cfg, sig, show_effects=True)
         else:
-            hid = f_sm_b.render("Pet masqué (Visible = OFF)", True, TEXT_MUTED)
+            hid = f_sm_b.render(t("preview_hidden"), True, TEXT_MUTED)
             surface.blit(hid, hid.get_rect(center=(rect.centerx, ground_y - 24)))
         surface.set_clip(old_clip)
 
         # Corner labels
-        t1 = f_sm_b.render("Aperçu en direct", True, cfg.color)
+        t1 = f_sm_b.render(t("preview_title"), True, cfg.color)
         surface.blit(t1, (rect.left + 14, rect.top + 7))
-        sub_s = truncate_text(f_sm, f"Pet {pet_idx + 1} • {mascot_name}", max(80, rect.width // 2 - 60))
+        sub_s = truncate_text(f_sm, t("preview_sub", n=pet_idx + 1, name=mascot_name), max(80, rect.width // 2 - 60))
         surface.blit(f_sm.render(sub_s, True, TEXT_MUTED), (rect.left + 14, rect.top + 24))
 
         # Live reaction pill (shows current animation state)
         state_labels = {
-            "idle": "Repos",
-            "blink": "Clignement",
-            "sleep": "Endormi",
-            "groove_left": "Danse",
-            "groove_right": "Danse",
-            "hype": "Hype !",
+            "idle": t("state_idle"),
+            "blink": t("state_blink"),
+            "sleep": t("state_sleep"),
+            "groove_left": t("state_groove"),
+            "groove_right": t("state_groove"),
+            "hype": t("state_hype"),
         }
-        state_lbl = state_labels.get(getattr(animator, "state", "idle"), "Repos")
-        lbl = f"Réaction : {state_lbl}"
+        state_lbl = state_labels.get(getattr(animator, "state", "idle"), t("state_idle"))
+        lbl = t("preview_reaction", state=state_lbl)
         lbl_w = f_sm_b.size(lbl)[0]
         pill = pygame.Rect(rect.right - lbl_w - 50, rect.centery - 14, lbl_w + 36, 28)
         pygame.draw.rect(surface, (28, 31, 60), pill, border_radius=14)

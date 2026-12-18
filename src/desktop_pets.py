@@ -15,6 +15,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pygame
 
+from .i18n import t
+
 IS_WIN32 = sys.platform == "win32"
 
 # Win32 constants
@@ -546,7 +548,7 @@ class DesktopPetManager:
         if click_through:
             ex_style |= WS_EX_TRANSPARENT
 
-        win_title = title or f"MusicPet - Pet {pet_idx + 1}"
+        win_title = title or t("win_title_pet", n=pet_idx + 1)
         hwnd = _user32.CreateWindowExW(
             ex_style,
             self.CLASS_NAME,

@@ -18,6 +18,8 @@ from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
+from .i18n import t
+
 IS_WIN32 = sys.platform == "win32"
 
 try:
@@ -59,7 +61,7 @@ class WindowAudioTarget:
                 label = f"{app} — {title}"
         else:
             label = app
-        tag = "[Fenêtre • Audio]" if self.has_audio_session else "[Fenêtre]"
+        tag = t("prefix_window_audio") if self.has_audio_session else t("prefix_window")
         return f"{tag} {label}"
 
 
@@ -403,7 +405,7 @@ class ProcessLoopbackCapture:
 
     def start(self, timeout: float = 2.5) -> bool:
         if not IS_WIN32 or comtypes is None:
-            self.error_message = "WASAPI Process Loopback nécessite Windows 10/11 + comtypes"
+            self.error_message = t("err_wasapi_unavailable")
             return False
         self._stop_event.clear()
         self._ready_event.clear()
@@ -466,7 +468,7 @@ class ProcessLoopbackCapture:
             )
 
             if not handler.done.wait(2.2) or handler.activate_hr != 0 or handler.client_unk is None:
-                self.error_message = f"Process Loopback indisponible pour PID {self.target_pid} (hr={handler.activate_hr})"
+                self.error_message = t("err_loopback_unavailable", pid=self.target_pid, hr=handler.activate_hr)
                 self._ready_event.set()
                 return
 
@@ -521,7 +523,7 @@ class ProcessLoopbackCapture:
                     pkt_frames = capture_client.GetNextPacketSize()
 
         except Exception as exc:
-            self.error_message = f"Erreur Process Loopback (PID {self.target_pid}): {exc}"
+            self.error_message = t("err_loopback_error", pid=self.target_pid, error=exc)
             self._ready_event.set()
         finally:
             if audio_client is not None:

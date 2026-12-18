@@ -15,6 +15,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from .i18n import t
 from .process_loopback import ProcessLoopbackCapture, WindowAudioTarget, list_audio_windows
 from .settings import PetConfig
 
@@ -35,7 +36,7 @@ class AudioDevice:
 
     @property
     def display_name(self) -> str:
-        prefix = "[Audio PC]" if self.is_loopback else "[Entrée]"
+        prefix = t("prefix_audio_pc") if self.is_loopback else t("prefix_input")
         clean = self.name.replace(" [Loopback]", "").strip()
         return f"{prefix} {clean}"
 
@@ -110,7 +111,7 @@ class _DeviceStreamCapture:
 
     def start(self) -> bool:
         if self._pa is None:
-            self.error_message = "pyaudiowpatch non installé"
+            self.error_message = t("err_pyaudio_missing")
             return False
 
         def _callback(in_data, frame_count, time_info, status):
@@ -143,7 +144,7 @@ class _DeviceStreamCapture:
             self.started = True
             return True
         except Exception as exc:
-            self.error_message = f"Impossible d'ouvrir {self.device.name}: {exc}"
+            self.error_message = t("err_open_device", name=self.device.name, error=exc)
             self.started = False
             return False
 
@@ -405,7 +406,7 @@ class AudioEngine:
     def refresh_devices(self) -> List[AudioDevice]:
         self.devices = []
         if self._pa is None:
-            self.error_message = "pyaudiowpatch non installé (mode Démo actif)"
+            self.error_message = t("err_pyaudio_missing_demo")
             self.demo_mode = True
             return self.devices
 
@@ -449,7 +450,7 @@ class AudioEngine:
             inputs.sort(key=lambda d: (not d.is_default, d.name.lower()))
             self.devices = loopbacks + inputs
         except Exception as exc:
-            self.error_message = f"Erreur périphériques: {exc}"
+            self.error_message = t("err_devices", error=exc)
 
         return self.devices
 
@@ -470,7 +471,7 @@ class AudioEngine:
             if not self.devices:
                 self.refresh_devices()
             if not self.devices:
-                self.error_message = "Aucun périphérique audio détecté"
+                self.error_message = t("err_no_device_detected")
                 self.demo_mode = True
                 return False
             device = self.devices[0]
@@ -509,7 +510,7 @@ class AudioEngine:
         if key not in self._pet_streams:
             cap = ProcessLoopbackCapture(target.pid, fft_size=self.FFT_SIZE)
             if not cap.start():
-                self.error_message = cap.error_message or f"Échec capture {target.exe_name}"
+                self.error_message = cap.error_message or t("err_capture_failed", name=target.exe_name)
                 return False
             self._pet_streams[key] = (cap, _StreamAnalyzer(ProcessLoopbackCapture.SAMPLE_RATE))
 

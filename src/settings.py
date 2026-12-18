@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .i18n import t as _tr
+
 FRAME_RATE_OPTIONS: Tuple[int, ...] = (30, 60, 90, 120, 144, 240)
 
 PET_COLORS: Tuple[Tuple[int, int, int], ...] = (
@@ -29,29 +31,29 @@ DEFAULT_MASCOT_ORDER: Tuple[str, ...] = (
 
 # Default frequency splits for 1..6 pets: (label, freq_min, freq_max)
 DEFAULT_BAND_PRESETS: Dict[int, List[Tuple[str, float, float]]] = {
-    1: [("Full", 20.0, 16000.0)],
-    2: [("Basses", 20.0, 220.0), ("Mids/Aigus", 220.0, 14000.0)],
-    3: [("Basses", 20.0, 165.0), ("Mids", 165.0, 2000.0), ("Aigus", 2000.0, 14000.0)],
+    1: [("band_full", 20.0, 16000.0)],
+    2: [("band_basses", 20.0, 220.0), ("band_mids_aigus", 220.0, 14000.0)],
+    3: [("band_basses", 20.0, 165.0), ("band_mids", 165.0, 2000.0), ("band_aigus", 2000.0, 14000.0)],
     4: [
-        ("Sub", 20.0, 90.0),
-        ("Basses", 90.0, 260.0),
-        ("Mids", 260.0, 2200.0),
-        ("Aigus", 2200.0, 14000.0),
+        ("band_sub", 20.0, 90.0),
+        ("band_basses", 90.0, 260.0),
+        ("band_mids", 260.0, 2200.0),
+        ("band_aigus", 2200.0, 14000.0),
     ],
     5: [
-        ("Sub", 20.0, 80.0),
-        ("Basses", 80.0, 220.0),
-        ("Low-Mid", 220.0, 900.0),
-        ("Hi-Mid", 900.0, 3200.0),
-        ("Aigus", 3200.0, 14000.0),
+        ("band_sub", 20.0, 80.0),
+        ("band_basses", 80.0, 220.0),
+        ("band_low_mid", 220.0, 900.0),
+        ("band_hi_mid", 900.0, 3200.0),
+        ("band_aigus", 3200.0, 14000.0),
     ],
     6: [
-        ("Sub", 20.0, 70.0),
-        ("Kick", 70.0, 180.0),
-        ("Low-Mid", 180.0, 650.0),
-        ("Vocals", 650.0, 2200.0),
-        ("Presence", 2200.0, 6000.0),
-        ("Air", 6000.0, 16000.0),
+        ("band_sub", 20.0, 70.0),
+        ("band_kick", 70.0, 180.0),
+        ("band_low_mid", 180.0, 650.0),
+        ("band_vocals", 650.0, 2200.0),
+        ("band_presence", 2200.0, 6000.0),
+        ("band_air", 6000.0, 16000.0),
     ],
 }
 
@@ -83,7 +85,7 @@ class SpritePresetEntry:
 class SpritePreset:
     """Named saved combination of selected sprites across pets."""
 
-    name: str = "Preset"
+    name: str = field(default_factory=lambda: _tr("preset_default_name"))
     sprites: List[SpritePresetEntry] = field(default_factory=list)
 
 
@@ -91,7 +93,7 @@ class SpritePreset:
 class PetConfig:
     """Full per-pet configuration matching all DSP, physics, visual, and layout settings."""
 
-    name: str = "Basses"
+    name: str = field(default_factory=lambda: _tr("band_basses"))
     mascot_key: str = "neko_beats"
     custom_sprite_path: str = ""
     visible: bool = True
@@ -168,7 +170,8 @@ def make_default_pets(count: int) -> List[PetConfig]:
     default_size = 184 if count == 1 else (164 if count == 2 else (152 if count == 3 else (132 if count == 4 else 116)))
 
     for i in range(count):
-        lbl, fmin, fmax = presets[i]
+        lbl_key, fmin, fmax = presets[i]
+        lbl = _tr(lbl_key)
         rel_x = (i + 0.5) / count
         # Tune slightly distinct spring & squash feel for low vs high bands
         t = i / max(1, count - 1)
@@ -208,6 +211,7 @@ class AppSettings:
 
     num_pets: int = 3
     frame_rate: int = 60
+    language: str = "fr"
     always_on_top: bool = True
     click_through: bool = False
     show_visualizer: bool = True
@@ -220,6 +224,8 @@ class AppSettings:
 
     def sanitize(self) -> None:
         self.num_pets = int(clamp(self.num_pets, 1, 6))
+        if self.language not in ("fr", "en"):
+            self.language = "fr"
         if self.audio_mode not in ("global", "per_pet"):
             self.audio_mode = "global"
         if self.frame_rate not in FRAME_RATE_OPTIONS:
@@ -277,7 +283,7 @@ class AppSettings:
                 names.append(Path(pc.custom_sprite_path).stem[:10])
             else:
                 names.append(label_lookup.get(pc.mascot_key, pc.mascot_key)[:10])
-        preset_name = " + ".join(names[:3]) if names else f"Slot {slot_idx + 1}"
+        preset_name = " + ".join(names[:3]) if names else _tr("slot_name", n=slot_idx + 1)
         preset = SpritePreset(name=preset_name, sprites=entries)
         self.sprite_presets[slot_idx] = preset
         return preset
@@ -336,13 +342,14 @@ class AppSettings:
                         for e in rp.get("sprites", [])
                         if isinstance(e, dict)
                     ]
-                    presets.append(SpritePreset(name=str(rp.get("name", "Preset")), sprites=ents))
+                    presets.append(SpritePreset(name=str(rp.get("name", _tr("preset_default_name"))), sprites=ents))
                 else:
                     presets.append(None)
 
             settings = cls(
                 num_pets=int(raw.get("num_pets", len(pets) or 3)),
                 frame_rate=int(raw.get("frame_rate", 60)),
+                language=str(raw.get("language", "fr")),
                 always_on_top=bool(raw.get("always_on_top", True)),
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),
