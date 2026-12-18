@@ -1248,6 +1248,7 @@ class MusicPetApp:
                         sel_sig,
                         sel_char.name if sel_char else "Mascotte",
                         self.fonts,
+                        pet_animator=self.animators[self.selected_pet_idx],
                     )
                     self._draw_gallery_if_open(pygame.mouse.get_pos())
                     pygame.display.flip()

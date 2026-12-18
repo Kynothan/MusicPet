@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, List, Optional, Tuple
 
 import pygame
 
 from .audio_engine import PetAudioSignal
+from .pet_animator import PetAnimator
 from .settings import AppSettings, FRAME_RATE_OPTIONS, PetConfig, clamp
 from .ui import (
     ACCENT_CYAN,
@@ -286,6 +287,7 @@ class SettingsPage:
         pet_signal: PetAudioSignal,
         mascot_name: str,
         fonts: dict[str, pygame.font.Font],
+        pet_animator: Optional[PetAnimator] = None,
     ) -> None:
         self.cursor_blink = (self.cursor_blink + dt) % 1.0
         w, h = surface.get_size()
@@ -364,7 +366,7 @@ class SettingsPage:
 
         # ---- Pet Selector Tabs ----
         self._pet_tabs = []
-        tab_y = 156
+        tab_y = 150
         n_pets = len(settings.pets)
         tab_gap = 8
         tab_w = (w - 40 - tab_gap * (n_pets - 1)) // max(1, n_pets)
@@ -372,19 +374,19 @@ class SettingsPage:
             tx = 20 + i * (tab_w + tab_gap)
             accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
             lbl = f"Pet {i + 1}: {pc.name}"
-            btn = Button(pygame.Rect(tx, tab_y, tab_w, 34), lbl, active=(i == selected_pet_idx), accent=accent_bg)
+            btn = Button(pygame.Rect(tx, tab_y, tab_w, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
             btn.draw(surface, f_sm_b if btn.active else f_sm, mouse_pos)
             pygame.draw.circle(surface, pc.color, (btn.rect.left + 10, btn.rect.centery), 4)
             self._pet_tabs.append((i, btn))
 
         # ---- Per-Pet Settings Card ----
         pet_cfg = settings.pets[selected_pet_idx]
-        p_card = pygame.Rect(20, 198, w - 40, h - 216)
+        p_card = pygame.Rect(20, 190, w - 40, h - 206)
         pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
         pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
 
         # Quick bar inside pet card: Mascot, Custom, Freq Presets, Live Band Meter
-        qy = p_card.top + 12
+        qy = p_card.top + 8
         self._btn_gallery = Button(pygame.Rect(34, qy, 178, 30), f"Mascotte : {mascot_name}", active=True)
         self._btn_custom = Button(pygame.Rect(220, qy, 88, 30), "+ Perso")
         self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
@@ -422,9 +424,17 @@ class SettingsPage:
         col_gap = 22
         inner_w = p_card.width - 28
         col_w = (inner_w - col_gap) // 2
-        row_h = 34
-        row_step = 40
-        start_y = qy + 44
+        n_rows = max(len(LEFT_FIELDS), len(RIGHT_FIELDS))
+        row_step = 32
+        row_h = 29
+        start_y = qy + 38
+        # Compact rows on shorter windows so the live preview panel always keeps usable height
+        preview_min_h = 76
+        preview_bottom = p_card.bottom - 34
+        budget = preview_bottom - (start_y + 6) - preview_min_h
+        if budget > 0 and n_rows * row_step > budget:
+            row_step = max(27, budget // n_rows)
+            row_h = max(25, row_step - 2)
 
         for col_idx, fields in enumerate((LEFT_FIELDS, RIGHT_FIELDS)):
             col_x = p_card.left + 14 + col_idx * (col_w + col_gap)
@@ -463,11 +473,89 @@ class SettingsPage:
 
                 self._field_widgets.append((spec, inp_r, minus_r, plus_r, row_rect))
 
-        # Bottom-right row inside right column: Recenter pets + Drag/Resize hint
-        recenter_y = start_y + len(RIGHT_FIELDS) * row_step
+        # Bottom-right row inside right column: Recenter pets
         right_col_x = p_card.left + 14 + col_w + col_gap
-        self._btn_recenter = Button(pygame.Rect(right_col_x, recenter_y + 2, 148, 30), "Recentrer les pets")
+        self._btn_recenter = Button(
+            pygame.Rect(right_col_x, start_y + len(RIGHT_FIELDS) * row_step + 3, 148, 27),
+            "Recentrer les pets",
+        )
         self._btn_recenter.draw(surface, f_sm_b, mouse_pos)
 
+        # ---- Live Preview of the Selected Pet (reacts to music in real time) ----
+        preview_y = start_y + n_rows * row_step + 6
+        preview_rect = pygame.Rect(p_card.left + 14, preview_y, p_card.width - 28, preview_bottom - preview_y)
+        if pet_animator is not None and preview_rect.height >= 48 and preview_rect.width >= 320:
+            self._draw_pet_preview(
+                surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
+            )
+
         drag_hint = f_sm.render("Bureau : Ctrl+Glisser = déplacer • Ctrl+Molette = resize (même en Click-Through)", True, TEXT_MUTED)
-        surface.blit(drag_hint, (p_card.left + 16, p_card.bottom - 24))
+        surface.blit(drag_hint, (p_card.left + 16, p_card.bottom - 22))
+
+    def _draw_pet_preview(
+        self,
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+        animator: PetAnimator,
+        cfg: PetConfig,
+        sig: PetAudioSignal,
+        pet_idx: int,
+        mascot_name: str,
+        fonts: dict[str, pygame.font.Font],
+    ) -> None:
+        """Mini live stage showing the pet currently being configured reacting to the audio."""
+        f_sm = fonts["small"]
+        f_sm_b = fonts["small_bold"]
+
+        pygame.draw.rect(surface, (14, 16, 32), rect, border_radius=12)
+
+        # Soft spotlight glow in the pet's band color
+        glow_r = int(min(rect.height * 0.95, 150))
+        glow = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
+        for step in range(4, 0, -1):
+            r = glow_r * step // 4
+            pygame.draw.circle(glow, (*cfg.color, 14), (glow_r, glow_r), r)
+        surface.blit(glow, (rect.centerx - glow_r, rect.bottom - 12 - glow_r))
+
+        ground_y = rect.bottom - 12
+        # Ground line
+        pygame.draw.line(surface, (38, 42, 74), (rect.left + 14, ground_y + 1), (rect.right - 14, ground_y + 1), 1)
+
+        # Draw the actual animator (same physics/effects as on stage), scaled to fit the panel
+        old_clip = surface.get_clip()
+        surface.set_clip(rect.inflate(-2, -2))
+        if cfg.visible:
+            fit_size = max(32, rect.height - 30)
+            preview_cfg = replace(cfg, image_size=min(int(cfg.image_size), fit_size))
+            animator.draw(surface, rect.centerx, ground_y, preview_cfg, sig, show_effects=True)
+        else:
+            hid = f_sm_b.render("Pet masqué (Visible = OFF)", True, TEXT_MUTED)
+            surface.blit(hid, hid.get_rect(center=(rect.centerx, ground_y - 24)))
+        surface.set_clip(old_clip)
+
+        # Corner labels
+        t1 = f_sm_b.render("Aperçu en direct", True, cfg.color)
+        surface.blit(t1, (rect.left + 14, rect.top + 7))
+        sub_s = truncate_text(f_sm, f"Pet {pet_idx + 1} • {mascot_name}", max(80, rect.width // 2 - 60))
+        surface.blit(f_sm.render(sub_s, True, TEXT_MUTED), (rect.left + 14, rect.top + 24))
+
+        # Live reaction pill (shows current animation state)
+        state_labels = {
+            "idle": "Repos",
+            "blink": "Clignement",
+            "sleep": "Endormi",
+            "groove_left": "Danse",
+            "groove_right": "Danse",
+            "hype": "Hype !",
+        }
+        state_lbl = state_labels.get(getattr(animator, "state", "idle"), "Repos")
+        lbl = f"Réaction : {state_lbl}"
+        lbl_w = f_sm_b.size(lbl)[0]
+        pill = pygame.Rect(rect.right - lbl_w - 50, rect.centery - 14, lbl_w + 36, 28)
+        pygame.draw.rect(surface, (28, 31, 60), pill, border_radius=14)
+        pygame.draw.rect(surface, cfg.color, pill, width=1, border_radius=14)
+        pygame.draw.circle(surface, cfg.color, (pill.left + 14, pill.centery), 4)
+        lbl_surf = f_sm_b.render(lbl, True, TEXT_MAIN)
+        surface.blit(lbl_surf, (pill.left + 26, pill.centery - lbl_surf.get_height() // 2))
+
+        pygame.draw.rect(surface, cfg.color, rect, width=1, border_radius=12)
