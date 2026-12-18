@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 import pygame
 
@@ -62,11 +62,83 @@ RIGHT_FIELDS: List[FieldSpec] = [
     FieldSpec("timing_offset_ms", "Timing offset (ms)", -500.0, 500.0, 10.0, decimals=0),
 ]
 
-FREQ_PRESETS: List[Tuple[str, str, float, float]] = [
-    ("Basses", "Basses", 20.0, 165.0),
-    ("Mids", "Mids", 165.0, 2000.0),
-    ("Aigus", "Aigus", 2000.0, 14000.0),
-    ("Full", "Full", 20.0, 16000.0),
+FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
+    (
+        "Basses",
+        "Basses",
+        20.0,
+        165.0,
+        {
+            "sensitivity": 1.0,
+            "threshold": 0.08,
+            "attack_ms": 45.0,
+            "release_ms": 145.0,
+            "peak_threshold": 0.16,
+            "min_peak_gap_ms": 190.0,
+            "squash_amount": 44.0,
+            "horizontal_link": 75.0,
+            "spring_freq": 3.4,
+            "spring_damping": 12.0,
+            "timing_offset_ms": 0.0,
+        },
+    ),
+    (
+        "Mids",
+        "Mids",
+        165.0,
+        2000.0,
+        {
+            "sensitivity": 1.0,
+            "threshold": 0.08,
+            "attack_ms": 45.0,
+            "release_ms": 128.0,
+            "peak_threshold": 0.16,
+            "min_peak_gap_ms": 158.0,
+            "squash_amount": 37.0,
+            "horizontal_link": 75.0,
+            "spring_freq": 4.1,
+            "spring_damping": 12.0,
+            "timing_offset_ms": 0.0,
+        },
+    ),
+    (
+        "Aigus",
+        "Aigus",
+        2000.0,
+        14000.0,
+        {
+            "sensitivity": 1.0,
+            "threshold": 0.08,
+            "attack_ms": 40.0,
+            "release_ms": 110.0,
+            "peak_threshold": 0.16,
+            "min_peak_gap_ms": 125.0,
+            "squash_amount": 30.0,
+            "horizontal_link": 75.0,
+            "spring_freq": 4.8,
+            "spring_damping": 12.0,
+            "timing_offset_ms": 0.0,
+        },
+    ),
+    (
+        "Full",
+        "Full",
+        20.0,
+        16000.0,
+        {
+            "sensitivity": 1.0,
+            "threshold": 0.08,
+            "attack_ms": 45.0,
+            "release_ms": 140.0,
+            "peak_threshold": 0.16,
+            "min_peak_gap_ms": 170.0,
+            "squash_amount": 38.0,
+            "horizontal_link": 75.0,
+            "spring_freq": 3.8,
+            "spring_damping": 12.0,
+            "timing_offset_ms": 0.0,
+        },
+    ),
 ]
 
 
@@ -87,7 +159,7 @@ class SettingsPage:
 
         # Cached interactive rects rebuilt each draw so the page adapts seamlessly to any window size
         self._btn_back = Button(pygame.Rect(0, 0, 10, 10), "Retour Scène", active=True)
-        self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), "Reset")
+        self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), "Reset all")
         self._count_btns: List[Tuple[int, Button]] = []
         self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
         self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through: OFF")
@@ -96,8 +168,18 @@ class SettingsPage:
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), "Mascotte...")
         self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Perso")
-        self._btn_recenter = Button(pygame.Rect(0, 0, 10, 10), "Recentrer pets")
-        self._preset_btns: List[Tuple[str, float, float, Button]] = []
+        self._preset_btns: List[Tuple[str, float, float, Dict[str, float], Button]] = []
+
+        # Double-click to replace a numeric field + press-and-hold repeat on -/+ buttons
+        self._replace_mode: bool = False
+        self._last_input_click_attr: Optional[str] = None
+        self._last_input_click_time: float = -1.0
+        self._hold_attr: Optional[str] = None
+        self._hold_dir: int = 0
+        self._hold_rect: Optional[pygame.Rect] = None
+        self._hold_timer: float = 0.0
+        self._hold_delay: float = 0.38
+        self._hold_interval: float = 0.055
 
         # Per-field rects: (spec, input_rect, minus_rect, plus_rect, row_rect)
         self._field_widgets: List[Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]] = []
@@ -108,6 +190,42 @@ class SettingsPage:
             self._commit_text(pet_cfg)
         self.focused_attr = None
         self.edit_text = ""
+        self._replace_mode = False
+        self._hold_attr = None
+
+    def update_hold(
+        self,
+        dt: float,
+        settings: AppSettings,
+        selected_pet_idx: int,
+        callbacks: Optional[dict[str, Callable]] = None,
+    ) -> None:
+        """Press-and-hold repeat for the -/+ buttons (initial delay, then gradual repeat)."""
+        if self._hold_attr is None:
+            return
+        spec = next((s for s in self._all_specs if s.attr == self._hold_attr), None)
+        pressed = pygame.mouse.get_pressed(num_buttons=3)[0]
+        mpos = pygame.mouse.get_pos()
+        if spec is None or not pressed or (self._hold_rect is not None and not self._hold_rect.collidepoint(mpos)):
+            self._hold_attr = None
+            return
+        pet_cfg = settings.pets[selected_pet_idx]
+        self._hold_timer += dt
+        changed = False
+        while self._hold_timer >= self._hold_delay:
+            self._hold_timer -= self._hold_delay
+            self._nudge_field(pet_cfg, spec, self._hold_dir)
+            self._hold_delay = self._hold_interval
+            changed = True
+        if changed and callbacks is not None:
+            callbacks["on_settings_changed"]()
+
+    def _start_hold(self, spec: FieldSpec, direction: int, rect: pygame.Rect) -> None:
+        self._hold_attr = spec.attr
+        self._hold_dir = direction
+        self._hold_rect = rect
+        self._hold_timer = 0.0
+        self._hold_delay = 0.38
 
     def _commit_text(self, pet_cfg: PetConfig) -> bool:
         if self.focused_attr is None:
@@ -152,11 +270,13 @@ class SettingsPage:
                 if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     self._commit_text(pet_cfg)
                     self.focused_attr = None
+                    self._replace_mode = False
                     callbacks["on_settings_changed"]()
                     return True
                 if event.key == pygame.K_ESCAPE:
                     self.focused_attr = None
                     self.edit_text = ""
+                    self._replace_mode = False
                     return True
                 if event.key == pygame.K_TAB:
                     self._commit_text(pet_cfg)
@@ -165,13 +285,23 @@ class SettingsPage:
                     nxt = self._all_specs[(idx + (1 if not (event.mod & pygame.KMOD_SHIFT) else -1)) % len(self._all_specs)]
                     self.focused_attr = nxt.attr
                     self.edit_text = _fmt_value(nxt, float(getattr(pet_cfg, nxt.attr)))
+                    self._replace_mode = False
                     return True
                 if event.key == pygame.K_BACKSPACE:
-                    self.edit_text = self.edit_text[:-1]
+                    if self._replace_mode:
+                        self.edit_text = ""
+                        self._replace_mode = False
+                    else:
+                        self.edit_text = self.edit_text[:-1]
                     return True
                 if event.unicode and event.unicode in "0123456789.-,":
-                    if len(self.edit_text) < 12:
-                        self.edit_text += "." if event.unicode == "," else event.unicode
+                    ch = "." if event.unicode == "," else event.unicode
+                    if self._replace_mode:
+                        # First key typed after a double-click replaces the whole value
+                        self.edit_text = ch
+                        self._replace_mode = False
+                    elif len(self.edit_text) < 12:
+                        self.edit_text += ch
                     return True
                 return True
 
@@ -198,6 +328,7 @@ class SettingsPage:
             if was_focused is not None:
                 self._commit_text(pet_cfg)
                 self.focused_attr = None
+                self._replace_mode = False
                 callbacks["on_settings_changed"]()
 
             if self._btn_back.hit(pos):
@@ -247,15 +378,14 @@ class SettingsPage:
             if self._btn_custom.hit(pos):
                 callbacks["on_pick_custom"]()
                 return True
-            if self._btn_recenter.hit(pos):
-                callbacks["on_recenter_pets"]()
-                return True
 
-            for name, fmin, fmax, btn in self._preset_btns:
+            for name, fmin, fmax, pvals, btn in self._preset_btns:
                 if btn.hit(pos):
                     pet_cfg.name = name
                     pet_cfg.freq_min = fmin
                     pet_cfg.freq_max = fmax
+                    for attr, val in pvals.items():
+                        setattr(pet_cfg, attr, val)
                     pet_cfg.sanitize()
                     callbacks["on_settings_changed"]()
                     return True
@@ -264,16 +394,26 @@ class SettingsPage:
             for spec, inp_r, minus_r, plus_r, _ in self._field_widgets:
                 if minus_r.collidepoint(pos):
                     self._nudge_field(pet_cfg, spec, -1)
+                    self._start_hold(spec, -1, minus_r)
                     callbacks["on_settings_changed"]()
                     return True
                 if plus_r.collidepoint(pos):
                     self._nudge_field(pet_cfg, spec, 1)
+                    self._start_hold(spec, 1, plus_r)
                     callbacks["on_settings_changed"]()
                     return True
                 if inp_r.collidepoint(pos):
+                    now = pygame.time.get_ticks() / 1000.0
+                    is_double = (
+                        self._last_input_click_attr == spec.attr
+                        and 0.0 <= now - self._last_input_click_time <= 0.45
+                    )
                     self.focused_attr = spec.attr
                     self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
                     self.cursor_blink = 0.0
+                    self._replace_mode = is_double
+                    self._last_input_click_attr = spec.attr
+                    self._last_input_click_time = now
                     return True
 
         return False
@@ -308,9 +448,7 @@ class SettingsPage:
         hdr = f_title.render("Réglages MusicPet", True, TEXT_MAIN)
         surface.blit(hdr, (24, 16))
 
-        self._btn_reset = Button(pygame.Rect(w - 238, 16, 86, 30), "Reset")
         self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), "Retour Scène", active=True)
-        self._btn_reset.draw(surface, f_bold, mouse_pos)
         self._btn_back.draw(surface, f_bold, mouse_pos)
 
         # ---- Global Settings Card ----
@@ -329,10 +467,13 @@ class SettingsPage:
             self._count_btns.append((n, b))
             cx += 40
 
+        # Frame rate value + Reset all button on its right
+        self._btn_reset = Button(pygame.Rect(w - 34 - 84, 66, 84, 28), "Reset all")
+        self._btn_fps = Button(pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), f"{settings.frame_rate} fps")
         lbl_fps = f_bold.render("Frame rate :", True, TEXT_MAIN)
-        surface.blit(lbl_fps, (w - 224, 72))
-        self._btn_fps = Button(pygame.Rect(w - 132, 66, 96, 28), f"{settings.frame_rate} fps")
+        surface.blit(lbl_fps, (self._btn_fps.rect.left - 10 - lbl_fps.get_width(), 72))
         self._btn_fps.draw(surface, f_bold, mouse_pos)
+        self._btn_reset.draw(surface, f_bold, mouse_pos)
 
         # Row 2 inside global card: Click-Through + Always on Top + Bureau OBS
         self._btn_click_through = Button(
@@ -394,10 +535,10 @@ class SettingsPage:
 
         self._preset_btns = []
         px = 318
-        for p_lbl, fmin, fmax, _ in [(x[0], x[2], x[3], x[1]) for x in FREQ_PRESETS]:
+        for p_lbl, fmin, fmax, pvals, _ in [(x[0], x[2], x[3], x[4], x[1]) for x in FREQ_PRESETS]:
             pb = Button(pygame.Rect(px, qy, 58, 30), p_lbl)
             pb.draw(surface, f_sm, mouse_pos)
-            self._preset_btns.append((p_lbl, fmin, fmax, pb))
+            self._preset_btns.append((p_lbl, fmin, fmax, pvals, pb))
             px += 64
 
         # Live Band Signal Meter (shows live level + Threshold & Peak threshold markers!)
@@ -458,11 +599,23 @@ class SettingsPage:
                 pygame.draw.rect(surface, inp_bg, inp_r, border_radius=7)
                 pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=7)
 
-                val_str = self.edit_text if is_focused else _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
-                if is_focused and self.cursor_blink < 0.52:
-                    val_str += "|"
-                val_surf = f_ui.render(truncate_text(f_ui, val_str, inp_r.width - 12), True, TEXT_MAIN)
-                surface.blit(val_surf, (inp_r.left + 8, inp_r.centery - val_surf.get_height() // 2))
+                if is_focused and self._replace_mode:
+                    shown = truncate_text(f_ui, self.edit_text, inp_r.width - 12)
+                    sel_surf = f_ui.render(shown, True, (16, 18, 34))
+                    sel_bg = pygame.Rect(
+                        inp_r.left + 4,
+                        inp_r.top + 3,
+                        min(inp_r.width - 8, sel_surf.get_width() + 8),
+                        inp_r.height - 6,
+                    )
+                    pygame.draw.rect(surface, ACCENT_CYAN, sel_bg, border_radius=4)
+                    surface.blit(sel_surf, (inp_r.left + 8, inp_r.centery - sel_surf.get_height() // 2))
+                else:
+                    val_str = self.edit_text if is_focused else _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+                    if is_focused and self.cursor_blink < 0.52:
+                        val_str += "|"
+                    val_surf = f_ui.render(truncate_text(f_ui, val_str, inp_r.width - 12), True, TEXT_MAIN)
+                    surface.blit(val_surf, (inp_r.left + 8, inp_r.centery - val_surf.get_height() // 2))
 
                 for r_btn, sym in ((minus_r, "-"), (plus_r, "+")):
                     hov = r_btn.collidepoint(mouse_pos)
@@ -472,14 +625,6 @@ class SettingsPage:
                     surface.blit(s_surf, s_surf.get_rect(center=r_btn.center))
 
                 self._field_widgets.append((spec, inp_r, minus_r, plus_r, row_rect))
-
-        # Bottom-right row inside right column: Recenter pets
-        right_col_x = p_card.left + 14 + col_w + col_gap
-        self._btn_recenter = Button(
-            pygame.Rect(right_col_x, start_y + len(RIGHT_FIELDS) * row_step + 3, 148, 27),
-            "Recentrer les pets",
-        )
-        self._btn_recenter.draw(surface, f_sm_b, mouse_pos)
 
         # ---- Live Preview of the Selected Pet (reacts to music in real time) ----
         preview_y = start_y + n_rows * row_step + 6

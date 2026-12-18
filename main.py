@@ -159,6 +159,7 @@ class MusicPetApp:
         self.btn_custom = Button(pygame.Rect(0, 0, 10, 10), "+ Sprite Perso")
         self.btn_hide = Button(pygame.Rect(0, 0, 10, 10), "Masquer")
         self.btn_click_through = Button(pygame.Rect(0, 0, 10, 10), "Click-Through", accent=(196, 62, 148))
+        self.btn_recenter = Button(pygame.Rect(0, 0, 10, 10), "Recentrer")
         self.btn_random = Button(pygame.Rect(0, 0, 10, 10), "Aléatoire")
         self.pet_tab_buttons: List[Button] = []
 
@@ -310,9 +311,10 @@ class MusicPetApp:
         self.btn_custom.rect = pygame.Rect(self.btn_next_mascot.rect.right + 8, row3_y, 134, 34)
         self.btn_hide.rect = pygame.Rect(self.btn_custom.rect.right + 8, row3_y, 94, 34)
 
-        # Row 4: Click-Through toggle + Random trio + Info
+        # Row 4: Click-Through toggle + Recentrer + Random trio + Info
         row4_y = dock_top + 150
         self.btn_click_through.rect = pygame.Rect(inner_x, row4_y, 186, 32)
+        self.btn_recenter.rect = pygame.Rect(self.btn_click_through.rect.right + 8, row4_y, 96, 32)
         self.btn_random.rect = pygame.Rect(inner_x + inner_w - 110, row4_y, 110, 32)
 
     def _assign_mascot_to_pet(self, pet_idx: int, choice_key: str) -> None:
@@ -634,7 +636,6 @@ class MusicPetApp:
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
             "on_pick_custom": lambda: self._assign_mascot_to_pet(self.selected_pet_idx, "custom"),
-            "on_recenter_pets": self._recenter_pets,
             "on_settings_changed": self._on_settings_changed,
         }
 
@@ -894,6 +895,8 @@ class MusicPetApp:
                         self._save_settings()
                 elif self.btn_click_through.hit(pos):
                     self.toggle_click_through()
+                elif self.btn_recenter.hit(pos):
+                    self._recenter_pets()
                 elif self.btn_random.hit(pos):
                     self._randomize_pets()
                 elif self.resize_handle_rect and self.resize_handle_rect.collidepoint(pos):
@@ -1090,13 +1093,16 @@ class MusicPetApp:
         self.btn_click_through.label = f"Click-Through : {'ON' if self.settings.click_through else 'OFF'}"
         self.btn_click_through.active = self.settings.click_through
         self.btn_click_through.draw(self.screen, self.fonts["small_bold"], mouse_pos)
+        self.btn_recenter.draw(self.screen, self.fonts["small_bold"], mouse_pos)
 
+        info_x = self.btn_recenter.rect.right + 14
+        info_max_w = max(60, self.btn_random.rect.left - 14 - info_x)
         info_s = (
             f"Pet {self.selected_pet_idx + 1} : {int(sel_cfg.freq_min)}-{int(sel_cfg.freq_max)} Hz  |  "
             f"{sel_cfg.image_size} px  |  {int(sel_cfg.opacity)}%  |  {self.settings.frame_rate} fps"
         )
-        info_surf = self.fonts["small"].render(truncate_text(self.fonts["small"], info_s, w - 390), True, TEXT_MUTED)
-        self.screen.blit(info_surf, (self.btn_click_through.rect.right + 14, self.btn_click_through.rect.top + 8))
+        info_surf = self.fonts["small"].render(truncate_text(self.fonts["small"], info_s, info_max_w), True, TEXT_MUTED)
+        self.screen.blit(info_surf, (info_x, self.btn_click_through.rect.top + 8))
 
         self.btn_random.draw(self.screen, self.fonts["small_bold"], mouse_pos)
 
@@ -1234,6 +1240,7 @@ class MusicPetApp:
                     self._draw_obs_stage(audio_frame)
                     pygame.display.flip()
                 elif self.in_settings_page:
+                    self.settings_page.update_hold(dt, self.settings, self.selected_pet_idx, self._settings_callbacks())
                     sel_sig = (
                         audio_frame.pet_signals[self.selected_pet_idx]
                         if self.selected_pet_idx < len(audio_frame.pet_signals)
