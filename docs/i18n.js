@@ -12,6 +12,7 @@ const I18N = {
       "nav.install": "Installer",
       "hero.pill3": "31 Mascottes Pixel-Art",
       "hero.pill4": "FR / EN",
+      "hero.pill5": "Voix / VTubing",
       "hero.h1": `Tes compagnons 2D qui <span class="gradient-text">dansent au rythme</span> de ton PC.`,
       "hero.lead": `MusicPet écoute directement le son de ton PC (Spotify, YouTube, jeux, carte son, micro) sans câble virtuel,
             et anime jusqu'à <strong>6 mascottes 2D indépendantes</strong> par bande de fréquences, en mode
@@ -26,7 +27,7 @@ const I18N = {
       "stage.mid": "Mids (165–2000 Hz)",
       "stage.high": "Aigus (2000–14k Hz)",
       "features.title": "Pensé pour accompagner ta musique au quotidien",
-      "features.sub": "Léger, fluide jusqu'à 240 FPS, bilingue FR / EN et entièrement personnalisable par bande de fréquences.",
+      "features.sub": "Léger, fluide jusqu'à 240 FPS, bilingue FR / EN, réactif à la musique comme à la voix (mode VTubing) et entièrement personnalisable par bande de fréquences.",
       "features.f1t": "Capture Audio PC Native",
       "features.f1p": `Utilise <strong>WASAPI Loopback</strong> sur Windows : capte directement tes haut-parleurs, casque,
               interface audio (Focusrite...) ou enceinte Bluetooth — ainsi que tes micros/entrées ligne.`,
@@ -46,6 +47,13 @@ const I18N = {
       "features.f6t": "Sprites Perso PNG & GIF Animés",
       "features.f6p": `Glisse-dépose n'importe quel <code>.png</code>, <code>.gif</code> animé, <code>.webp</code> ou spritesheet
               directement sur un pet (en Scène ou en Mode Bureau) pour l'animer au rythme de ta musique.`,
+      "features.f7t": "Mode Voix & VTubing (Micro / Amis)",
+      "features.f7p": `Branche ton micro en source (<code>[Entrée]</code>) pour un compagnon qui réagit quand tu parles, ou capture
+              la fenêtre d'un appel (<strong>Discord</strong>, <strong>Teams</strong>, <strong>Chrome</strong>...) via <code>[Fenêtre • Audio]</code>
+              pour qu'il s'anime avec la voix de tes amis — comme un avatar VTuber, sans câble virtuel.`,
+      "features.f8t": "Interface Bilingue FR / EN",
+      "features.f8p": `Toute l'application (Scène, Réglages, Galerie, notifications) bascule instantanément entre français et anglais
+              via le sélecteur <strong>FR / EN</strong> : aucun texte n'est codé en dur, chaque langue a son fichier de textes.`,
       "mascots.title": "Les 31 Mascottes Pixel-Art Intégrées",
       "mascots.sub": `Chaque mascotte possède 6 frames animées (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).
@@ -167,6 +175,7 @@ const I18N = {
       "nav.install": "Install",
       "hero.pill3": "31 Pixel-Art Mascots",
       "hero.pill4": "FR / EN",
+      "hero.pill5": "Voice / VTubing",
       "hero.h1": `Your 2D companions that <span class="gradient-text">dance to the beat</span> of your PC.`,
       "hero.lead": `MusicPet listens directly to your PC's sound (Spotify, YouTube, games, audio interface, mic) with no virtual cable,
             and animates up to <strong>6 independent 2D mascots</strong> by frequency band, with
@@ -181,7 +190,7 @@ const I18N = {
       "stage.mid": "Mids (165–2000 Hz)",
       "stage.high": "Highs (2000–14k Hz)",
       "features.title": "Made to follow your music every day",
-      "features.sub": "Lightweight, smooth up to 240 FPS, bilingual FR / EN and fully configurable per frequency band.",
+      "features.sub": "Lightweight, smooth up to 240 FPS, bilingual FR / EN, reactive to music as well as voice (VTubing mode) and fully configurable per frequency band.",
       "features.f1t": "Native PC Audio Capture",
       "features.f1p": `Uses <strong>WASAPI Loopback</strong> on Windows: captures your speakers, headphones,
               audio interface (Focusrite...) or Bluetooth speaker directly — plus your mics/line inputs.`,
@@ -201,6 +210,13 @@ const I18N = {
       "features.f6t": "Custom PNG & Animated GIF Sprites",
       "features.f6p": `Drag and drop any <code>.png</code>, animated <code>.gif</code>, <code>.webp</code> or spritesheet
               directly onto a pet (in Stage or Desktop mode) to animate it to the beat of your music.`,
+      "features.f7t": "Voice & VTubing Mode (Mic / Friends)",
+      "features.f7p": `Plug your mic as the source (<code>[Input]</code>) for a companion that reacts when you speak, or capture
+              a call window (<strong>Discord</strong>, <strong>Teams</strong>, <strong>Chrome</strong>...) through <code>[Window • Audio]</code>
+              so it animates with your friends' voices — just like a VTuber avatar, with no virtual cable.`,
+      "features.f8t": "Bilingual FR / EN Interface",
+      "features.f8p": `The whole app (Stage, Settings, Gallery, notifications) switches instantly between French and English
+              via the <strong>FR / EN</strong> selector: no hardcoded text, each language has its own text file.`,
       "mascots.title": "The 31 Built-in Pixel-Art Mascots",
       "mascots.sub": `Every mascot has 6 animated frames (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).

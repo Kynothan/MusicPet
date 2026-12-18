@@ -178,6 +178,24 @@ function initScreenshotTabs() {
   });
 }
 
+// Floating "Z z z" while the beat is paused (mascots fall asleep)
+function drawZzz(ctx, x, y, time, seed) {
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < 3; i++) {
+    const phase = (time * 0.42 + i / 3 + seed * 0.19) % 1;
+    const alpha = 0.3 + 0.62 * Math.sin(phase * Math.PI);
+    const zx = x + Math.sin(phase * Math.PI * 1.3 + i * 1.7) * 9 + phase * 12;
+    const zy = y - phase * 48;
+    const size = 12 + phase * 11 + i * 2.5;
+    ctx.font = `800 ${size.toFixed(1)}px "Segoe UI", system-ui, sans-serif`;
+    ctx.fillStyle = `rgba(182, 234, 255, ${alpha.toFixed(3)})`;
+    ctx.fillText(i === 0 ? "Z" : "z", zx, zy);
+  }
+  ctx.restore();
+}
+
 // Live 124 BPM animation loop for Hero Canvas + Hovered Mascot Tiles
 function startAnimationLoop() {
   const canvas = document.getElementById("heroCanvas");
@@ -204,11 +222,16 @@ function startAnimationLoop() {
   });
 
   let lastQuarter = -1;
+  let lastTs = 0;
+  let pauseElapsed = 0;
   const bpm = 124;
   const beatDur = 60 / bpm;
 
   function render(ts) {
     const tMs = ts / 1000;
+    const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
+    lastTs = ts;
+    pauseElapsed = beatPlaying ? 0 : pauseElapsed + dt;
     const beatPos = tMs / beatDur;
     const phase = beatPos % 1;
     const quarter = Math.floor(beatPos);
@@ -255,15 +278,29 @@ function startAnimationLoop() {
     ctx.stroke();
 
     // Draw the 3 hero mascots with independent band physics
+    const sleepFactor = beatPlaying ? 0 : Math.min(1, pauseElapsed / 0.5);
     heroSlots.forEach((slot, idx) => {
       const e = envs[idx];
       const img = spriteImages[slot.key];
       const hop = beatPlaying ? Math.sin(Math.min(1, e * 1.35) * Math.PI) * (idx === 0 ? 34 : idx === 1 ? 24 : 18) : 0;
-      const squashY = beatPlaying ? 1 - e * (idx === 0 ? 0.22 : 0.14) + (hop > 12 ? 0.12 : 0) : 1 + Math.sin(tMs * 2.2 + idx) * 0.03;
-      const squashX = 1 / Math.sqrt(Math.max(0.5, squashY));
       const side = (quarter + idx) % 2 === 0 ? 1 : -1;
-      const sway = beatPlaying ? side * e * (idx === 1 ? 14 : 7) : 0;
-      const angle = beatPlaying ? -side * e * (idx === 1 ? 0.16 : 0.09) : 0;
+      let squashY;
+      let sway = 0;
+      let angle = 0;
+      let frameIdx = 0;
+      if (beatPlaying) {
+        squashY = 1 - e * (idx === 0 ? 0.22 : 0.14) + (hop > 12 ? 0.12 : 0);
+        sway = side * e * (idx === 1 ? 14 : 7);
+        angle = -side * e * (idx === 1 ? 0.16 : 0.09);
+        frameIdx = e > 0.62 ? 5 : (side < 0 ? 3 : 4);
+      } else {
+        // Pausing the beat puts the mascots to sleep (blink -> sleep frame + slow breathing)
+        const asleep = pauseElapsed > 0.5;
+        frameIdx = asleep ? 2 : 1;
+        const breath = Math.sin(tMs * 1.5 + idx * 1.2) * 0.025;
+        squashY = 1 - 0.07 * sleepFactor + breath;
+      }
+      const squashX = 1 / Math.sqrt(Math.max(0.5, squashY));
 
       // Ground shadow
       ctx.fillStyle = "rgba(6, 6, 16, 0.45)";
@@ -271,28 +308,31 @@ function startAnimationLoop() {
       ctx.ellipse(slot.x + sway, groundY + 1, 38 * (1 - hop / 140), 7, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pick animation frame (0: idle, 2: sleep, 3: groove_left, 4: groove_right, 5: hype)
-      let frameIdx = 0;
-      if (!beatPlaying) {
-        frameIdx = Math.sin(tMs * 0.8 + idx) > 0.92 ? 1 : 0;
-      } else if (e > 0.62) {
-        frameIdx = 5;
-      } else {
-        frameIdx = side < 0 ? 3 : 4;
-      }
-
       drawFrame(ctx, img, frameIdx, slot.x + sway, groundY - hop, 118, squashX, squashY, angle);
+
+      if (!beatPlaying && pauseElapsed > 0.5) {
+        drawZzz(ctx, slot.x + 36, groundY - 96, tMs, idx);
+      }
     });
 
-    // Render all 31 mascot gallery tiles (animate groove/hype when hovered!)
+    // Render all 31 mascot gallery tiles (dance on hover while playing, sleep when paused!)
     MASCOTS.forEach((m, idx) => {
       if (!m._ctx) return;
       const gctx = m._ctx;
       gctx.clearRect(0, 0, 64, 64);
       const hov = m._isHovered();
-      const frame = hov ? (quarter % 2 === 0 ? 5 : (eighth % 2 === 0 ? 3 : 4)) : 0;
-      const bounce = hov ? Math.abs(Math.sin(tMs * 10)) * 6 : 0;
-      drawFrame(gctx, spriteImages[m.key], frame, 32, 60 - bounce, 54, 1, 1, 0);
+      let frame;
+      let bounce = 0;
+      let scaleY = 1;
+      if (beatPlaying) {
+        frame = hov ? (quarter % 2 === 0 ? 5 : (eighth % 2 === 0 ? 3 : 4)) : 0;
+        bounce = hov ? Math.abs(Math.sin(tMs * 10)) * 6 : 0;
+      } else {
+        // Paused: all mascots fall asleep with a tiny breathing motion
+        frame = pauseElapsed > 0.5 ? 2 : 1;
+        scaleY = (pauseElapsed > 0.5 ? 0.95 : 1) + Math.sin(tMs * 1.5 + idx * 0.7) * 0.025;
+      }
+      drawFrame(gctx, spriteImages[m.key], frame, 32, 60 - bounce, 54, 1, scaleY, 0);
     });
 
     requestAnimationFrame(render);

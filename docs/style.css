@@ -259,6 +259,12 @@ a:hover {
   border: 1px solid rgba(255, 216, 92, 0.35);
 }
 
+.pill-violet {
+  background: rgba(124, 99, 246, 0.16);
+  color: #c3b4ff;
+  border: 1px solid rgba(124, 99, 246, 0.4);
+}
+
 h1 {
   font-size: clamp(2rem, 3.6vw, 2.95rem);
   line-height: 1.15;
@@ -395,8 +401,14 @@ h1 {
 /* Feature cards */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 18px;
+}
+
+@media (max-width: 1040px) {
+  .cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .card {

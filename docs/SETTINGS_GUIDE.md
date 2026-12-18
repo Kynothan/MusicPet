@@ -77,3 +77,11 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - `Squash amount`: `28 %` | `Horizontal link`: `65 %`
 - `Spring frequency`: `5.5 Hz` | `Spring damping`: `14`
 - `Peak threshold`: `0.14` | `Min. peak gap`: `75 ms`
+
+### Profil « Voix / VTubing (Micro ou voix d'un ami) »
+- **Source** : `[Entrée]` (ton micro) en Mode Global, ou en Mode Source / Pet : `[Entrée]` pour toi et `[Fenêtre • Audio] Discord / Teams / Chrome` pour la voix d'un ami.
+- `Freq`: `80 – 12 000 Hz` (ou `200 – 4 000 Hz` pour cibler la parole) | `Sensitivity`: `1.0 – 1.5` | `Threshold`: `0.10 – 0.18` (coupe souffle et bruit de fond)
+- `Attack`: `15 – 40 ms` | `Release`: `120 – 220 ms`
+- `Squash amount`: `35 – 45 %` | `Horizontal link`: `75 %`
+- `Spring frequency`: `4 – 5 Hz` | `Spring damping`: `12`
+- `Peak threshold`: `0.15` | `Min. peak gap`: `120 ms`
