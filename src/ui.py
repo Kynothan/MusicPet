@@ -439,9 +439,9 @@ class DeviceDropdown:
 
 
 class MascotGallery:
-    """Visual scrollable 7x5 thumbnail grid showing all built-in + saved custom sprites + 4 Save Preset slots."""
+    """Visual scrollable 5x5 thumbnail grid showing all built-in + saved custom sprites + 4 Save Preset slots."""
 
-    COLS = 7
+    COLS = 5
     ROWS = 5
 
     def __init__(self, width: int, height: int) -> None:
@@ -573,7 +573,7 @@ class MascotGallery:
 
             if char is not None:
                 thumb_state = "hype" if hovered else "idle"
-                thumb = self._get_thumb(char, thumb_state, size=min(48, max(32, tile_h - 24)))
+                thumb = self._get_thumb(char, thumb_state, size=min(84, max(40, tile_h - 24)))
                 surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 18) // 2 + 1)))
             else:
                 cx, cy = rect.centerx, rect.top + (tile_h - 18) // 2 + 1

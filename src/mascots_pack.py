@@ -1575,6 +1575,134 @@ def draw_bunny_lily(state: str) -> Image.Image:
     return c.img
 
 
+# 28. Floflo (Sunny Smiling Pixel Flower with Stem, Leaves & Sparkles)
+def draw_floflo(state: str) -> Image.Image:
+    c = PixelCanvas()
+    dx, dy = _state_offsets(state)
+    sway = -1 if state == "groove_left" else (1 if state == "groove_right" else 0)
+    hx = dx
+    hy = -1 if state == "hype" else dy
+
+    yellow = (255, 216, 68, 255)
+    yellow_hi = (255, 240, 140, 255)
+    orange = (242, 136, 56, 255)
+    cream = (255, 248, 220, 255)
+    cream_sh = (255, 204, 198, 255)
+    eye = (72, 46, 30, 255)
+    eye_top = (132, 96, 74, 255)
+    mouth = (104, 66, 44, 255)
+    tongue = (255, 150, 140, 255)
+    cheek = (255, 160, 148, 255)
+    stem = (40, 112, 64, 255)
+    stem_sh = (26, 82, 50, 255)
+    leaf = (96, 176, 92, 255)
+    leaf_hi = (156, 214, 124, 255)
+    spark = (255, 244, 170, 255)
+
+    # Leaves at the base (perk up on hype, sway on groove)
+    leaf_dy = -1 if state == "hype" else 0
+    l_dx = -1 if state == "groove_left" else 0
+    r_dx = 1 if state == "groove_right" else 0
+    c.ellipse(8.0 + l_dx, 27.0 + leaf_dy, 5.2, 2.2, leaf)
+    c.ellipse(7.5 + l_dx, 26.3 + leaf_dy, 3.0, 1.0, leaf_hi)
+    c.ellipse(24.0 + r_dx, 27.0 + leaf_dy, 5.2, 2.2, leaf)
+    c.ellipse(24.5 + r_dx, 26.3 + leaf_dy, 3.0, 1.0, leaf_hi)
+    c.ellipse(16, 28.0, 2.8, 1.5, stem)
+
+    # Curved stem (hidden top behind flower head)
+    if state == "sleep":
+        c.rect(15, 20, 2, 9, stem)
+        c.rect(16, 20, 1, 9, stem_sh)
+    else:
+        c.rect(15 + sway, 19, 2, 5, stem)
+        c.rect(16 + sway, 19, 1, 5, stem_sh)
+        c.rect(15, 23, 2, 6, stem)
+        c.rect(16, 23, 1, 6, stem_sh)
+
+    # Petal ring (orange rim behind, sunny yellow on top)
+    petals = (
+        (16.0, 6.4, 4.2, 2.8),
+        (9.2, 8.4, 3.8, 3.2),
+        (22.8, 8.4, 3.8, 3.2),
+        (7.6, 13.2, 3.2, 3.2),
+        (24.4, 13.2, 3.2, 3.2),
+        (10.4, 18.2, 3.8, 3.0),
+        (21.6, 18.2, 3.8, 3.0),
+        (16.0, 20.4, 4.2, 2.6),
+    )
+    for i, (px, py, rx, ry) in enumerate(petals):
+        c.ellipse(px + hx, py + hy + 0.7, rx + 0.9, ry + 0.6, orange)
+    for i, (px, py, rx, ry) in enumerate(petals):
+        c.ellipse(px + hx, py + hy, rx, ry, yellow)
+        if i in (0, 1, 3):
+            c.ellipse(px + hx - 0.8, py + hy - 0.7, rx * 0.5, ry * 0.42, yellow_hi)
+
+    # Round cream face with soft pink rim
+    c.ellipse(16 + hx, 13.0 + hy, 7.9, 6.9, cream_sh)
+    c.ellipse(16 + hx, 12.4 + hy, 7.4, 6.4, cream)
+
+    # Cheeks
+    if state != "sleep":
+        c.rect(10 + hx, 16 + hy, 2, 1, cheek)
+        c.rect(21 + hx, 16 + hy, 2, 1, cheek)
+
+    # Tall brown eyes by state
+    if state in ("idle", "blink", "sleep"):
+        if state == "idle":
+            c.rect(12 + hx, 10 + hy, 3, 4, eye)
+            c.rect(18 + hx, 10 + hy, 3, 4, eye)
+            c.rect(12 + hx, 10 + hy, 3, 1, eye_top)
+            c.rect(18 + hx, 10 + hy, 3, 1, eye_top)
+            c.dot(12 + hx, 11 + hy, WHITE)
+            c.dot(18 + hx, 11 + hy, WHITE)
+        elif state == "blink":
+            c.rect(12 + hx, 12 + hy, 3, 1, eye)
+            c.rect(18 + hx, 12 + hy, 3, 1, eye)
+        else:  # sleep
+            c.rect(12 + hx, 12 + hy, 3, 1, eye)
+            c.dot(13 + hx, 13 + hy, eye)
+            c.rect(18 + hx, 12 + hy, 3, 1, eye)
+            c.dot(19 + hx, 13 + hy, eye)
+    elif state in ("groove_left", "groove_right"):
+        # Happy ^ ^ eyes
+        for ex in (12 + hx, 18 + hx):
+            c.dot(ex, 12 + hy, eye)
+            c.dot(ex + 1, 11 + hy, eye)
+            c.dot(ex + 2, 12 + hy, eye)
+    else:  # hype: sparkling starry eyes
+        c.rounded_box(12 + hx, 10 + hy, 3, 4, eye)
+        c.rounded_box(18 + hx, 10 + hy, 3, 4, eye)
+        c.dot(13 + hx, 11 + hy, STAR_GOLD)
+        c.dot(19 + hx, 11 + hy, STAR_GOLD)
+        c.dot(12 + hx, 10 + hy, WHITE)
+        c.dot(18 + hx, 10 + hy, WHITE)
+
+    # Cute "w" smile / expressions
+    if state in ("idle", "blink"):
+        for px, py in ((11, 15), (16, 15), (21, 15), (12, 16), (15, 16), (17, 16), (20, 16), (13, 17), (14, 17), (18, 17), (19, 17)):
+            c.dot(px + hx, py + hy, mouth)
+    elif state == "sleep":
+        c.rect(15 + hx, 17 + hy, 3, 1, mouth)
+    elif state == "hype":
+        c.rect(13 + hx, 15 + hy, 6, 2, mouth)
+        c.rect(14 + hx, 16 + hy, 4, 1, tongue)
+    else:
+        c.rect(14 + hx, 16 + hy, 5, 2, mouth)
+        c.rect(15 + hx, 17 + hy, 3, 1, tongue)
+
+    # Sparkles around the flower on hype
+    if state == "hype":
+        for sx, sy in ((4, 5), (27, 5), (3, 18), (28, 17)):
+            c.dot(sx, sy, spark)
+            c.dot(sx - 1, sy, spark)
+            c.dot(sx + 1, sy, spark)
+            c.dot(sx, sy - 1, spark)
+            c.dot(sx, sy + 1, spark)
+
+    c.outline(DARK)
+    return c.img
+
+
 EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "frog_bass": ("Kero Bass", draw_frog_bass),
     "ghost_lofi": ("Boo Lo-Fi", draw_ghost_lofi),
@@ -1603,4 +1731,5 @@ EXTRA_MASCOT_BUILDERS: Dict[str, Tuple[str, Callable[[str], Image.Image]]] = {
     "duck_daisy": ("Daisy", draw_duck_daisy),
     "bunny_lino": ("Lino", draw_bunny_lino),
     "bunny_lily": ("Lily", draw_bunny_lily),
+    "floflo": ("Floflo", draw_floflo),
 }
