@@ -104,6 +104,59 @@ a:hover {
   text-decoration: none;
 }
 
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.lang-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lang-btn:hover {
+  color: var(--text);
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, var(--violet), #a255f7);
+  color: #fff;
+}
+
+.section-note {
+  max-width: 900px;
+  margin: -18px auto 26px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.section-note strong {
+  color: var(--text);
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -195,9 +248,15 @@ a:hover {
 }
 
 .pill-mint {
+  background: rgba(104, 248, 174, 0.14);
   color: var(--mint);
-  background: rgba(104, 248, 174, 0.12);
-  border-color: rgba(104, 248, 174, 0.35);
+  border: 1px solid rgba(104, 248, 174, 0.35);
+}
+
+.pill-gold {
+  background: rgba(255, 216, 92, 0.14);
+  color: var(--gold);
+  border: 1px solid rgba(255, 216, 92, 0.35);
 }
 
 h1 {
@@ -374,7 +433,7 @@ h1 {
   font-size: 0.92rem;
 }
 
-/* 23 Mascot Interactive Grid */
+/* 31 Mascot Interactive Grid */
 .mascot-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));

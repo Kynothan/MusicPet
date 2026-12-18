@@ -4,6 +4,8 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 
 ## Réglages globaux
 
+- **Langue (`FR` / `EN`)** : sélecteur dans l'en-tête (à gauche de « Retour Scène »). Bascule instantanément toute l'interface entre français et anglais ; le choix est mémorisé dans `settings.json`. Tous les textes proviennent de `assets/i18n/fr.json` et `assets/i18n/en.json`.
+- **Reset all** (à droite du Frame rate) : restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés).
 - **Nombre de pets (`1` à `6`)** : ajoute ou retire des compagnons. MusicPet crée automatiquement des bandes de fréquences équilibrées :
   - `1 pet` : Full (`20 – 16 000 Hz`)
   - `2 pets` : Basses (`20 – 220 Hz`) + Mids/Aigus (`220 – 14 000 Hz`)
@@ -12,6 +14,16 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Frame rate** : `30`, `60`, `90`, `120`, `144` ou `240 fps`. L'intégrateur physique à sous-pas garantit la même sensation de ressort quel que soit le framerate.
 - **Click-Through** : active `WS_EX_TRANSPARENT` en Mode Bureau pour que tes clics traversent vers tes applis/jeux. Maintenir **`Ctrl`** suspend temporairement le Click-Through pour déplacer (`Ctrl + Clic`) ou redimensionner (`Ctrl + Molette`).
 - **Always on Top** : maintient la fenêtre principale au-dessus des autres fenêtres (`WS_EX_TOPMOST`).
+- **Bureau OBS** : rend les fenêtres de pets visibles dans la Capture de fenêtre d'OBS.
+
+## Manipuler les valeurs
+
+- **Clic simple** dans un champ : saisie clavier (`Entrée` valide, `Tab` champ suivant).
+- **Double-clic** dans un champ : sélectionne toute la valeur pour la remplacer directement dès la première touche tapée.
+- **Boutons `-` / `+`** : un clic ajuste d'un pas ; **appui maintenu** = variation continue (délai d'environ 0,4 s puis répétition rapide).
+- **Molette** sur une ligne : ajuste la valeur.
+- **Presets `Basses` / `Mids` / `Aigus` / `Full`** : appliquent un jeu complet de valeurs audio & physique au pet en cours (fréquences, enveloppe, peak, squash, horizontal link, spring frequence/damping, timing offset) ; la taille d'image, l'opacité et la position sont conservées.
+- **Aperçu en direct** : panneau en bas de la carte montrant le pet sélectionné réagir à la musique avec un badge d'état (*Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*).
 
 ---
 

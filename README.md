@@ -4,9 +4,9 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-4ceefa?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-ff62be?style=for-the-badge&logo=windows&logoColor=white)](#installation--lancement)
 
-**MusicPet** est une application Windows en Python qui capture en temps réel l'audio de ton PC (**son système WASAPI Loopback** ou **microphone / entrée ligne**) et anime de **1 à 6 mascottes 2D** indépendantes au rythme de la musique, avec une fenêtre **Always on Top**, un **Mode Bureau transparent sans contour** (vrai alpha par pixel) et un mode **Click-Through**.
+**MusicPet** est une application Windows en Python qui capture en temps réel l'audio de ton PC (**son système WASAPI Loopback** ou **microphone / entrée ligne**) et anime de **1 à 6 mascottes 2D** indépendantes au rythme de la musique, avec une fenêtre **Always on Top**, un **Mode Bureau transparent sans contour** (vrai alpha par pixel) et un mode **Click-Through**. L'interface est disponible en **français et anglais** (sélecteur FR / EN dans les Réglages).
 
-> **Site & démo interactive :** [https://kynothan.github.io/MusicPet/](https://kynothan.github.io/MusicPet/)
+> **Site & démo interactive :** [https://kynothan.github.io/MusicPet/](https://kynothan.github.io/MusicPet/) (bilingue FR / EN)
 > **Guides détaillés :** [Guide des Réglages](docs/SETTINGS_GUIDE.md) • [Sprites Personnalisés](docs/CUSTOM_SPRITES.md) • [Architecture Technique](docs/ARCHITECTURE.md)
 
 <p align="center">
@@ -14,12 +14,12 @@
 </p>
 
 <details>
-  <summary><strong>Voir plus de captures d'écran (Galerie 23 mascottes &amp; Page Réglages)</strong></summary>
+  <summary><strong>Voir plus de captures d'écran (Galerie 31 mascottes &amp; Page Réglages)</strong></summary>
   <p align="center">
-    <img src="docs/images/gallery_23.png" alt="Galerie des 23 mascottes pixel-art" width="720" />
+    <img src="docs/images/gallery_31.png" alt="Galerie des 31 mascottes pixel-art en grille 5×5" width="720" />
   </p>
   <p align="center">
-    <img src="docs/images/settings_page.png" alt="Page Réglages complète par pet" width="720" />
+    <img src="docs/images/settings_page.png" alt="Page Réglages complète par pet avec aperçu en direct" width="720" />
   </p>
 </details>
 
@@ -31,7 +31,7 @@
 2. [Installation & Lancement](#installation--lancement)
 3. [Sources audio prises en charge](#sources-audio-prises-en-charge)
 4. [Modes d'affichage (Scène, Bureau & Click-Through)](#modes-daffichage-scène-bureau--click-through)
-5. [Les 23 mascottes intégrées & Sprites personnalisés](#les-23-mascottes-intégrées--sprites-personnalisés)
+5. [Les 31 mascottes intégrées & Sprites personnalisés](#les-31-mascottes-intégrées--sprites-personnalisés)
 6. [Guide complet des Réglages](#guide-complet-des-réglages)
 7. [Contrôles souris & Raccourcis clavier](#contrôles-souris--raccourcis-clavier)
 8. [Architecture du projet](#architecture-du-projet)
@@ -44,10 +44,13 @@
 - **Capture audio directe du PC (Windows WASAPI Loopback)** : fonctionne immédiatement avec Spotify, YouTube, Discord, jeux, DAW, carte son externe (Focusrite, etc.), casque ou enceinte Bluetooth — **sans aucun câble audio virtuel**.
 - **Support des entrées audio** : sélectionne aussi n'importe quel micro ou entrée ligne (`Analogue 1 + 2`, etc.).
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
-- **23 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
+- **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
+- **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes.
+- **Aperçu en direct dans les Réglages** : le pet en cours de configuration s'affiche dans un panneau live et réagit à la musique (danse, squash, notes, sommeil) pendant que tu ajustes ses paramètres.
+- **Interface bilingue Français / Anglais** : sélecteur `FR / EN` dans les Réglages ; tous les textes de l'application proviennent de fichiers de langue (`assets/i18n/fr.json`, `assets/i18n/en.json`), le choix est sauvegardé dans `settings.json`.
 - **Sprites 2D personnalisés** : importe n'importe quel `.png`, `.gif` (même animé !), `.webp`, `.jpg` ou spritesheet horizontal par bouton ou par **glisser-déposer**.
 - **Mode Bureau natif Windows (vrai alpha par pixel)** : chaque pet possède sa propre fenêtre transparente indépendante (`UpdateLayeredWindow` + `AC_SRC_ALPHA` pré-multiplié) — **zéro contour rose**, placement libre sur tout le bureau (même multi-écrans), toujours au premier plan (*Always on Top*) et option **Click-Through**.
-- **Sauvegarde automatique** : tous tes réglages, mascottes, sprites personnalisés et positions Scène/Bureau sont enregistrés automatiquement dans `settings.json`.
+- **Sauvegarde automatique** : tous tes réglages, mascottes, sprites personnalisés, langue et positions Scène/Bureau sont enregistrés automatiquement dans `settings.json`.
 
 ---
 
@@ -104,6 +107,7 @@ Utilise le bouton **`Rafraîchir`** (ou `↻`) si tu ouvres une nouvelle fenêtr
 ### 1. Mode Scène (fenêtre complète)
 - Fenêtre redimensionnable avec **égaliseur 24 bandes** coloré par fréquences, VU-mètre individuel sous chaque pet et barre de contrôle complète.
 - **Always on Top** actif par défaut (bouton **`Épinglé`** ou touche `P`) pour garder MusicPet visible au-dessus de tes autres applications.
+- Le bouton **`Recentrer`** (dock du bas, à côté de Click-Through) remet tous les pets à leur position par défaut (Scène et Bureau).
 
 ### 2. Mode Bureau (compagnons flottants indépendants)
 - Clique sur **`Bureau`** (ou appuie sur `T` / `Ctrl + Alt + T`).
@@ -136,26 +140,30 @@ Deux méthodes au choix :
 
 ---
 
-## Les 23 mascottes intégrées & Sprites personnalisés
+## Les 31 mascottes intégrées & Sprites personnalisés
 
-### Les 23 mascottes pixel-art (`assets/sprites/`)
+### Les 31 mascottes pixel-art (`assets/sprites/`)
 
-Ouvre la **Galerie visuelle** (bouton **`Galerie`** ou touche `G`) pour toutes les voir en grille 6×4 — survole une tuile pour prévisualiser sa pose *hype* :
+Ouvre la **Galerie visuelle** (bouton **`Galerie`** ou touche `G`) pour toutes les voir : grille **5×5 défilante** (5 mascottes par ligne, vignettes agrandies, molette pour descendre). Survole une tuile pour prévisualiser sa pose *hype* :
 
 | # | Nom | Style | # | Nom | Style |
 |---|---|---|---|---|---|
-| 1 | **Neko Beats** | Chat avec casque DJ | 13 | **Octo Dub** | Poulpe à casquette |
-| 2 | **Robo-DJ** | Robot CRT égaliseur | 14 | **Couac Disco** | Canard coupe afro disco |
-| 3 | **Slime Groove** | Slime lunettes de soleil | 15 | **Rex Stomp** | Petit T-Rex pixel |
-| 4 | **Kero Bass** | Grenouille verte | 16 | **Hibou Night** | Chouette violette |
-| 5 | **Boo Lo-Fi** | Fantôme studio avec casque | 17 | **Capy Vibe** | Capybara + mandarine |
-| 6 | **Shiba Funk** | Shiba Inu bandana rouge | 18 | **Buzzy Beat** | Abeille ronde |
-| 7 | **Axo Pop** | Axolotl rose aux branchies | 19 | **Champi Jam** | Champignon à pois |
-| 8 | **Pingo Chill** | Manchot écharpe cyan | 20 | **Pico Rock** | Cactus fleuri en pot |
-| 9 | **Pando Drum** | Panda batteur | 21 | **Boba Swing** | Bubble tea kawaii |
-| 10 | **Zorg Synth** | Alien à 3 yeux | 22 | **Nova Spark** | Étoile cosmique dorée |
-| 11 | **Mochi Hop** | Lapin aux longues oreilles | 23 | **K7 Retro** | Cassette audio années 80 |
-| 12 | **Kitsu Vinyl** | Renard casque doré | | | |
+| 1 | **Neko Beats** | Chat avec casque DJ | 17 | **Capy Vibe** | Capybara + mandarine |
+| 2 | **Robo-DJ** | Robot CRT égaliseur | 18 | **Buzzy Beat** | Abeille ronde |
+| 3 | **Slime Groove** | Slime lunettes de soleil | 19 | **Champi Jam** | Champignon à pois |
+| 4 | **Kero Bass** | Grenouille verte | 20 | **Pico Rock** | Cactus fleuri en pot |
+| 5 | **Boo Lo-Fi** | Fantôme studio avec casque | 21 | **Boba Swing** | Bubble tea kawaii |
+| 6 | **Shiba Funk** | Shiba Inu bandana rouge | 22 | **Nova Spark** | Étoile cosmique dorée |
+| 7 | **Axo Pop** | Axolotl rose aux branchies | 23 | **K7 Retro** | Cassette audio années 80 |
+| 8 | **Pingo Chill** | Manchot écharpe cyan | 24 | **Coin-Coin** | Canard pixel-art au bec animé |
+| 9 | **Pando Drum** | Panda batteur | 25 | **Félix** | Chat roux |
+| 10 | **Zorg Synth** | Alien à 3 yeux | 26 | **Mimi** | Chat calico |
+| 11 | **Mochi Hop** | Lapin aux longues oreilles | 27 | **Loulou** | Canard jaune |
+| 12 | **Kitsu Vinyl** | Renard casque doré | 28 | **Daisy** | Canard blanc |
+| 13 | **Octo Dub** | Poulpe à casquette | 29 | **Lino** | Lapin brun |
+| 14 | **Couac Disco** | Canard coupe afro disco | 30 | **Lily** | Lapin blanc à nœud rose |
+| 15 | **Rex Stomp** | Petit T-Rex pixel | 31 | **Floflo** | Fleur souriante jaune & orange |
+| 16 | **Hibou Night** | Chouette violette | | | |
 
 ### Importer tes propres sprites 2D
 
@@ -178,20 +186,32 @@ Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration 
 
 | Paramètre | Description |
 |---|---|
+| **Langue (`FR` / `EN`)** | Bascule instantanément toute l'interface entre français et anglais (choix sauvegardé dans `settings.json`). |
 | **Nombre de pets (`1` à `6`)** | Choisit combien de mascottes dansent en simultané (répartition automatique des bandes de fréquences par défaut). |
 | **Frame rate** | Fréquence de rafraîchissement : `30`, `60`, `90`, `120`, `144` ou `240 fps`. |
+| **Reset all** | Restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés). |
 | **Click-Through (`ON`/`OFF`)** | Laisse passer les clics à travers les pets en Mode Bureau (`Ctrl + Alt + C`). |
-| **Always on Top (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
+| **Topmost (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
+| **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
 
 ### Réglages par pet
 
-Sélectionne un onglet (`Pet 1`, `Pet 2`, ...) puis ajuste chaque valeur en **cliquant dans le champ pour taper un nombre exact** (`Entrée` valide, `Tab` passe au champ suivant), via les boutons **`-` / `+`**, ou avec la **molette** en survolant la ligne.
+Sélectionne un onglet (`Pet 1`, `Pet 2`, ...) puis ajuste chaque valeur :
+
+- **Clic simple** dans un champ : focus pour taper un nombre exact (`Entrée` valide, `Tab` passe au champ suivant).
+- **Double-clic** dans un champ : sélectionne toute la valeur pour la **remplacer directement** dès la première touche tapée.
+- **Boutons `-` / `+`** : un clic ajuste d'un pas ; **maintiens le bouton appuyé** pour faire varier la valeur en continu (délai initial puis répétition rapide).
+- **Molette** en survolant la ligne : ajuste aussi la valeur.
 
 Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux repères verticaux : **or** = `Threshold`, **cyan** = `Peak threshold`.
 
+Les 4 presets **`Basses`**, **`Mids`**, **`Aigus`**, **`Full`** appliquent **toutes les valeurs audio & physique** du pet en cours (fréquences, sensitivity, threshold, attack, release, peak, min. peak gap, squash, horizontal link, spring freq/damping, timing offset) avec un réglage cohérent par bande (la taille d'image, l'opacité et la position sont conservées).
+
+Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélectionné en train de réagir à la musique** (même animator, mêmes effets que sur la Scène) avec un badge **Réaction** : *Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*.
+
 | Paramètre | Plage | Effet |
 |---|---|---|
-| **Freq min / Freq max (Hz)** | `20` ~ `20000 Hz` | Plage de fréquences écoutée par ce pet (presets rapides : *Basses* `20-165`, *Mids* `165-2000`, *Aigus* `2000-14000`, *Full* `20-16000`). |
+| **Freq min / Freq max (Hz)** | `20` ~ `20000 Hz` | Plage de fréquences écoutée par ce pet (presets complets : *Basses* `20-165`, *Mids* `165-2000`, *Aigus* `2000-14000`, *Full* `20-16000`). |
 | **Sensitivity** | `0.1` ~ `10×` | Multiplicateur d'amplitude du signal sur cette bande. |
 | **Threshold** | `0` ~ `0.95` | Seuil minimal (noise gate) : tout signal en dessous est ignoré. |
 | **Attack (ms)** | `1` ~ `2000 ms` | Vitesse de montée de la réaction (plus petit = plus nerveux/instantané). |
@@ -205,9 +225,6 @@ Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux rep
 | **Image size (px)** | `64` ~ `1024 px` | Taille d'affichage du pet en pixels (aussi réglable à la molette). |
 | **Opacity (%)** | `6` ~ `100 %` | Transparence individuelle du pet (fonctionne en Scène **et** en Mode Bureau). |
 | **Timing offset (ms)** | `-500` ~ `+500 ms` | Décalage temporel audio (une valeur positive retarde la réaction du pet pour compenser une latence d'enceinte Bluetooth ou de sortie audio). |
-
-- **`Recentrer les pets`** : remet tous les pets à leurs positions par défaut (Scène et Mode Bureau).
-- **`Reset`** : restaure les valeurs par défaut pour le nombre de pets actuel.
 
 ---
 
@@ -223,16 +240,17 @@ Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux rep
 | **Poignée coin haut-droit** | Redimensionne le pet sélectionné | — |
 | **Glisser-déposer PNG/GIF** | Change le sprite du pet ciblé | Change le sprite du pet ciblé |
 | **Clic droit** sur un pet | — | Quitte le Mode Bureau (retour Scène) |
+| **Bouton `Recentrer`** (dock Scène) | Replace tous les pets à leur position par défaut (Scène & Bureau) | — |
 
 ### Clavier
 
 | Raccourci | Action |
 |---|---|
 | `S` | Ouvrir / fermer la page **Réglages** |
-| `G` | Ouvrir / fermer la **Galerie visuelle (23 mascottes)** |
+| `G` | Ouvrir / fermer la **Galerie visuelle (31 mascottes)** |
 | `1` à `6` | Sélectionner rapidement le Pet 1 à 6 |
 | `←` / `→` | Changer de mascotte pour le pet sélectionné |
-| `R` | Tirer un groupe **Aléatoire** parmi les 23 mascottes |
+| `R` | Tirer un groupe **Aléatoire** parmi les 31 mascottes |
 | `Espace` | Faire sauter tous les pets |
 | `P` | Activer / désactiver **Always on Top** (*Épinglé*) |
 | `V` | Afficher / masquer l'égaliseur et les particules |
@@ -249,24 +267,29 @@ Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux rep
 ## Architecture du projet
 
 ```text
-D:\MusicPet\
+MusicPet\
 ├── main.py                  # Boucle principale, événements Scène / Réglages / Mode Bureau
 ├── Lancer_MusicPet.bat      # Lanceur Windows par double-clic
 ├── requirements.txt         # Dépendances Python
-├── settings.json            # Configuration sauvegardée automatiquement
+├── settings.json            # Configuration sauvegardée automatiquement (dont la langue)
 ├── README.md                # Documentation complète
 ├── assets/
-│   └── sprites/             # 23 spritesheets pixel-art PNG (192x32, 6 frames)
+│   ├── i18n/
+│   │   ├── fr.json          # Textes français de l'interface
+│   │   └── en.json          # Textes anglais de l'interface
+│   └── sprites/             # 31 spritesheets pixel-art PNG (192x32, 6 frames)
+├── docs/                    # Site GitHub Pages bilingue (index.html, i18n.js, app.js, style.css, images)
 └── src/
     ├── audio_engine.py      # Capture WASAPI Loopback/Entrée, FFT, buffer Timing Offset & DSP par pet
     ├── desktop_pets.py      # Fenêtres Windows indépendantes per-pixel alpha (UpdateLayeredWindow)
-    ├── mascots_pack.py      # Générateurs pixel-art des 20 mascottes additionnelles
+    ├── i18n.py              # Chargeur de traductions JSON (t(), set_language())
+    ├── mascots_pack.py      # Générateurs pixel-art des 28 mascottes additionnelles (dont Floflo)
     ├── pet_animator.py      # Oscillateur à ressort (Spring freq/damping), squash/stretch & particules
     ├── settings.py          # Modèles AppSettings / PetConfig et persistance JSON
-    ├── settings_ui.py       # Interface de la page Réglages avec saisie numérique & VU-mètre live
+    ├── settings_ui.py       # Page Réglages : langue, champs numériques, presets, VU-mètre & aperçu en direct
     ├── sprite_generator.py  # Canvas pixel-art + 3 mascottes de base + export PNG
     ├── sprite_loader.py     # Chargement spritesheets, PNG, GIF animés & rognage alpha
-    ├── ui.py                # Composants UI (boutons, égaliseur, sélecteur audio, Galerie 23 mascottes)
+    ├── ui.py                # Composants UI (boutons, égaliseur, sélecteur audio, Galerie 5×5 des 31 mascottes)
     └── win_overlay.py       # Helpers Win32 (Always on Top, raccourcis globaux, visibilité fenêtre)
 ```
 
@@ -277,11 +300,13 @@ D:\MusicPet\
 - **Les pets ne bougent pas quand je lance une musique :**
   - Vérifie dans la barre **Source** que le bon périphérique `[Audio PC]` correspondant à ta sortie Windows active (ex. Focusrite, Bose, casque) est bien sélectionné.
   - Clique sur **`Démo`** (`D`) pour confirmer que les animations fonctionnent, puis reviens sur ta source audio.
-  - Dans **Réglages (`S`)**, vérifie que `Sensitivity` n'est pas trop bas et que `Threshold` est inférieur au niveau affiché sur le VU-mètre de la bande.
+  - Dans **Réglages (`S`)**, vérifie que `Sensitivity` n'est pas trop bas et que `Threshold` est inférieur au niveau affiché sur le VU-mètre de la bande (et observe l'**Aperçu en direct** en bas de la page).
 - **Je suis bloqué en Click-Through en Mode Bureau :**
   - Appuie sur **`Ctrl + Alt + C`** pour désactiver le Click-Through, ou **`Ctrl + Alt + T`** pour revenir immédiatement en Mode Scène.
 - **Un pet est parti hors de l'écran :**
-  - Reviens en Mode Scène (`Ctrl + Alt + T`), ouvre **`Réglages`** (`S`) et clique sur **`Recentrer les pets`**.
+  - Reviens en Mode Scène (`Ctrl + Alt + T`) et clique sur **`Recentrer`** dans le dock du bas (à côté de Click-Through) pour remettre tous les pets à leur position par défaut.
+- **Je veux changer la langue de l'application :**
+  - Ouvre **`Réglages`** (`S`) et clique sur **`FR`** ou **`EN`** en haut à droite (à côté de « Retour Scène »). Le changement est immédiat et mémorisé.
 - **Erreur `Failed to build 'pygame'` sur Python 3.14 / 3.15 :**
   - Le projet utilise **`pygame-ce`** (Pygame Community Edition) qui fournit des wheels précompilés jusqu'à Python 3.15. Fais simplement `git pull` puis `pip install -r requirements.txt` (si l'ancien `pygame` était déjà installé, lance `pip uninstall -y pygame && pip install -r requirements.txt`).
 - **Erreur au lancement sur `pyaudiowpatch` :**

@@ -7,11 +7,12 @@ main.py
  ├── src/settings.py          # Dataclasses AppSettings / PetConfig + persistance settings.json
  ├── src/audio_engine.py      # Capture WASAPI Loopback / Entrée + FFT + buffer Timing Offset + DSP par pet
  ├── src/sprite_generator.py  # PixelCanvas + 3 mascottes de base + export PNG 192x32
- ├── src/mascots_pack.py      # 20 mascottes pixel-art additionnelles (total : 23)
+ ├── src/i18n.py             # Traductions JSON (assets/i18n/fr.json & en.json) + t()/set_language()
+ ├── src/mascots_pack.py      # 28 mascottes pixel-art additionnelles (total : 31, dont Floflo)
  ├── src/sprite_loader.py     # Chargeur PNG / GIF animés / spritesheets horizontaux
  ├── src/pet_animator.py      # Oscillateur harmonique (Spring freq/damping), squash/stretch & particules
- ├── src/ui.py                # Composants Scène, égaliseur 24 bandes, menu audio & Galerie 6x4
- ├── src/settings_ui.py       # Page Réglages (champs éditables, +/- , molette, VU-mètre seuils)
+ ├── src/ui.py                # Composants Scène, égaliseur 24 bandes, menu audio & Galerie 5x5 (31 mascottes)
+ ├── src/settings_ui.py       # Page Réglages (langue FR/EN, presets complets, double-clic & appui maintenu, VU-mètre, aperçu en direct)
  ├── src/win_overlay.py       # Win32 Always-on-Top (WS_EX_TOPMOST) & raccourcis globaux (GetAsyncKeyState)
  └── src/desktop_pets.py      # Fenêtres Windows indépendantes per-pixel alpha (UpdateLayeredWindow)
 ```

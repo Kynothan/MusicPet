@@ -14,14 +14,20 @@
         <span class="brand-dot" id="brandDot"></span>
         <span>MusicPet</span>
       </a>
-      <nav class="nav-links">
-        <a href="#features">Fonctionnalités</a>
-        <a href="#mascots">23 Mascottes</a>
-        <a href="#screenshots">Aperçu</a>
-        <a href="#settings">Réglages</a>
-        <a href="#controls">Raccourcis</a>
-        <a href="#install" class="btn btn-sm btn-primary">Installer</a>
-      </nav>
+      <div class="nav-right">
+        <nav class="nav-links">
+          <a href="#features" data-i18n="nav.features">Fonctionnalités</a>
+          <a href="#mascots" data-i18n="nav.mascots">31 Mascottes</a>
+          <a href="#screenshots" data-i18n="nav.screens">Aperçu</a>
+          <a href="#settings" data-i18n="nav.settings">Réglages</a>
+          <a href="#controls" data-i18n="nav.controls">Raccourcis</a>
+          <a href="#install" class="btn btn-sm btn-primary" data-i18n="nav.install">Installer</a>
+        </nav>
+        <div class="lang-switch" role="group" aria-label="Langue / Language">
+          <button type="button" class="lang-btn active" data-lang="fr" aria-pressed="true">FR</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -33,47 +39,48 @@
           <div class="badge-row">
             <span class="pill pill-pink">Windows 10 / 11</span>
             <span class="pill pill-cyan">WASAPI Loopback</span>
-            <span class="pill pill-mint">23 Mascottes Pixel-Art</span>
+            <span class="pill pill-mint" data-i18n="hero.pill3">31 Mascottes Pixel-Art</span>
+            <span class="pill pill-gold" data-i18n="hero.pill4">FR / EN</span>
           </div>
-          <h1>Tes compagnons 2D qui <span class="gradient-text">dansent au rythme</span> de ton PC.</h1>
-          <p class="lead">
+          <h1 data-i18n="hero.h1">Tes compagnons 2D qui <span class="gradient-text">dansent au rythme</span> de ton PC.</h1>
+          <p class="lead" data-i18n="hero.lead">
             MusicPet écoute directement le son de ton PC (Spotify, YouTube, jeux, carte son, micro) sans câble virtuel,
             et anime jusqu'à <strong>6 mascottes 2D indépendantes</strong> par bande de fréquences, en mode
             <strong>Always on Top</strong>, transparent <strong>sans contour rose</strong> et <strong>Click-Through</strong>.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener">
+            <a class="btn btn-primary" href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener" data-i18n="hero.github">
               Voir sur GitHub
             </a>
-            <a class="btn btn-secondary" href="https://github.com/Kynothan/MusicPet/archive/refs/heads/main.zip">
+            <a class="btn btn-secondary" href="https://github.com/Kynothan/MusicPet/archive/refs/heads/main.zip" data-i18n="hero.zip">
               Télécharger ZIP
             </a>
             <button class="btn btn-ghost" id="toggleBeatBtn" type="button">
               Pause Beat (124 BPM)
             </button>
           </div>
-          <div class="mini-note">
+          <div class="mini-note" data-i18n="hero.note">
             Clique sur une mascotte ci-contre ou dans la galerie pour la voir danser !
           </div>
         </div>
 
         <div class="hero-stage-card">
           <div class="stage-topbar">
-            <span class="stage-title">Aperçu live — Trio Basses / Mids / Aigus</span>
+            <span class="stage-title" data-i18n="stage.title">Aperçu live — Trio Basses / Mids / Aigus</span>
             <span class="bpm-tag" id="bpmTag">124 BPM</span>
           </div>
           <canvas id="heroCanvas" width="540" height="260"></canvas>
           <div class="stage-bands">
             <div class="band-chip band-bass">
-              <span>Basses (20–165 Hz)</span>
+              <span data-i18n="stage.bass">Basses (20–165 Hz)</span>
               <strong id="heroBassName">Slime Groove</strong>
             </div>
             <div class="band-chip band-mid">
-              <span>Mids (165–2000 Hz)</span>
+              <span data-i18n="stage.mid">Mids (165–2000 Hz)</span>
               <strong id="heroMidName">Neko Beats</strong>
             </div>
             <div class="band-chip band-high">
-              <span>Aigus (2000–14k Hz)</span>
+              <span data-i18n="stage.high">Aigus (2000–14k Hz)</span>
               <strong id="heroHighName">Robo-DJ</strong>
             </div>
           </div>
@@ -85,54 +92,55 @@
     <section id="features" class="section">
       <div class="container">
         <div class="section-header">
-          <h2>Pensé pour accompagner ta musique au quotidien</h2>
-          <p>Léger, fluide jusqu'à 240 FPS et entièrement personnalisable par bande de fréquences.</p>
+          <h2 data-i18n="features.title">Pensé pour accompagner ta musique au quotidien</h2>
+          <p data-i18n="features.sub">Léger, fluide jusqu'à 240 FPS, bilingue FR / EN et entièrement personnalisable par bande de fréquences.</p>
         </div>
         <div class="cards-grid">
           <article class="card">
             <div class="card-accent pink"></div>
-            <h3>Capture Audio PC Native</h3>
-            <p>
+            <h3 data-i18n="features.f1t">Capture Audio PC Native</h3>
+            <p data-i18n="features.f1p">
               Utilise <strong>WASAPI Loopback</strong> sur Windows : capte directement tes haut-parleurs, casque,
               interface audio (Focusrite...) ou enceinte Bluetooth — ainsi que tes micros/entrées ligne.
             </p>
           </article>
           <article class="card">
             <div class="card-accent gold"></div>
-            <h3>1 à 6 Pets &amp; Fréquences Libres</h3>
-            <p>
+            <h3 data-i18n="features.f2t">1 à 6 Pets &amp; Fréquences Libres</h3>
+            <p data-i18n="features.f2p">
               Définis librement <code>Freq min</code> et <code>Freq max</code> (20 à 20 000 Hz) pour chaque pet :
               un sur les kicks, un sur les voix/mids, un sur les hi-hats... chacun réagit sur sa propre bande.
             </p>
           </article>
           <article class="card">
             <div class="card-accent mint"></div>
-            <h3>Mode Bureau Alpha par Pixel</h3>
-            <p>
+            <h3 data-i18n="features.f3t">Mode Bureau Alpha par Pixel</h3>
+            <p data-i18n="features.f3p">
               Chaque pet a sa <strong>propre fenêtre transparente indépendante</strong> via <code>UpdateLayeredWindow</code>
               (BGRA pré-multiplié) : zéro contour rose, placement libre multi-écrans et opacité individuelle.
             </p>
           </article>
           <article class="card">
             <div class="card-accent cyan"></div>
-            <h3>Click-Through &amp; Ctrl à la volée</h3>
-            <p>
+            <h3 data-i18n="features.f4t">Click-Through &amp; Ctrl à la volée</h3>
+            <p data-i18n="features.f4p">
               Tes clics traversent les pets vers tes applis et jeux (<code>Ctrl+Alt+C</code>). Maintiens simplement
               <strong>Ctrl</strong> pour déplacer (<code>Ctrl+Clic</code>) ou redimensionner (<code>Ctrl+Molette</code>) sans même désactiver le Click-Through !
             </p>
           </article>
           <article class="card">
             <div class="card-accent violet"></div>
-            <h3>Physique à Ressorts &amp; DSP Pro</h3>
-            <p>
-              Réglage complet par pet : Sensitivity, Threshold, Attack/Release (ms), Squash %, Horizontal link %,
-              Spring frequency &amp; damping, Peak threshold, Min. peak gap, Timing offset (ms) et FPS.
+            <h3 data-i18n="features.f5t">Physique à Ressorts, DSP Pro &amp; Aperçu Live</h3>
+            <p data-i18n="features.f5p">
+              Réglage complet par pet (Sensitivity, Threshold, Attack/Release, Squash %, Spring, Peak, Timing offset…).
+              Un <strong>aperçu en direct</strong> montre le pet en cours de configuration réagir à la musique, et chaque preset
+              (Basses, Mids, Aigus, Full) applique toutes les valeurs du pet en un clic.
             </p>
           </article>
           <article class="card">
             <div class="card-accent coral"></div>
-            <h3>Sprites Perso PNG &amp; GIF Animés</h3>
-            <p>
+            <h3 data-i18n="features.f6t">Sprites Perso PNG &amp; GIF Animés</h3>
+            <p data-i18n="features.f6p">
               Glisse-dépose n'importe quel <code>.png</code>, <code>.gif</code> animé, <code>.webp</code> ou spritesheet
               directement sur un pet (en Scène ou en Mode Bureau) pour l'animer au rythme de ta musique.
             </p>
@@ -141,12 +149,12 @@
       </div>
     </section>
 
-    <!-- 23 MASCOTS SHOWCASE -->
+    <!-- 31 MASCOTS SHOWCASE -->
     <section id="mascots" class="section section-alt">
       <div class="container">
         <div class="section-header">
-          <h2>Les 23 Mascottes Pixel-Art Intégrées</h2>
-          <p>
+          <h2 data-i18n="mascots.title">Les 31 Mascottes Pixel-Art Intégrées</h2>
+          <p data-i18n="mascots.sub">
             Chaque mascotte possède 6 frames animées (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).
             <strong>Survole</strong> pour la faire danser, <strong>clique</strong> pour la placer sur la scène ci-dessus !
@@ -160,23 +168,23 @@
     <section id="screenshots" class="section">
       <div class="container">
         <div class="section-header">
-          <h2>Aperçu de l'interface</h2>
-          <p>Mode Scène avec égaliseur 24 bandes, Galerie visuelle 6×4 et page Réglages complète.</p>
+          <h2 data-i18n="screens.title">Aperçu de l'interface</h2>
+          <p data-i18n="screens.sub">Mode Scène avec égaliseur 24 bandes, Galerie visuelle 5×5 (31 mascottes) et page Réglages avec aperçu en direct du pet.</p>
         </div>
         <div class="tabs" role="tablist">
-          <button class="tab-btn active" data-shot="images/stage_trio.png" data-caption="Mode Scène : 3 mascottes synchronisées sur Basses / Mids / Aigus avec égaliseur 24 bandes et VU-mètres individuels." type="button">
+          <button class="tab-btn active" data-shot="images/stage_trio.png" data-cap-key="screens.cap1" type="button" data-i18n="screens.tab1">
             Mode Scène (Trio)
           </button>
-          <button class="tab-btn" data-shot="images/gallery_23.png" data-caption="Galerie visuelle : toutes les 23 mascottes pixel-art en grille 6×4 + import de sprites personnalisés." type="button">
-            Galerie (23 Mascottes)
+          <button class="tab-btn" data-shot="images/gallery_31.png" data-cap-key="screens.cap2" type="button" data-i18n="screens.tab2">
+            Galerie (31 Mascottes)
           </button>
-          <button class="tab-btn" data-shot="images/settings_page.png" data-caption="Page Réglages : nombre de pets (1–6), Frame rate, Click-Through, fréquences Hz et les 15 paramètres par pet." type="button">
+          <button class="tab-btn" data-shot="images/settings_page.png" data-cap-key="screens.cap3" type="button" data-i18n="screens.tab3">
             Page Réglages
           </button>
         </div>
         <figure class="shot-frame">
-          <img id="shotImg" src="images/stage_trio.png" alt="Capture d'écran MusicPet" />
-          <figcaption id="shotCaption">
+          <img id="shotImg" src="images/stage_trio.png" alt="MusicPet — Capture d'écran" />
+          <figcaption id="shotCaption" data-i18n="screens.cap1">
             Mode Scène : 3 mascottes synchronisées sur Basses / Mids / Aigus avec égaliseur 24 bandes et VU-mètres individuels.
           </figcaption>
         </figure>
@@ -187,26 +195,26 @@
     <section id="install" class="section section-alt">
       <div class="container">
         <div class="section-header">
-          <h2>Installation rapide (Windows 10 / 11)</h2>
-          <p>Prêt en moins d'une minute avec Python 3.10 à 3.15 (wheels précompilés via <code>pygame-ce</code>).</p>
+          <h2 data-i18n="install.title">Installation rapide (Windows 10 / 11)</h2>
+          <p data-i18n="install.sub">Prêt en moins d'une minute avec Python 3.10 à 3.15 (wheels précompilés via <code>pygame-ce</code>).</p>
         </div>
         <div class="steps-grid">
           <div class="step-card">
             <span class="step-num">1</span>
-            <h3>Cloner le dépôt</h3>
+            <h3 data-i18n="install.s1t">Cloner le dépôt</h3>
             <pre><code>git clone https://github.com/Kynothan/MusicPet.git
 cd MusicPet</code></pre>
           </div>
           <div class="step-card">
             <span class="step-num">2</span>
-            <h3>Installer les dépendances</h3>
+            <h3 data-i18n="install.s2t">Installer les dépendances</h3>
             <pre><code>pip install -r requirements.txt</code></pre>
           </div>
           <div class="step-card">
             <span class="step-num">3</span>
-            <h3>Lancer MusicPet</h3>
+            <h3 data-i18n="install.s3t">Lancer MusicPet</h3>
             <pre><code>python main.py</code></pre>
-            <p class="step-sub">Ou double-clique directement sur <code>Lancer_MusicPet.bat</code>.</p>
+            <p class="step-sub" data-i18n="install.s3p">Ou double-clique directement sur <code>Lancer_MusicPet.bat</code>.</p>
           </div>
         </div>
       </div>
@@ -216,41 +224,31 @@ cd MusicPet</code></pre>
     <section id="settings" class="section">
       <div class="container">
         <div class="section-header">
-          <h2>Documentation des Réglages par Pet</h2>
-          <p>
-            Accessibles via <strong>Réglages</strong> (<code>S</code>) et sauvegardés automatiquement dans <code>settings.json</code>.
+          <h2 data-i18n="settings.title">Documentation des Réglages par Pet</h2>
+          <p data-i18n="settings.sub">
+            Accessibles via <strong>Réglages</strong> (<code>S</code>), bilingues français / anglais, et sauvegardés automatiquement dans <code>settings.json</code>.
             Consulte aussi les guides détaillés :
             <a href="https://github.com/Kynothan/MusicPet/blob/main/docs/SETTINGS_GUIDE.md" target="_blank" rel="noopener">Guide Réglages</a> •
             <a href="https://github.com/Kynothan/MusicPet/blob/main/docs/CUSTOM_SPRITES.md" target="_blank" rel="noopener">Sprites Perso</a> •
             <a href="https://github.com/Kynothan/MusicPet/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
           </p>
         </div>
+        <p class="section-note" data-i18n="settings.notes">
+          <strong>Astuces :</strong> <strong>double-clique</strong> sur une valeur pour la remplacer directement,
+          maintiens <strong>−</strong> ou <strong>+</strong> pour faire varier la valeur en continu, les boutons
+          <em>Basses / Mids / Aigus / Full</em> appliquent toutes les valeurs du preset au pet en cours, et
+          <strong>Reset all</strong> restaure les réglages par défaut (sprites conservés).
+        </p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Paramètre</th>
-                <th>Plage</th>
-                <th>Rôle</th>
+                <th data-i18n="settings.thParam">Paramètre</th>
+                <th data-i18n="settings.thRange">Plage</th>
+                <th data-i18n="settings.thRole">Rôle</th>
               </tr>
             </thead>
-            <tbody>
-              <tr><td><code>Freq min / Freq max</code></td><td>20 ~ 20 000 Hz</td><td>Plage de fréquences analysée par ce pet (presets : Basses, Mids, Aigus, Full).</td></tr>
-              <tr><td><code>Sensitivity</code></td><td>0.1 ~ 10×</td><td>Gain appliqué au signal de la bande avant le seuil.</td></tr>
-              <tr><td><code>Threshold</code></td><td>0 ~ 0.95</td><td>Noise gate : ignore tout signal inférieur au seuil (repère or sur le VU-mètre).</td></tr>
-              <tr><td><code>Attack</code></td><td>1 ~ 2000 ms</td><td>Temps de montée de l'enveloppe audio (petit = nerveux, grand = doux).</td></tr>
-              <tr><td><code>Release</code></td><td>1 ~ 5000 ms</td><td>Temps de relâchement de l'enveloppe au retour au calme.</td></tr>
-              <tr><td><code>Squash amount</code></td><td>0 ~ 60 %</td><td>Amplitude de l'écrasement vertical sur l'énergie et les réceptions de saut.</td></tr>
-              <tr><td><code>Horizontal link</code></td><td>0 ~ 150 %</td><td>Couplage de l'élargissement horizontal lors du squash (volume cartoon).</td></tr>
-              <tr><td><code>Spring frequency</code></td><td>1 ~ 12 Hz</td><td>Fréquence naturelle du ressort harmonique (vitesse du rebond).</td></tr>
-              <tr><td><code>Spring damping</code></td><td>1 ~ 40</td><td>Amortissement du ressort (faible = gélatineux, élevé = sec et contrôlé).</td></tr>
-              <tr><td><code>Peak threshold</code></td><td>0 ~ 1</td><td>Seuil de détection de pic pour déclencher sauts, pose <em>hype</em> et notes (repère cyan).</td></tr>
-              <tr><td><code>Min. peak gap</code></td><td>20 ~ 2000 ms</td><td>Temps mort minimal entre deux déclenchements de pic consécutifs.</td></tr>
-              <tr><td><code>Image size</code></td><td>64 ~ 1024 px</td><td>Taille d'affichage du sprite (aussi ajustable avec <code>Ctrl + Molette</code>).</td></tr>
-              <tr><td><code>Opacity</code></td><td>6 ~ 100 %</td><td>Opacité individuelle du pet (appliquée en Scène et en Mode Bureau).</td></tr>
-              <tr><td><code>Frame rate</code></td><td>30 ~ 240 fps</td><td>Fréquence d'images globale (30 / 60 / 90 / 120 / 144 / 240 fps).</td></tr>
-              <tr><td><code>Timing offset</code></td><td>-500 ~ +500 ms</td><td>Décalage temporel audio pour synchroniser avec une enceinte Bluetooth / sortie latente.</td></tr>
-            </tbody>
+            <tbody id="settingsTableBody"></tbody>
           </table>
         </div>
       </div>
@@ -260,37 +258,20 @@ cd MusicPet</code></pre>
     <section id="controls" class="section section-alt">
       <div class="container">
         <div class="section-header">
-          <h2>Contrôles &amp; Raccourcis</h2>
-          <p>Pensé pour être piloté rapidement sans gêner tes applications ouvertes.</p>
+          <h2 data-i18n="controls.title">Contrôles &amp; Raccourcis</h2>
+          <p data-i18n="controls.sub">Pensé pour être piloté rapidement sans gêner tes applications ouvertes.</p>
         </div>
         <div class="dual-grid">
           <div class="table-wrap">
-            <h3 class="sub-heading">Mode Bureau (Overlays indépendants)</h3>
+            <h3 class="sub-heading" data-i18n="controls.desktopTitle">Mode Bureau (Overlays indépendants)</h3>
             <table>
-              <tbody>
-                <tr><td><kbd>Ctrl</kbd> + <strong>Clic glisser</strong></td><td>Déplacer <strong>uniquement ce pet</strong> (même en Click-Through !)</td></tr>
-                <tr><td><kbd>Ctrl</kbd> + <strong>Molette</strong></td><td>Redimensionner <strong>uniquement ce pet</strong> (même en Click-Through !)</td></tr>
-                <tr><td><strong>Clic gauche</strong></td><td>Faire sauter le pet (hors Click-Through)</td></tr>
-                <tr><td><strong>Clic droit</strong></td><td>Revenir en Mode Scène</td></tr>
-                <tr><td><strong>Glisser PNG/GIF</strong></td><td>Assigner un sprite perso à ce pet</td></tr>
-                <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></td><td>Activer / désactiver le <strong>Click-Through</strong> (raccourci global)</td></tr>
-                <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd></td><td>Entrer / quitter le <strong>Mode Bureau</strong> (raccourci global)</td></tr>
-              </tbody>
+              <tbody id="desktopShortcutBody"></tbody>
             </table>
           </div>
           <div class="table-wrap">
-            <h3 class="sub-heading">Raccourcis Clavier (Mode Scène)</h3>
+            <h3 class="sub-heading" data-i18n="controls.sceneTitle">Raccourcis Clavier (Mode Scène)</h3>
             <table>
-              <tbody>
-                <tr><td><kbd>S</kbd></td><td>Ouvrir / fermer la page <strong>Réglages</strong></td></tr>
-                <tr><td><kbd>G</kbd></td><td>Ouvrir / fermer la <strong>Galerie (23 mascottes)</strong></td></tr>
-                <tr><td><kbd>1</kbd> .. <kbd>6</kbd></td><td>Sélectionner le Pet 1 à 6</td></tr>
-                <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Faire défiler les mascottes du pet sélectionné</td></tr>
-                <tr><td><kbd>R</kbd></td><td>Tirer un groupe <strong>Aléatoire</strong></td></tr>
-                <tr><td><kbd>O</kbd> / <kbd>B</kbd></td><td><strong>Mode OBS</strong> (sans UI, fond vert/bleu/magenta/sombre)</td></tr>
-                <tr><td><kbd>P</kbd> / <kbd>C</kbd> / <kbd>T</kbd></td><td>Épinglé / Click-Through / Mode Bureau</td></tr>
-                <tr><td><kbd>D</kbd> / <kbd>V</kbd> / <kbd>Espace</kbd></td><td>Démo 124 BPM / Effets / Saut global</td></tr>
-              </tbody>
+              <tbody id="sceneShortcutBody"></tbody>
             </table>
           </div>
         </div>
@@ -300,11 +281,12 @@ cd MusicPet</code></pre>
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span><strong>MusicPet</strong> — Open Source • Python + Pygame + PyAudioWPatch + Win32 DWM</span>
+      <span data-i18n="footer.left"><strong>MusicPet</strong> — Open Source • Python + Pygame + PyAudioWPatch + Win32 DWM</span>
       <a href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener">github.com/Kynothan/MusicPet</a>
     </div>
   </footer>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 # Guide des Sprites Personnalisés — MusicPet
 
-MusicPet te permet d'utiliser **n'importe quel sprite 2D** à la place des 23 mascottes intégrées — et même un sprite personnalisé différent par pet !
+MusicPet te permet d'utiliser **n'importe quel sprite 2D** à la place des 31 mascottes intégrées — et même un sprite personnalisé différent par pet !
 
 ## Formats pris en charge
 
@@ -24,7 +24,7 @@ Si tu importes un `.png` dont la **largeur est un multiple exact de la hauteur**
 
 ### Format des mascottes intégrées (`assets/sprites/*.png`)
 
-Les 23 spritesheets intégrés sont des PNG RGBA `192×32` composés de 6 frames horizontales de `32×32` :
+Les 31 spritesheets intégrés sont des PNG RGBA `192×32` composés de 6 frames horizontales de `32×32` :
 
 | Index | Nom de pose | Utilisation |
 |---|---|---|
