@@ -13,6 +13,7 @@ const I18N = {
       "hero.pill3": "31 Mascottes Pixel-Art",
       "hero.pill4": "FR / EN",
       "hero.pill5": "Voix / VTubing",
+      "hero.pill6": "Compatible OBS",
       "hero.h1": `Tes compagnons 2D qui <span class="gradient-text">dansent au rythme</span> de ton PC.`,
       "hero.lead": `MusicPet écoute directement le son de ton PC (Spotify, YouTube, jeux, carte son, micro) sans câble virtuel,
             et anime jusqu'à <strong>6 mascottes 2D indépendantes</strong> par bande de fréquences, en mode
@@ -54,6 +55,10 @@ const I18N = {
       "features.f8t": "Interface Bilingue FR / EN",
       "features.f8p": `Toute l'application (Scène, Réglages, Galerie, notifications) bascule instantanément entre français et anglais
               via le sélecteur <strong>FR / EN</strong> : aucun texte n'est codé en dur, chaque langue a son fichier de textes.`,
+      "features.f9t": "Conçu pour OBS Studio",
+      "features.f9p": `Chaque pet est une <strong>fenêtre transparente indépendante</strong> (vrai alpha par pixel) à capturer directement en
+              <strong>Capture de fenêtre</strong> OBS — la méthode recommandée, sans Clé chromatique — avec en option un
+              <strong>Mode OBS</strong> dédié sur fond vert/bleu/magenta à incruster en Chroma Key.`,
       "mascots.title": "Les 31 Mascottes Pixel-Art Intégrées",
       "mascots.sub": `Chaque mascotte possède 6 frames animées (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).
@@ -176,6 +181,7 @@ const I18N = {
       "hero.pill3": "31 Pixel-Art Mascots",
       "hero.pill4": "FR / EN",
       "hero.pill5": "Voice / VTubing",
+      "hero.pill6": "OBS Ready",
       "hero.h1": `Your 2D companions that <span class="gradient-text">dance to the beat</span> of your PC.`,
       "hero.lead": `MusicPet listens directly to your PC's sound (Spotify, YouTube, games, audio interface, mic) with no virtual cable,
             and animates up to <strong>6 independent 2D mascots</strong> by frequency band, with
@@ -217,6 +223,10 @@ const I18N = {
       "features.f8t": "Bilingual FR / EN Interface",
       "features.f8p": `The whole app (Stage, Settings, Gallery, notifications) switches instantly between French and English
               via the <strong>FR / EN</strong> selector: no hardcoded text, each language has its own text file.`,
+      "features.f9t": "Built for OBS Studio",
+      "features.f9p": `Each pet is an <strong>independent transparent window</strong> (true per-pixel alpha) you can capture directly with
+              OBS <strong>Window Capture</strong> — the recommended method, no Chroma Key needed — plus an optional dedicated
+              <strong>OBS mode</strong> on a green/blue/magenta background for Chroma Key.`,
       "mascots.title": "The 31 Built-in Pixel-Art Mascots",
       "mascots.sub": `Every mascot has 6 animated frames (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).

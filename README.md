@@ -43,6 +43,8 @@
 
 - **Capture audio directe du PC (Windows WASAPI Loopback)** : fonctionne immédiatement avec Spotify, YouTube, Discord, jeux, DAW, carte son externe (Focusrite, etc.), casque ou enceinte Bluetooth — **sans aucun câble audio virtuel**.
 - **Support des entrées audio** : sélectionne aussi n'importe quel micro ou entrée ligne (`Analogue 1 + 2`, etc.).
+- **Mode Voix & VTubing (micro / amis)** : branche ton micro comme source pour un pet qui réagit quand tu parles, ou capture la fenêtre d'un appel (`Discord`, `Teams`, `Chrome`…) pour qu'il s'anime avec la voix de tes amis — comme un avatar VTuber, sans câble virtuel.
+- **Conçu pour fonctionner avec OBS Studio** : chaque pet est une fenêtre transparente indépendante (vrai alpha par pixel) capturable directement en **Capture de fenêtre** OBS — méthode recommandée — avec en bonus un **Mode OBS** dédié sur fond uni pour la Clé chromatique.
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
 - **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
 - **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes.
@@ -100,6 +102,16 @@ Clique sur la barre **Source** (en bas du mode Scène) pour choisir entre **2 mo
 
 Utilise le bouton **`Rafraîchir`** (ou `↻`) si tu ouvres une nouvelle fenêtre ou branches un périphérique audio après le lancement.
 
+### 3. Mode Voix & VTubing (micro ou voix d'un ami)
+MusicPet peut aussi réagir à la **voix** au lieu de la musique, comme un avatar VTuber :
+
+- **Ta propre voix (micro)** : dans **Source**, choisis ton microphone (`[Entrée] ...`) en Mode Global, ou clique sur **`Source audio...` → onglet `Mode Source / Pet`** puis assigne ton micro au pet de ton choix. Le pet s'anime dès que tu parles (bond, squash, pose *hype* sur les syllabes fortes).
+- **La voix d'un ami (appel, stream, vocal)** : en **Mode Source / Pet**, sélectionne la fenêtre de l'application d'appel (`[Fenêtre • Audio] Discord`, `Teams`, `Chrome`, etc.) pour que le pet réagisse à ce qui sort de cet appel — même si ton propre micro est déjà pris ou si tu portes un casque.
+- **Plusieurs voix en même temps** : donne à chaque pet une source différente (toi en `[Entrée]`, ton ami via `[Fenêtre • Audio]`, la musique via `[Audio PC]`) ou une bande différente (ex. `80–12000 Hz` pour la voix, `200–4000 Hz` pour la parole, `20–165 Hz` pour la musique) : chacun réagit à sa propre source.
+- **Réglages conseillés pour la voix** : `Attack` court (`15–40 ms`), `Release` moyen (`120–220 ms`), `Threshold` autour de `0.10–0.18` (coupe le souffle/le bruit de fond), `Sensitivity` `1.0–1.5`, et `Spring frequency` `4–5 Hz` pour des rebonds vifs à chaque mot. Le panneau **`Aperçu en direct`** des Réglages permet de tester ton micro immédiatement.
+
+Astuce VTubing : active **`Bureau`** (Mode Bureau) ou **`OBS`** pour afficher ton pet-avatar en overlay transparent par-dessus ton jeu ou ta capture, avec **Click-Through** activé pour continuer à jouer sans être gêné.
+
 ---
 
 ## Modes d'affichage (Scène, Bureau & Click-Through)
@@ -126,17 +138,18 @@ Utilise le bouton **`Rafraîchir`** (ou `↻`) si tu ouvres une nouvelle fenêtr
 
 ### 4. Utiliser MusicPet dans OBS Studio
 
-Deux méthodes au choix :
+MusicPet est **conçu pour fonctionner avec OBS Studio**. Deux méthodes au choix, la première étant la plus recommandée :
 
-- **Méthode 1 — Mode OBS dédié (recommandé, 100 % compatible toutes versions OBS)** :
+- **Méthode 1 — Capturer chaque pet individuellement en Mode Bureau (recommandé)** :
+  1. Vérifie que **`Bureau OBS : ON`** est actif dans **Réglages (`S`)** (activé par défaut — retire le drapeau Windows `WS_EX_TOOLWINDOW` qu'OBS ignore).
+  2. Passe en **Mode Bureau (`T`)** : chaque pet devient sa propre fenêtre transparente indépendante en alpha par pixel.
+  3. Dans OBS Studio : **Sources → `+` → Capture de fenêtre** → chaque pet apparaît séparément sous le nom **`MusicPet - Pet 1 (Basses)`**, **`MusicPet - Pet 2 (Mids)`**, etc. (choisis la méthode de capture **Windows 10 (1903 et ultérieures)**).
+  4. Avantage : transparence **native sans Clé chromatique**, chaque pet se place et se redimensionne indépendamment dans ta scène OBS, et tu peux en superposer autant que tu veux (Basses / Mids / Aigus…).
+
+- **Méthode 2 — Mode OBS dédié (fond uni + Clé chromatique)** :
   1. Clique sur le bouton **`OBS`** (ou touche **`O`**) dans MusicPet : la fenêtre passe sans interface sur un fond uni (**Vert `#00FF00`** par défaut ; appuie sur **`B`** pour alterner *Vert / Bleu / Magenta / Sombre* si ta mascotte est verte !).
   2. Dans OBS Studio : **Sources → `+` → Capture de fenêtre** → sélectionne **`[python.exe]: MusicPet - Capture OBS`**.
   3. Ajoute un filtre **Clé chromatique (Chroma Key)** sur la source → transparence propre sans aucun bouton ! *(Clic droit ou `O` pour quitter le Mode OBS).*
-
-- **Méthode 2 — Capturer chaque pet individuellement en Mode Bureau** :
-  1. Vérifie que **`Bureau OBS : ON`** est actif dans **Réglages (`S`)** (activé par défaut — retire le drapeau Windows `WS_EX_TOOLWINDOW` qu'OBS ignore).
-  2. Passe en **Mode Bureau (`T`)**.
-  3. Dans OBS Studio : **Capture de fenêtre** → chaque pet apparaît séparément sous le nom **`MusicPet - Pet 1 (Basses)`**, **`MusicPet - Pet 2 (Mids)`**, etc. (choisis la méthode de capture **Windows 10 (1903 et ultérieures)**).
 
 ---
 
