@@ -35,8 +35,19 @@ const MASCOTS = [
 ];
 
 const FRAME_SIZE = 32;
+const GITHUB_REPO = "Kynothan/MusicPet";
+const RELEASE_CACHE_KEY = "musicpet_gh_releases_v1";
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 const spriteImages = {};
 let beatPlaying = true;
+let releaseStats = {
+  loaded: false,
+  hasRelease: false,
+  version: "",
+  downloadUrl: `https://github.com/${GITHUB_REPO}/releases/latest`,
+  sizeBytes: 0,
+  totalDownloads: 0,
+};
 
 // Active trio shown in the interactive hero canvas (Bass, Mid, High)
 const heroSlots = [
@@ -150,6 +161,140 @@ function buildMascotGrid() {
   });
 }
 
+function formatBytes(bytes, lang) {
+  if (!bytes || bytes <= 0) return "";
+  const mb = bytes / (1024 * 1024);
+  const unit = lang === "fr" ? "Mo" : "MB";
+  return `${mb.toFixed(1).replace(".", lang === "fr" ? "," : ".")} ${unit}`;
+}
+
+function renderReleaseStats() {
+  const lang = siteLang();
+  const heroBtn = document.getElementById("heroDownloadBtn");
+  const installBtn = document.getElementById("installDownloadBtn");
+  const heroVer = document.getElementById("heroVersionTag");
+  const installVer = document.getElementById("installVersionTag");
+  const heroCnt = document.getElementById("heroDownloadCountText");
+  const installCnt = document.getElementById("installDownloadCountText");
+  const heroInfo = document.getElementById("heroDownloadInfo");
+
+  const url = releaseStats.downloadUrl || `https://github.com/${GITHUB_REPO}/releases/latest`;
+  if (heroBtn) heroBtn.href = url;
+  if (installBtn) installBtn.href = url;
+
+  const verText = releaseStats.version || "";
+  [heroVer, installVer].forEach((el) => {
+    if (!el) return;
+    el.textContent = verText;
+    el.style.display = verText ? "inline-flex" : "none";
+  });
+
+  let countText;
+  if (releaseStats.hasRelease) {
+    const formatted = new Intl.NumberFormat(lang === "fr" ? "fr-FR" : "en-US").format(releaseStats.totalDownloads);
+    countText = t(releaseStats.totalDownloads === 1 ? "hero.dlCountOne" : "hero.dlCount", { count: formatted });
+  } else {
+    countText = t("hero.dlPending");
+  }
+  if (heroCnt) heroCnt.textContent = countText;
+  if (installCnt) installCnt.textContent = countText;
+
+  if (heroInfo) {
+    const sizeStr = formatBytes(releaseStats.sizeBytes, lang);
+    heroInfo.textContent = sizeStr ? t("hero.dlSubWithSize", { size: sizeStr }) : t("hero.dlSub");
+  }
+}
+
+function parseReleasesPayload(releases) {
+  if (!Array.isArray(releases) || releases.length === 0) {
+    return {
+      loaded: true,
+      hasRelease: false,
+      version: "",
+      downloadUrl: `https://github.com/${GITHUB_REPO}/releases/latest`,
+      sizeBytes: 0,
+      totalDownloads: 0,
+    };
+  }
+
+  const published = releases.filter((r) => r && !r.draft);
+  const latest = published.find((r) => !r.prerelease) || published[0];
+  let totalDownloads = 0;
+  published.forEach((rel) => {
+    (rel.assets || []).forEach((a) => {
+      const name = String(a.name || "").toLowerCase();
+      if (name.endsWith(".exe") || name.endsWith(".zip") || name.endsWith(".msi")) {
+        totalDownloads += Number(a.download_count || 0);
+      }
+    });
+  });
+
+  let installerAsset = null;
+  if (latest && Array.isArray(latest.assets)) {
+    installerAsset =
+      latest.assets.find((a) => {
+        const n = String(a.name || "").toLowerCase();
+        return n.endsWith(".exe") && n.includes("setup");
+      }) || latest.assets.find((a) => String(a.name || "").toLowerCase().endsWith(".exe"));
+  }
+
+  return {
+    loaded: true,
+    hasRelease: Boolean(latest),
+    version: latest ? String(latest.tag_name || "") : "",
+    downloadUrl:
+      (installerAsset && installerAsset.browser_download_url) ||
+      (latest && latest.html_url) ||
+      `https://github.com/${GITHUB_REPO}/releases/latest`,
+    sizeBytes: installerAsset ? Number(installerAsset.size || 0) : 0,
+    totalDownloads,
+  };
+}
+
+async function initGitHubReleaseStats() {
+  renderReleaseStats();
+
+  // Optimistic +1 feedback when a visitor clicks a download button
+  ["heroDownloadBtn", "installDownloadBtn"].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      if (releaseStats.hasRelease) {
+        releaseStats.totalDownloads += 1;
+        renderReleaseStats();
+      }
+    });
+  });
+
+  // Use short-lived localStorage cache to avoid hitting GitHub API unauthenticated rate limits
+  try {
+    const raw = localStorage.getItem(RELEASE_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && cached.ts && Date.now() - cached.ts < RELEASE_CACHE_TTL_MS && cached.stats) {
+        releaseStats = cached.stats;
+        renderReleaseStats();
+        return;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!resp.ok) return;
+    const data = await resp.json();
+    releaseStats = parseReleasesPayload(data);
+    renderReleaseStats();
+    try {
+      localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify({ ts: Date.now(), stats: releaseStats }));
+    } catch (_) {}
+  } catch (_) {
+    // Offline or API rate-limited: fallback link to /releases/latest stays intact
+  }
+}
+
 function refreshDynamicTexts() {
   MASCOTS.forEach((m) => {
     if (m._tagEl) m._tagEl.textContent = t(`tag.${m.key}`);
@@ -162,6 +307,7 @@ function refreshDynamicTexts() {
     const activeBtn = document.querySelector(".tab-btn.active");
     if (activeBtn && activeBtn.dataset.capKey) cap.innerHTML = t(activeBtn.dataset.capKey);
   }
+  renderReleaseStats();
 }
 
 // Screenshot tab switcher
@@ -344,6 +490,7 @@ function startAnimationLoop() {
 initLanguageSwitch();
 renderLocalizedTables();
 refreshDynamicTexts();
+initGitHubReleaseStats();
 window.addEventListener("musicpet:lang", () => {
   renderLocalizedTables();
   refreshDynamicTexts();

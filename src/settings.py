@@ -219,6 +219,7 @@ class AppSettings:
     show_visualizer: bool = True
     obs_visible_bureau: bool = True
     start_in_bureau: bool = False
+    auto_check_updates: bool = True
     audio_mode: str = "global"        # "global" (1 shared source) | "per_pet" (source per pet)
     global_device_name: str = ""      # Saved WASAPI device name for Global mode
     stage_width: int = 820
@@ -237,6 +238,7 @@ class AppSettings:
         if self.audio_mode not in ("global", "per_pet"):
             self.audio_mode = "global"
         self.start_in_bureau = bool(self.start_in_bureau)
+        self.auto_check_updates = bool(self.auto_check_updates)
         self.global_device_name = str(self.global_device_name or "")
         self.stage_width = int(clamp(int(self.stage_width), 680, 3840))
         self.stage_height = int(clamp(int(self.stage_height), 620, 2160))
@@ -371,6 +373,7 @@ class AppSettings:
                 show_visualizer=bool(raw.get("show_visualizer", True)),
                 obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
                 start_in_bureau=bool(raw.get("start_in_bureau", False)),
+                auto_check_updates=bool(raw.get("auto_check_updates", True)),
                 audio_mode=str(raw.get("audio_mode", "global")),
                 global_device_name=str(raw.get("global_device_name", "")),
                 stage_width=int(raw.get("stage_width", 820)),

@@ -1,0 +1,106 @@
+name: Build & Release Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish GitHub Release (only applies when run manually)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Read & validate APP_VERSION
+        id: version
+        shell: pwsh
+        run: |
+          $ver = (python -c "from src.version import APP_VERSION; print(APP_VERSION)").Trim()
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $tagVer = $env:GITHUB_REF_NAME.TrimStart("v", "V")
+            if ($tagVer -ne $ver) {
+              throw "Tag version ($tagVer) does not match src/version.py APP_VERSION ($ver)!"
+            }
+          }
+          Write-Host "Building MusicPet v$ver"
+
+      - name: Install dependencies & PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Generate icon & Windows version metadata
+        shell: pwsh
+        run: |
+          python build/make_icon.py
+          python build/make_version_info.py
+
+      - name: Build MusicPet.exe (PyInstaller)
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --workpath build/work --distpath dist build/musicpet.spec
+
+      - name: Smoke test MusicPet.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\dist\MusicPet\MusicPet.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            throw "Smoke test failed with exit code $($p.ExitCode)"
+          }
+          Write-Host "Frozen MusicPet.exe smoke test passed (exit 0)."
+
+      - name: Compile Inno Setup 6 installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DMyAppVersion=$ver" "build\MusicPet.iss"
+
+          $installer = "dist\installer\MusicPet-Setup-$ver.exe"
+          if (-not (Test-Path $installer)) {
+            throw "Installer missing: $installer"
+          }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLowerInvariant()
+          "$hash  MusicPet-Setup-$ver.exe" | Out-File -FilePath "dist\installer\SHA256SUMS.txt" -Encoding ascii -NoNewline
+          Write-Host "Built $installer (SHA-256: $hash)"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicPet-Setup-${{ steps.version.outputs.version }}
+          path: |
+            dist/installer/MusicPet-Setup-${{ steps.version.outputs.version }}.exe
+            dist/installer/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          name: MusicPet v${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/installer/MusicPet-Setup-${{ steps.version.outputs.version }}.exe
+            dist/installer/SHA256SUMS.txt

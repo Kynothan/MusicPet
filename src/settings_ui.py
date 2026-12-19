@@ -11,6 +11,8 @@ from .audio_engine import PetAudioSignal
 from .i18n import t
 from .pet_animator import PetAnimator
 from .settings import AppSettings, FRAME_RATE_OPTIONS, PetConfig, clamp
+from .updater import AutoUpdater
+from .version import APP_VERSION
 from .ui import (
     ACCENT_CYAN,
     ACCENT_GOLD,
@@ -180,6 +182,7 @@ class SettingsPage:
 
         # Cached interactive rects rebuilt each draw so the page adapts seamlessly to any window size
         self._btn_back = Button(pygame.Rect(0, 0, 10, 10), t("btn_back_stage"), active=True)
+        self._btn_update = Button(pygame.Rect(0, 0, 10, 10), t("btn_update_check"))
         self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_all"))
         self._count_btns: List[Tuple[int, Button]] = []
         self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
@@ -412,6 +415,10 @@ class SettingsPage:
                 callbacks["on_close"]()
                 return True
 
+            if self._btn_update.hit(pos) and "on_update_action" in callbacks:
+                callbacks["on_update_action"]()
+                return True
+
             for lang_code, lang_btn in self._lang_btns:
                 if lang_btn.hit(pos):
                     if lang_code != settings.language:
@@ -522,6 +529,7 @@ class SettingsPage:
         mascot_name: str,
         fonts: dict[str, pygame.font.Font],
         pet_animator: Optional[PetAnimator] = None,
+        updater: Optional[AutoUpdater] = None,
     ) -> None:
         self.cursor_blink = (self.cursor_blink + dt) % 1.0
         w, h = surface.get_size()
@@ -541,6 +549,8 @@ class SettingsPage:
         # Header bar
         hdr = f_title.render(t("settings_title"), True, TEXT_MAIN)
         surface.blit(hdr, (24, 16))
+        ver_surf = f_sm.render(f"v{APP_VERSION}", True, TEXT_MUTED)
+        surface.blit(ver_surf, (24 + hdr.get_width() + 8, 23))
 
         self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), t("btn_back_stage"), active=True)
         self._btn_back.draw(surface, f_bold, mouse_pos)
@@ -555,7 +565,38 @@ class SettingsPage:
             self._lang_btns.append((lang_code, lb))
             lx -= 4
         lang_lbl = f_bold.render(t("label_language"), True, TEXT_MAIN)
-        surface.blit(lang_lbl, (lx - 6 - lang_lbl.get_width(), 22))
+        lang_x = lx - 6 - lang_lbl.get_width()
+        surface.blit(lang_lbl, (lang_x, 22))
+
+        # Update check / install button left of Language selector
+        upd_label = t("btn_update_check")
+        upd_active = False
+        upd_accent: Optional[Tuple[int, int, int]] = None
+        if updater is not None:
+            ust = updater.state
+            uinfo = updater.available_update
+            if ust == "checking":
+                upd_label = t("btn_update_checking")
+            elif ust == "available" and uinfo is not None:
+                upd_label = t("btn_update_avail", ver=uinfo.version)
+                upd_active = True
+                upd_accent = (34, 156, 84)
+            elif ust in ("downloading", "verifying"):
+                upd_label = t("btn_update_dl", pct=int(round(updater.progress * 100)))
+                upd_active = True
+                upd_accent = (44, 128, 152)
+            elif ust == "ready" and uinfo is not None:
+                upd_label = t("btn_update_install", ver=uinfo.version)
+                upd_active = True
+                upd_accent = (34, 156, 84)
+        upd_w = max(78, min(118, f_sm_b.size(upd_label)[0] + 22))
+        self._btn_update = Button(
+            pygame.Rect(lang_x - 10 - upd_w, 16, upd_w, 30),
+            upd_label,
+            active=upd_active,
+            accent=upd_accent,
+        )
+        self._btn_update.draw(surface, f_sm_b, mouse_pos)
 
         # ---- Global Settings Card ----
         g_card = pygame.Rect(20, 56, w - 40, 88)
@@ -753,6 +794,8 @@ class SettingsPage:
             hovered_tip = t("tip_reset_pet")
         elif self._btn_start_bureau.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_start_bureau")
+        elif self._btn_update.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_update_btn")
         else:
             for p_name_key, _, _, _, pb in self._preset_btns:
                 if p_name_key == "preset_voice" and pb.rect.collidepoint(mouse_pos):

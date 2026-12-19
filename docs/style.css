@@ -208,6 +208,65 @@ a:hover {
   background: rgba(76, 238, 250, 0.08);
 }
 
+.btn-download {
+  padding-right: 16px;
+}
+
+.btn-lg {
+  padding: 13px 22px;
+  font-size: 0.98rem;
+}
+
+.btn-icon {
+  flex-shrink: 0;
+}
+
+.btn-ver-tag {
+  display: none;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.download-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.dl-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(104, 248, 174, 0.1);
+  border: 1px solid rgba(104, 248, 174, 0.32);
+  color: var(--mint);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.dl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
+}
+
+.dl-meta-sep {
+  opacity: 0.45;
+}
+
 /* Hero */
 .hero {
   padding: 64px 0 56px;
@@ -540,6 +599,62 @@ h1 {
 }
 
 /* Install steps */
+.install-hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  background: linear-gradient(135deg, rgba(124, 99, 246, 0.14), rgba(76, 238, 250, 0.08));
+  border: 1px solid rgba(124, 99, 246, 0.45);
+  border-radius: 16px;
+  padding: 24px 26px;
+  margin-bottom: 24px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+}
+
+.install-hero-copy {
+  flex: 1;
+}
+
+.install-hero-copy h3 {
+  margin: 10px 0 6px;
+  font-size: 1.2rem;
+}
+
+.install-hero-copy p {
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.install-hero-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.install-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.install-releases-link {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cyan);
+}
+
+.install-divider {
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .steps-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -686,6 +801,15 @@ kbd {
   .steps-grid,
   .dual-grid {
     grid-template-columns: 1fr;
+  }
+  .install-hero-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .install-hero-actions,
+  .install-hero-meta {
+    align-items: flex-start;
+    justify-content: flex-start;
   }
   .nav-links {
     display: none;

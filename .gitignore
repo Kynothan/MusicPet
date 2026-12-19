@@ -3,8 +3,14 @@ __pycache__/
 *.py[cod]
 *$py.class
 .venv/
+.venv-build/
 venv/
 env/
+
+# Build & Packaging outputs
+dist/
+build/work/
+build/version_info.txt
 
 # User-local runtime settings (positions, audio device, local sprite paths)
 settings.json

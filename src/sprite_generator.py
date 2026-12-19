@@ -457,12 +457,15 @@ CHARACTER_BUILDERS.update(EXTRA_MASCOT_BUILDERS)
 
 def generate_all_sprites(output_dir: Path, force: bool = False) -> dict[str, Path]:
     """Generate PNG spritesheets in output_dir if they do not exist."""
-    output_dir.mkdir(parents=True, exist_ok=True)
     generated: dict[str, Path] = {}
+    dir_created = output_dir.exists()
 
     for key, (_label, builder) in CHARACTER_BUILDERS.items():
         path = output_dir / f"{key}.png"
         if force or not path.exists():
+            if not dir_created:
+                output_dir.mkdir(parents=True, exist_ok=True)
+                dir_created = True
             sheet = Image.new("RGBA", (FRAME_SIZE * NUM_FRAMES, FRAME_SIZE), (0, 0, 0, 0))
             for idx, state in enumerate(FRAME_NAMES):
                 frame = builder(state)

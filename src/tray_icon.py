@@ -11,6 +11,7 @@ import numpy as np
 import pygame
 
 from .i18n import t
+from .version import APP_VERSION
 
 IS_WIN32 = sys.platform == "win32"
 
@@ -53,6 +54,7 @@ CMD_TOGGLE_CLICK_THROUGH = 1003
 CMD_TOGGLE_DEMO = 1004
 CMD_RECENTER = 1005
 CMD_QUIT = 1006
+CMD_UPDATE = 1007
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -386,6 +388,7 @@ class SystemTrayIcon:
         in_bureau = bool(st.get("transparent_mode", False))
         click_through = bool(st.get("click_through", False))
         demo_mode = bool(st.get("demo_mode", False))
+        update_ver = str(st.get("update_version") or "")
 
         hmenu = _user32.CreatePopupMenu()
         if not hmenu:
@@ -412,6 +415,13 @@ class SystemTrayIcon:
             )
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_RECENTER, t("tray_recenter"))
             _user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
+            upd_label = (
+                t("tray_update_avail", ver=update_ver)
+                if update_ver
+                else t("tray_check_updates", ver=APP_VERSION)
+            )
+            _user32.AppendMenuW(hmenu, MF_STRING, CMD_UPDATE, upd_label)
+            _user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_QUIT, t("tray_quit"))
 
             pt = wintypes.POINT()
@@ -436,6 +446,7 @@ class SystemTrayIcon:
                 CMD_TOGGLE_CLICK_THROUGH: "toggle_click_through",
                 CMD_TOGGLE_DEMO: "toggle_demo",
                 CMD_RECENTER: "recenter",
+                CMD_UPDATE: "update_action",
                 CMD_QUIT: "quit",
             }
             if cmd in cmd_map:

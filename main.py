@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -22,11 +23,14 @@ import pygame
 from src.audio_engine import AudioDevice, AudioEngine, AudioFrame, PetAudioSignal
 from src.desktop_pets import DesktopPetManager
 from src.i18n import set_language, t
+from src.paths import get_assets_dir, get_settings_path, is_frozen
 from src.pet_animator import PetAnimator
 from src.settings import AppSettings, PetConfig, clamp, make_default_pets
 from src.settings_ui import SettingsPage
 from src.sprite_loader import SpriteCharacter, load_all_builtin_characters, load_custom_sprite
 from src.tray_icon import SystemTrayIcon
+from src.updater import AutoUpdater
+from src.version import APP_MUTEX_NAME
 from src.ui import (
     ACCENT_CYAN,
     ACCENT_PINK,
@@ -43,12 +47,15 @@ from src.ui import (
 )
 from src.win_overlay import (
     GlobalHotkeyPoller,
+    acquire_single_instance_mutex,
     bring_stage_to_front,
     clamp_rect_to_monitors,
     get_monitors_info,
     get_screen_size,
     get_window_pos,
     move_window,
+    open_image_file_dialog_win32,
+    release_single_instance_mutex,
     set_always_on_top,
     set_stage_window_visible,
 )
@@ -62,6 +69,11 @@ SUPPORTED_IMAGE_EXTS = {".png", ".gif", ".webp", ".jpg", ".jpeg", ".bmp"}
 
 def open_sprite_file_dialog(pet_label: str) -> Optional[str]:
     """Open native Windows file picker for custom 2D sprites (PNG/GIF/WEBP/JPG)."""
+    title = t("file_dialog_title", pet=pet_label)
+    flt_img = t("file_dialog_filter_sprites")
+    flt_all = t("file_dialog_filter_all")
+    if sys.platform == "win32":
+        return open_image_file_dialog_win32(title, flt_img, flt_all)
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -70,10 +82,10 @@ def open_sprite_file_dialog(pet_label: str) -> Optional[str]:
         root.withdraw()
         root.attributes("-topmost", True)
         path = filedialog.askopenfilename(
-            title=t("file_dialog_title", pet=pet_label),
+            title=title,
             filetypes=[
-                (t("file_dialog_filter_sprites"), "*.png *.gif *.webp *.jpg *.jpeg *.bmp"),
-                (t("file_dialog_filter_all"), "*.*"),
+                (flt_img, "*.png *.gif *.webp *.jpg *.jpeg *.bmp"),
+                (flt_all, "*.*"),
             ],
         )
         root.destroy()
@@ -88,9 +100,9 @@ class MusicPetApp:
     def __init__(self) -> None:
         pygame.init()
 
-        self.root_dir = Path(__file__).resolve().parent
-        self.sprites_dir = self.root_dir / "assets" / "sprites"
-        self.settings_path = self.root_dir / "settings.json"
+        self.sprites_dir = get_assets_dir() / "sprites"
+        self.settings_path = get_settings_path()
+        self.updater = AutoUpdater()
 
         # Load persistent settings, then apply saved UI language
         self.settings = AppSettings.load(self.settings_path)
@@ -139,6 +151,11 @@ class MusicPetApp:
                 "transparent_mode": self.transparent_mode,
                 "click_through": self.settings.click_through,
                 "demo_mode": self.audio.demo_mode,
+                "update_version": (
+                    self.updater.available_update.version
+                    if self.updater.available_update is not None
+                    else ""
+                ),
             },
         )
 
@@ -179,6 +196,7 @@ class MusicPetApp:
         self.settings_page = SettingsPage()
 
         # Interactive Stage buttons (repositioned dynamically on resize)
+        self.btn_update = Button(pygame.Rect(0, 0, 10, 10), t("btn_update_check"), accent=(34, 156, 84))
         self.btn_settings = Button(pygame.Rect(0, 0, 10, 10), t("btn_settings"))
         self.btn_pin = Button(pygame.Rect(0, 0, 10, 10), t("btn_pin"), accent=(44, 128, 152))
         self.btn_demo = Button(pygame.Rect(0, 0, 10, 10), t("btn_demo"), accent=(196, 62, 148))
@@ -216,6 +234,10 @@ class MusicPetApp:
             self._notify(t("notif_audio_active", device=self.audio.current_device.display_name))
         elif self.audio.demo_mode:
             self._notify(t("notif_demo_active_hint"))
+
+        # Optional background check for newer GitHub Releases
+        if self.settings.auto_check_updates:
+            self.updater.check_async(manual=False)
 
         # Optional direct launch into transparent Bureau mode
         if self.settings.start_in_bureau:
@@ -334,6 +356,7 @@ class MusicPetApp:
         self.btn_demo.rect = pygame.Rect(self.btn_obs.rect.left - 74, 16, 66, 30)
         self.btn_pin.rect = pygame.Rect(self.btn_demo.rect.left - 80, 16, 72, 30)
         self.btn_settings.rect = pygame.Rect(self.btn_pin.rect.left - 90, 16, 82, 30)
+        self.btn_update.rect = pygame.Rect(self.btn_settings.rect.left - 84 - 102, 16, 94, 30)
 
         # Row 1: Source + Refresh
         self.btn_refresh.rect = pygame.Rect(inner_x + inner_w - 34, dock_top + 16, 34, 34)
@@ -555,6 +578,50 @@ class MusicPetApp:
             2.2,
         )
 
+    def _finish_install_update(self) -> None:
+        info = self.updater.available_update
+        ver = info.version if info else ""
+        self._capture_stage_geometry()
+        self._save_settings()
+        if self.updater.launch_installer():
+            self._notify(t("notif_update_installing", ver=ver), 2.0)
+            self.running = False
+        else:
+            self._notify(t("notif_update_error", error=self.updater.error_message or "launch failed"), 3.5)
+
+    def _trigger_update_action(self) -> None:
+        st = self.updater.state
+        info = self.updater.available_update
+        if st in ("checking", "downloading", "verifying"):
+            return
+        if st == "ready":
+            self._finish_install_update()
+            return
+        if st == "available" and info is not None:
+            if is_frozen() and info.download_url:
+                if self.updater.start_download():
+                    self._notify(t("notif_update_downloading", ver=info.version), 3.0)
+            else:
+                self.updater.open_release_page()
+                self._notify(t("notif_update_dev_browser", ver=info.version), 3.0)
+            return
+        self.updater.check_async(manual=True)
+        self._notify(t("notif_update_checking"), 2.0)
+
+    def _poll_updater_notices(self) -> None:
+        notice = self.updater.pop_notice()
+        if notice is None:
+            return
+        kind, detail = notice
+        if kind == "available":
+            self._notify(t("notif_update_available", ver=detail), 4.0)
+        elif kind == "up_to_date":
+            self._notify(t("notif_update_up_to_date", ver=detail), 2.2)
+        elif kind == "ready":
+            self._finish_install_update()
+        elif kind == "error":
+            self._notify(t("notif_update_error", error=detail), 3.5)
+
     def _reset_defaults(self) -> None:
         # Reset DSP/physics defaults while preserving the user's selected sprites!
         old_sprites = [(p.mascot_key, p.custom_sprite_path, p.visible) for p in self.settings.pets]
@@ -743,6 +810,7 @@ class MusicPetApp:
             "on_toggle_topmost": self.toggle_always_on_top,
             "on_toggle_obs_bureau": self.toggle_obs_visible_bureau,
             "on_toggle_start_bureau": self.toggle_start_in_bureau,
+            "on_update_action": self._trigger_update_action,
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
             "on_pick_custom": lambda: self._assign_mascot_to_pet(self.selected_pet_idx, "custom"),
@@ -814,6 +882,8 @@ class MusicPetApp:
                 self._toggle_demo()
             elif action == "recenter":
                 self._recenter_pets()
+            elif action == "update_action":
+                self._trigger_update_action()
             elif action == "quit":
                 self.running = False
                 break
@@ -1011,7 +1081,9 @@ class MusicPetApp:
                             self._dragging_pet_moved = False
                             break
                     continue
-                if self.btn_settings.hit(pos):
+                if self._stage_update_visible() and self.btn_update.hit(pos):
+                    self._trigger_update_action()
+                elif self.btn_settings.hit(pos):
                     self.in_settings_page = True
                 elif self.btn_pin.hit(pos):
                     self.toggle_always_on_top()
@@ -1114,6 +1186,9 @@ class MusicPetApp:
             pygame.draw.rect(self.screen, cfg.color, (bar_bg.left, bar_bg.top, fill_w, bar_bg.height), border_radius=3)
         return rect
 
+    def _stage_update_visible(self) -> bool:
+        return self.updater.state in ("available", "downloading", "verifying", "ready")
+
     def _draw_stage(self, audio: AudioFrame) -> None:
         w, h = self.stage_size
         mouse_pos = pygame.mouse.get_pos()
@@ -1137,6 +1212,25 @@ class MusicPetApp:
         pygame.draw.rect(self.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9)
         bpm_surf = self.fonts["bold"].render(bpm_text, True, ACCENT_CYAN if audio.bpm >= 30 else TEXT_MUTED)
         self.screen.blit(bpm_surf, bpm_surf.get_rect(center=bpm_rect.center))
+
+        # Subtle update pill left of BPM only when a newer release is available / downloading
+        if self._stage_update_visible():
+            ust = self.updater.state
+            uinfo = self.updater.available_update
+            if ust in ("downloading", "verifying"):
+                self.btn_update.label = t("btn_update_dl", pct=int(round(self.updater.progress * 100)))
+                self.btn_update.accent = (44, 128, 152)
+            elif ust == "ready" and uinfo is not None:
+                self.btn_update.label = t("btn_update_install", ver=uinfo.version)
+                self.btn_update.accent = (34, 156, 84)
+            else:
+                self.btn_update.label = t("btn_update_avail", ver=uinfo.version if uinfo else "")
+                self.btn_update.accent = (34, 156, 84)
+            self.btn_update.active = True
+            uw = max(84, min(116, self.fonts["small_bold"].size(self.btn_update.label)[0] + 20))
+            self.btn_update.rect = pygame.Rect(bpm_rect.left - 8 - uw, 16, uw, 30)
+            if self.btn_update.rect.left > 142:
+                self.btn_update.draw(self.screen, self.fonts["small_bold"], mouse_pos)
 
         self.btn_settings.label = t("btn_settings")
         self.btn_pin.label = t("btn_pin")
@@ -1395,6 +1489,10 @@ class MusicPetApp:
                 if self.toast_timer > 0.0:
                     self.toast_timer = max(0.0, self.toast_timer - dt)
 
+                self._poll_updater_notices()
+                if not self.running:
+                    break
+
                 # Periodically auto-reattach per-pet window captures if a target app opens/restarts
                 if self.settings.audio_mode == "per_pet" and not self.audio.demo_mode:
                     self._reconnect_timer += dt
@@ -1433,6 +1531,7 @@ class MusicPetApp:
                         sel_char.name if sel_char else t("mascot_fallback"),
                         self.fonts,
                         pet_animator=self.animators[self.selected_pet_idx],
+                        updater=self.updater,
                     )
                     self._draw_gallery_if_open(pygame.mouse.get_pos())
                     pygame.display.flip()
@@ -1450,8 +1549,27 @@ class MusicPetApp:
 
 
 def main() -> None:
-    app = MusicPetApp()
-    app.run()
+    if "--smoke-test" in sys.argv:
+        # Headless CI verification mode for frozen MusicPet.exe builds
+        pygame.init()
+        pygame.display.set_mode((320, 240), pygame.HIDDEN)
+        set_language("fr")
+        assert t("btn_settings") == "Réglages"
+        chars = load_all_builtin_characters(get_assets_dir() / "sprites", target_size=64)
+        assert len(chars) >= 30
+        pygame.quit()
+        print(f"MusicPet smoke-test OK ({len(chars)} mascots, frozen={is_frozen()})")
+        return
+
+    mutex_handle, already_running = acquire_single_instance_mutex(APP_MUTEX_NAME)
+    if already_running:
+        release_single_instance_mutex(mutex_handle)
+        return
+    try:
+        app = MusicPetApp()
+        app.run()
+    finally:
+        release_single_instance_mutex(mutex_handle)
 
 
 if __name__ == "__main__":

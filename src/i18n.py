@@ -16,10 +16,12 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
+from .paths import get_assets_dir
+
 SUPPORTED_LANGUAGES: Tuple[str, ...] = ("fr", "en")
 DEFAULT_LANGUAGE = "fr"
 
-_I18N_DIR = Path(__file__).resolve().parent.parent / "assets" / "i18n"
+_I18N_DIR = get_assets_dir() / "i18n"
 _CACHE: Dict[str, Dict[str, str]] = {}
 _CURRENT: str = DEFAULT_LANGUAGE
 
