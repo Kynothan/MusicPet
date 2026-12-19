@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -83,10 +84,12 @@ class SpritePresetEntry:
 
 @dataclass
 class SpritePreset:
-    """Named saved combination of selected sprites across pets."""
+    """Named saved full configuration (pet count, sprites, DSP/physics/layout settings)."""
 
     name: str = field(default_factory=lambda: _tr("preset_default_name"))
     sprites: List[SpritePresetEntry] = field(default_factory=list)
+    num_pets: int = 0
+    pets: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -256,7 +259,8 @@ class AppSettings:
             self.frame_rate = min(FRAME_RATE_OPTIONS, key=lambda r: abs(r - int(self.frame_rate)))
         if not self.pets:
             self.pets = make_default_pets(self.num_pets)
-        self.set_num_pets(self.num_pets, preserve_existing=True)
+        if len(self.pets) != self.num_pets:
+            self.set_num_pets(self.num_pets, preserve_existing=True)
         for p in self.pets:
             p.sanitize()
         self.selected_pet_idx = int(clamp(self.selected_pet_idx, 0, max(0, len(self.pets) - 1)))
@@ -291,8 +295,10 @@ class AppSettings:
         if not (0 <= slot_idx < 4):
             return None
         entries: List[SpritePresetEntry] = []
+        pet_dicts: List[Dict[str, Any]] = []
         names: List[str] = []
         for pc in self.pets:
+            pc.sanitize()
             entries.append(
                 SpritePresetEntry(
                     mascot_key=pc.mascot_key,
@@ -300,6 +306,7 @@ class AppSettings:
                     visible=pc.visible,
                 )
             )
+            pet_dicts.append(asdict(pc))
             if not pc.visible:
                 continue
             if pc.custom_sprite_path:
@@ -307,12 +314,18 @@ class AppSettings:
             else:
                 names.append(label_lookup.get(pc.mascot_key, pc.mascot_key)[:10])
         preset_name = " + ".join(names[:3]) if names else _tr("slot_name", n=slot_idx + 1)
-        preset = SpritePreset(name=preset_name, sprites=entries)
+        preset = SpritePreset(
+            name=preset_name,
+            sprites=entries,
+            num_pets=len(self.pets),
+            pets=pet_dicts,
+        )
         self.sprite_presets[slot_idx] = preset
         return preset
 
     def set_num_pets(self, count: int, preserve_existing: bool = True) -> None:
         count = int(clamp(count, 1, 6))
+        old_count = len(self.pets)
         self.num_pets = count
         defaults = make_default_pets(count)
         if not preserve_existing:
@@ -323,8 +336,9 @@ class AppSettings:
         for i in range(count):
             if i < len(self.pets):
                 p = self.pets[i]
-                # Re-center evenly along x when count changes
-                p.pos_x_rel = round((i + 0.5) / count, 3)
+                # Only re-center evenly along x when pet count actually changed!
+                if count != old_count:
+                    p.pos_x_rel = round((i + 0.5) / count, 3)
                 new_list.append(p)
             else:
                 new_list.append(defaults[i])
@@ -334,7 +348,11 @@ class AppSettings:
         try:
             self.sanitize()
             data = asdict(self)
-            path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            payload = json.dumps(data, indent=2, ensure_ascii=False)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = path.with_suffix(".json.tmp")
+            tmp_path.write_text(payload, encoding="utf-8")
+            os.replace(tmp_path, path)
         except Exception:
             pass
 
@@ -365,7 +383,18 @@ class AppSettings:
                         for e in rp.get("sprites", [])
                         if isinstance(e, dict)
                     ]
-                    presets.append(SpritePreset(name=str(rp.get("name", _tr("preset_default_name"))), sprites=ents))
+                    saved_pet_dicts = [
+                        dict(p) for p in rp.get("pets", []) if isinstance(p, dict)
+                    ]
+                    saved_num = int(rp.get("num_pets", len(saved_pet_dicts) or len(ents)))
+                    presets.append(
+                        SpritePreset(
+                            name=str(rp.get("name", _tr("preset_default_name"))),
+                            sprites=ents,
+                            num_pets=saved_num,
+                            pets=saved_pet_dicts,
+                        )
+                    )
                 else:
                     presets.append(None)
 

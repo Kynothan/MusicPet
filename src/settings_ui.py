@@ -496,15 +496,12 @@ class SettingsPage:
         if event.type == pygame.MOUSEMOTION:
             if self._dragging_meter_attr is not None:
                 self._update_meter_drag(pet_cfg, event.pos[0])
-                callbacks["on_settings_changed"]()
                 return True
             if self._dragging_eq_mode is not None:
                 self._update_eq_drag(pet_cfg, event.pos[0])
-                callbacks["on_settings_changed"]()
                 return True
             if self._dragging_slider is not None:
                 self._update_slider_drag(pet_cfg, event.pos[0])
-                callbacks["on_settings_changed"]()
                 return True
             return False
 

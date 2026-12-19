@@ -178,15 +178,15 @@ class PetAnimator:
         if kind == "zzz":
             self.particles.append(
                 Particle(
-                    x=random.uniform(16.0, 28.0),
-                    y=-46.0,
-                    vx=random.uniform(8.0, 18.0),
-                    vy=random.uniform(-30.0, -22.0),
+                    x=random.uniform(22.0, 34.0),
+                    y=random.uniform(-6.0, 6.0),
+                    vx=random.uniform(10.0, 18.0),
+                    vy=random.uniform(-28.0, -20.0),
                     life=1.7,
                     max_life=1.7,
                     kind="zzz",
                     color=(176, 198, 255),
-                    size=random.uniform(0.85, 1.15),
+                    size=random.uniform(0.90, 1.18),
                     wobble_phase=random.uniform(0, math.tau),
                 )
             )
@@ -195,10 +195,10 @@ class PetAnimator:
         if kind == "heart":
             self.particles.append(
                 Particle(
-                    x=random.uniform(-22.0, 22.0),
-                    y=random.uniform(-62.0, -34.0),
+                    x=random.uniform(-26.0, 26.0),
+                    y=random.uniform(-14.0, 8.0),
                     vx=random.uniform(-24.0, 24.0),
-                    vy=random.uniform(-82.0, -54.0),
+                    vy=random.uniform(-74.0, -48.0),
                     life=random.uniform(0.85, 1.25),
                     max_life=1.25,
                     kind="heart",
@@ -212,13 +212,13 @@ class PetAnimator:
         if kind == "confetti":
             confetti_cols = [(255, 98, 190), (255, 216, 92), (104, 248, 174), (76, 238, 250), (176, 138, 255)]
             angle = random.uniform(-math.pi * 0.92, -math.pi * 0.08)
-            speed = random.uniform(70.0, 145.0)
+            speed = random.uniform(62.0, 128.0)
             self.particles.append(
                 Particle(
-                    x=random.uniform(-26.0, 26.0),
-                    y=random.uniform(-58.0, -22.0),
+                    x=random.uniform(-28.0, 28.0),
+                    y=random.uniform(-12.0, 16.0),
                     vx=math.cos(angle) * speed,
-                    vy=math.sin(angle) * speed - 24.0,
+                    vy=math.sin(angle) * speed - 18.0,
                     life=random.uniform(0.65, 1.15),
                     max_life=1.15,
                     kind="confetti",
@@ -230,18 +230,18 @@ class PetAnimator:
             return
 
         angle = random.uniform(-math.pi * 0.85, -math.pi * 0.15)
-        speed = random.uniform(54.0, 118.0)
+        speed = random.uniform(46.0, 98.0)
         self.particles.append(
             Particle(
                 x=random.uniform(-34.0, 34.0),
-                y=random.uniform(-62.0, -18.0),
+                y=random.uniform(-14.0, 16.0),
                 vx=math.cos(angle) * speed * 0.78,
-                vy=math.sin(angle) * speed - 24.0,
+                vy=math.sin(angle) * speed - 18.0,
                 life=random.uniform(0.70, 1.22),
                 max_life=1.22,
                 kind=kind,
                 color=random.choice(self._palette(base_col)),
-                size=random.uniform(0.82, 1.18),
+                size=random.uniform(0.85, 1.18),
                 wobble_phase=random.uniform(0, math.tau),
             )
         )
@@ -621,13 +621,21 @@ class PetAnimator:
                 alive_rings.append(r)
         self.rings = alive_rings
 
-    def _draw_particle(self, surface: pygame.Surface, cx: float, cy: float, p: Particle, transparent_mode: bool) -> None:
+    def _draw_particle(
+        self,
+        surface: pygame.Surface,
+        cx: float,
+        cy: float,
+        p: Particle,
+        transparent_mode: bool,
+        p_scale: float = 1.0,
+    ) -> None:
         alpha = max(0, min(255, int(255 * (p.life / p.max_life))))
         if alpha < 25:
             return
-        px = int(cx + p.x)
-        py = int(cy + p.y)
-        s = max(1, int(round(3 * p.size)))
+        px = int(cx + p.x * p_scale)
+        py = int(cy + p.y * p_scale)
+        s = max(2, int(round(3.0 * p.size * max(0.75, min(1.85, p_scale)))))
         col = p.color
 
         # Alpha-blended crisp particle (works identically in Stage AND per-pixel alpha Bureau mode!)
@@ -828,7 +836,14 @@ class PetAnimator:
         surface.blit(transformed, rect)
 
         if show_effects:
+            # Anchor particles cleanly near the pet's head/top and scale proportionally with pet size!
+            p_scale = max(0.55, min(2.2, target_h / 152.0))
+            head_y = rect.top + target_h * 0.16
+            # Keep visible headroom even when a large/fullscreen pet sits against the top edge
+            min_head_y = safe.top + min(safe.height * 0.28, 46.0 * min(1.4, p_scale))
+            origin_y = max(head_y, min_head_y)
+            origin_x = max(safe.left + 20.0, min(safe.right - 20.0, float(rect.centerx)))
             for p in self.particles:
-                self._draw_particle(surface, rect.centerx, rect.centery - target_h * 0.1, p, transparent_mode)
+                self._draw_particle(surface, origin_x, origin_y, p, transparent_mode, p_scale=p_scale)
 
         return rect

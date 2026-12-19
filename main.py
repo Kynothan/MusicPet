@@ -281,6 +281,26 @@ class MusicPetApp:
             self.settings.stage_x = wx
             self.settings.stage_y = wy
 
+    def _sync_stage_size(self, req_w: Optional[int] = None, req_h: Optional[int] = None) -> None:
+        if self.transparent_mode:
+            return
+        cur_w, cur_h = self.screen.get_size()
+        tw = int(req_w) if req_w is not None else cur_w
+        th = int(req_h) if req_h is not None else cur_h
+        nw = max(MIN_STAGE_SIZE[0], tw)
+        nh = max(MIN_STAGE_SIZE[1], th)
+        # Only call set_mode when enforcing MIN_STAGE_SIZE; SDL2 already resized the surface on maximize/fullscreen
+        if nw != cur_w or nh != cur_h:
+            self.screen = pygame.display.set_mode((nw, nh), pygame.RESIZABLE)
+            set_always_on_top(self.settings.always_on_top)
+            nw, nh = self.screen.get_size()
+        if (nw, nh) != self.stage_size:
+            self.stage_size = (nw, nh)
+            self.bg.resize(nw, nh)
+            self._layout_stage_buttons()
+            self._capture_stage_geometry()
+            self._save_settings()
+
     def _save_settings(self) -> None:
         self.settings.selected_pet_idx = self.selected_pet_idx
         self.settings.save(self.settings_path)
@@ -318,19 +338,39 @@ class MusicPetApp:
         if not (0 <= slot_idx < len(self.settings.sprite_presets)):
             return
         pr = self.settings.sprite_presets[slot_idx]
-        if pr is None or not pr.sprites:
-            # Clicking an empty slot saves the current selection right into it!
+        if pr is None or (not pr.sprites and not pr.pets):
+            # Clicking an empty slot saves the current configuration right into it!
             self._save_preset_to_slot(slot_idx)
             return
 
-        # Apply saved sprites to active pets (keeping each pet's audio & physics settings!)
-        for i, cfg in enumerate(self.settings.pets):
-            if i < len(pr.sprites):
-                ent = pr.sprites[i]
-                cfg.mascot_key = ent.mascot_key
-                cfg.custom_sprite_path = ent.custom_sprite_path
-                cfg.visible = ent.visible
+        if pr.pets:
+            # Restore full saved pet configurations (count, sprites, frequencies, DSP, physics, layout!)
+            restored: List[PetConfig] = []
+            for rp in pr.pets[:6]:
+                if isinstance(rp, dict):
+                    valid = {k: v for k, v in rp.items() if k in PetConfig.__dataclass_fields__}
+                    pc = PetConfig(**valid)
+                    pc.sanitize()
+                    restored.append(pc)
+            if restored:
+                self.settings.num_pets = len(restored)
+                self.settings.pets = restored
+        else:
+            # Backward-compatible load for legacy sprite-only slots (also restores saved pet count!)
+            target_count = int(clamp(pr.num_pets or len(pr.sprites), 1, 6))
+            if target_count != len(self.settings.pets):
+                self.settings.set_num_pets(target_count, preserve_existing=True)
+            for i, cfg in enumerate(self.settings.pets):
+                if i < len(pr.sprites):
+                    ent = pr.sprites[i]
+                    cfg.mascot_key = ent.mascot_key
+                    cfg.custom_sprite_path = ent.custom_sprite_path
+                    cfg.visible = ent.visible
+
         self._sync_animators_from_settings()
+        if self.settings.audio_mode == "per_pet":
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
+        self._layout_stage_buttons()
         self._save_settings()
         self.gallery.close()
         self._notify(t("notif_preset_loaded", slot=slot_idx + 1, name=pr.name), 2.2)
@@ -926,15 +966,15 @@ class MusicPetApp:
                 return
 
             if event.type == pygame.VIDEORESIZE and not self.transparent_mode:
-                nw = max(MIN_STAGE_SIZE[0], event.w)
-                nh = max(MIN_STAGE_SIZE[1], event.h)
-                self.stage_size = (nw, nh)
-                self.screen = pygame.display.set_mode(self.stage_size, pygame.RESIZABLE)
-                set_always_on_top(self.settings.always_on_top)
-                self.bg.resize(nw, nh)
-                self._layout_stage_buttons()
-                self._capture_stage_geometry()
-                self._save_settings()
+                self._sync_stage_size(event.w, event.h)
+                continue
+
+            if event.type in (
+                getattr(pygame, "WINDOWSIZECHANGED", -1),
+                getattr(pygame, "WINDOWMAXIMIZED", -1),
+                getattr(pygame, "WINDOWRESTORED", -1),
+            ) and not self.transparent_mode:
+                self._sync_stage_size()
                 continue
 
             # Drag & Drop a PNG/GIF file from Windows Explorer onto any pet!
@@ -1205,6 +1245,8 @@ class MusicPetApp:
         return self.updater.state in ("available", "downloading", "verifying", "ready")
 
     def _draw_stage(self, audio: AudioFrame) -> None:
+        if self.screen.get_size() != self.stage_size:
+            self._sync_stage_size()
         w, h = self.stage_size
         mouse_pos = pygame.mouse.get_pos()
         stage = self._stage_area_rect()
@@ -1439,6 +1481,8 @@ class MusicPetApp:
 
     def _draw_obs_stage(self, audio: AudioFrame) -> None:
         """Clean UI-free Chroma Key / OBS Window Capture mode (press B for Green/Blue/Magenta/Dark)."""
+        if self.screen.get_size() != self.stage_size:
+            self._sync_stage_size()
         w, h = self.stage_size
         _, bg_col = self.obs_bg_options[self.obs_bg_index]
         self.screen.fill(bg_col)
@@ -1555,6 +1599,8 @@ class MusicPetApp:
                     self._draw_stage(audio_frame)
                     pygame.display.flip()
         finally:
+            if self.in_settings_page and 0 <= self.selected_pet_idx < len(self.settings.pets):
+                self.settings_page.clear_focus(self.settings.pets[self.selected_pet_idx])
             self._capture_stage_geometry()
             self._save_settings()
             self.tray.destroy()
