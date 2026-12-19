@@ -56,6 +56,7 @@ class PetAnimator:
 
         # Dance & lip-sync state
         self.groove_side: int = random.choice((-1, 1))
+        self.groove_timer: float = 0.0
         self.talk_timer: float = 0.0
         self.hype_timer: float = 0.0
         self.blink_timer: float = random.uniform(1.8, 4.5)
@@ -161,7 +162,14 @@ class PetAnimator:
             )
         )
 
-    def update(self, dt: float, cfg: PetConfig, sig: PetAudioSignal, global_active: bool) -> None:
+    def update(
+        self,
+        dt: float,
+        cfg: PetConfig,
+        sig: PetAudioSignal,
+        global_active: bool,
+        bpm: float = 0.0,
+    ) -> None:
         if self.character is None or not cfg.visible:
             return
 
@@ -187,21 +195,22 @@ class PetAnimator:
         # Peak / beat impulse
         if peak_hit:
             self.groove_side *= -1
-            self.beat_flash = min(1.0, 0.55 + peak_strength * 0.45)
+            self.groove_timer = 0.0
+            self.beat_flash = min(1.0, 0.58 + peak_strength * 0.42)
 
-            hop_power = (115.0 + peak_strength * 155.0 + energy * 45.0) * (0.7 + 0.3 * size_scale)
-            if self.y_offset > -16.0:
+            hop_power = (150.0 + peak_strength * 185.0 + energy * 55.0) * (0.7 + 0.3 * size_scale)
+            if self.y_offset > -28.0 or self.vy > 0.0:
                 self.vy = -hop_power
-                self.v_squash += (1.5 + peak_strength * 3.8) * (0.4 + squash_max * 1.4)
+                self.v_squash += (1.9 + peak_strength * 4.2) * (0.4 + squash_max * 1.4)
 
-            self.vx += self.groove_side * (42.0 + peak_strength * 65.0) * (0.4 + 0.6 * horiz_link)
-            self.v_angle += self.groove_side * (42.0 + peak_strength * 72.0)
+            self.vx += self.groove_side * (62.0 + peak_strength * 88.0) * (0.4 + 0.6 * horiz_link)
+            self.v_angle += self.groove_side * (65.0 + peak_strength * 95.0)
 
-            if not self.character.is_builtin and len(self.character.frames) == 1 and peak_strength > 0.50:
+            if not self.character.is_builtin and len(self.character.frames) == 1 and peak_strength > 0.45:
                 self.custom_flip_x = not self.custom_flip_x
 
-            if peak_strength > 0.46 or energy > 0.50:
-                self.hype_timer = 0.18
+            if peak_strength > 0.42 or energy > 0.48:
+                self.hype_timer = 0.16
                 self._spawn_beat_ring(peak_strength, cfg.color, cfg.image_size)
                 if cfg.freq_min >= 1800.0:
                     self._spawn_particle("spark", cfg.color)
@@ -211,6 +220,17 @@ class PetAnimator:
                     self._spawn_particle(random.choice(("note1", "note2")), cfg.color)
                     if peak_strength > 0.75:
                         self._spawn_particle("spark", cfg.color)
+        elif band_active and energy > 0.09:
+            # Keep grooving rhythmically left/right even between distinct peaks (vocals, synth, melody)
+            beat_step = max(0.22, min(0.48, 60.0 / bpm)) if bpm >= 45.0 else max(0.20, 0.40 - energy * 0.16)
+            self.groove_timer += dt
+            if self.groove_timer >= beat_step:
+                self.groove_timer -= beat_step
+                self.groove_side *= -1
+                self.v_angle += self.groove_side * (24.0 + energy * 34.0)
+                self.vx += self.groove_side * (18.0 + energy * 28.0) * (0.4 + 0.6 * horiz_link)
+        else:
+            self.groove_timer = 0.0
 
         # High-frequency sparkles for treble-tuned pets
         if cfg.freq_min >= 1800.0 and energy > 0.38 and random.random() < dt * energy * 8.0:
@@ -220,7 +240,7 @@ class PetAnimator:
         omega = math.tau * max(1.0, min(12.0, cfg.spring_freq))
         k_spring = omega * omega
         c_damp = max(1.0, min(40.0, cfg.spring_damping))
-        gravity = 1480.0 * (0.75 + 0.25 * size_scale)
+        gravity = 2350.0 * (0.75 + 0.25 * size_scale)
 
         # Sub-step integration keeps high spring_freq (up to 12 Hz) unconditionally stable even at 30 fps
         substeps = 4 if dt > 0.012 else 2
@@ -229,9 +249,9 @@ class PetAnimator:
         target_x = 0.0
         target_angle = 0.0
         if band_active:
-            target_x = self.groove_side * (6.0 + energy * 16.0) * (0.35 + 0.65 * horiz_link)
-            target_x += math.sin(self.time * 5.0) * energy * 5.0
-            target_angle = -self.groove_side * (3.5 + energy * 12.0)
+            target_x = self.groove_side * (7.5 + energy * 18.0) * (0.35 + 0.65 * horiz_link)
+            target_x += math.sin(self.time * 7.5) * energy * 5.5
+            target_angle = -self.groove_side * (4.5 + energy * 14.0)
 
         for _ in range(substeps):
             # Vertical jump physics
@@ -241,12 +261,12 @@ class PetAnimator:
                 impact = abs(self.vy)
                 self.y_offset = 0.0
                 self.vy = 0.0
-                if impact > 75.0 and squash_max > 0.01:
-                    self.v_squash -= min(6.5, (impact / 72.0) * (0.5 + squash_max * 1.4))
+                if impact > 65.0 and squash_max > 0.01:
+                    self.v_squash -= min(7.2, (impact / 66.0) * (0.5 + squash_max * 1.45))
 
             # Target squash driven by real envelope & squash_amount
             if band_active:
-                target_squash = -energy * squash_max if self.y_offset >= -4.0 else min(0.32, squash_max * 0.45)
+                target_squash = -energy * squash_max if self.y_offset >= -4.0 else min(0.34, squash_max * 0.48)
             else:
                 breath_speed = 1.8 if self.silence_timer > 4.5 else 2.6
                 target_squash = math.sin(self.time * breath_speed) * min(0.045, max(0.015, squash_max * 0.14))
@@ -256,13 +276,13 @@ class PetAnimator:
             self.v_squash += a_sq * sdt
             self.squash = max(-0.62, min(0.55, self.squash + self.v_squash * sdt))
 
-            # Sway & tilt spring (scaled harmoniously with spring_freq & damping)
-            k_sway = max(20.0, k_spring * 0.12)
-            c_sway = max(4.0, c_damp * 0.65)
+            # Snappy sway & tilt spring (30% stiffness ratio keeps side-to-side dancing crisp!)
+            k_sway = max(45.0, k_spring * 0.30)
+            c_sway = max(5.0, c_damp * 0.85)
             self.vx += (k_sway * (target_x - self.x_offset) - c_sway * self.vx) * sdt
             self.x_offset += self.vx * sdt
 
-            self.v_angle += (k_sway * 1.2 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
+            self.v_angle += (k_sway * 1.35 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
             self.angle = max(-26.0, min(26.0, self.angle + self.v_angle * sdt))
 
         # Pose state machine
@@ -278,9 +298,9 @@ class PetAnimator:
                 self.blink_timer = random.uniform(2.4, 5.2)
 
         # Continuous beak open/close oscillation for ducks while audio is active
-        if self.character.key in ("coin_coin", "duck_loulou", "duck_daisy") and band_active and energy > 0.10:
-            self.talk_timer += dt * (1.0 + energy * 1.4)
-            if self.talk_timer >= 0.16:
+        if self.character.key in ("coin_coin", "duck_loulou", "duck_daisy") and band_active and energy > 0.08:
+            self.talk_timer += dt * (1.2 + energy * 1.7)
+            if self.talk_timer >= 0.14:
                 self.talk_timer = 0.0
                 self.groove_side *= -1
         else:
@@ -294,7 +314,7 @@ class PetAnimator:
                 self.zzz_timer = 1.35
         elif self.hype_timer > 0.0 or self.y_offset < -20.0:
             self.state = "hype"
-        elif band_active and energy > 0.11:
+        elif band_active and energy > 0.08:
             self.state = "groove_left" if self.groove_side < 0 else "groove_right"
         elif self.blink_duration > 0.0:
             self.state = "blink"
@@ -303,7 +323,7 @@ class PetAnimator:
 
         # Custom multi-frame GIF/spritesheet animation pacing
         if not self.character.is_builtin and len(self.character.frames) > 1:
-            speed_mult = 0.5 if not band_active else (0.9 + energy * 2.3)
+            speed_mult = 0.5 if not band_active else (1.0 + energy * 2.8)
             self.custom_frame_timer += dt * speed_mult
             dur = self.character.frame_durations[self.custom_frame_idx % len(self.character.frame_durations)]
             if self.custom_frame_timer >= dur:

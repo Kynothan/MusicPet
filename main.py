@@ -1507,7 +1507,7 @@ class MusicPetApp:
                 audio_frame = self.audio.analyze(dt, self.settings.pets, focus_pet_idx=self.selected_pet_idx)
                 for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets)):
                     sig = audio_frame.pet_signals[i] if i < len(audio_frame.pet_signals) else PetAudioSignal()
-                    anim.update(dt, cfg, sig, audio_frame.active)
+                    anim.update(dt, cfg, sig, audio_frame.active, bpm=audio_frame.bpm)
 
                 if self.transparent_mode:
                     self._draw_transparent_pets(audio_frame)

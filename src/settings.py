@@ -111,18 +111,18 @@ class PetConfig:
 
     # Audio & envelope settings
     sensitivity: float = 1.0          # 0.1 ~ 10.0x
-    threshold: float = 0.08           # 0.0 ~ 0.95
-    attack_ms: float = 45.0           # 1 ~ 2000 ms
-    release_ms: float = 140.0         # 1 ~ 5000 ms
-    peak_threshold: float = 0.16      # 0.0 ~ 1.0
-    min_peak_gap_ms: float = 170.0    # 20 ~ 2000 ms
+    threshold: float = 0.07           # 0.0 ~ 0.95
+    attack_ms: float = 18.0           # 1 ~ 2000 ms
+    release_ms: float = 95.0          # 1 ~ 5000 ms
+    peak_threshold: float = 0.12      # 0.0 ~ 1.0
+    min_peak_gap_ms: float = 115.0    # 20 ~ 2000 ms
     timing_offset_ms: float = 0.0     # -500 ~ 500 ms
 
     # Spring & squash physics
     squash_amount: float = 38.0       # 0 ~ 60 %
     horizontal_link: float = 75.0     # 0 ~ 150 %
-    spring_freq: float = 3.8          # 1 ~ 12 Hz
-    spring_damping: float = 12.0      # 1 ~ 40
+    spring_freq: float = 5.2          # 1 ~ 12 Hz
+    spring_damping: float = 14.5      # 1 ~ 40
 
     # Visual size, opacity & free drag positions (stage relative + independent Bureau screen coords)
     image_size: int = 152             # 64 ~ 1024 px
@@ -175,11 +175,11 @@ def make_default_pets(count: int) -> List[PetConfig]:
         lbl_key, fmin, fmax = presets[i]
         lbl = _tr(lbl_key)
         rel_x = (i + 0.5) / count
-        # Tune slightly distinct spring & squash feel for low vs high bands
+        # Tune slightly distinct snappy spring & squash feel for low vs high bands
         t = i / max(1, count - 1)
         squash = 44.0 - t * 14.0
-        s_freq = 3.4 + t * 1.4
-        gap_ms = 190.0 - t * 65.0
+        s_freq = 4.6 + t * 1.6
+        gap_ms = 135.0 - t * 40.0
         pets.append(
             PetConfig(
                 name=lbl,
@@ -188,14 +188,14 @@ def make_default_pets(count: int) -> List[PetConfig]:
                 freq_min=fmin,
                 freq_max=fmax,
                 sensitivity=1.0,
-                threshold=0.08,
-                attack_ms=45.0,
-                release_ms=145.0 - t * 35.0,
+                threshold=0.07,
+                attack_ms=round(20.0 - t * 4.0, 1),
+                release_ms=round(105.0 - t * 25.0, 1),
                 squash_amount=round(squash, 1),
                 horizontal_link=75.0,
                 spring_freq=round(s_freq, 2),
-                spring_damping=12.0,
-                peak_threshold=0.16,
+                spring_damping=14.5,
+                peak_threshold=0.12,
                 min_peak_gap_ms=round(gap_ms, 1),
                 image_size=default_size,
                 opacity=100.0,

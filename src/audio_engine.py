@@ -99,7 +99,7 @@ class _PetBandState:
     def __init__(self) -> None:
         self.envelope: float = 0.0
         self.prev_raw: float = 0.0
-        self.energy_hist: deque[float] = deque(maxlen=36)
+        self.energy_hist: deque[float] = deque(maxlen=24)
         self.last_peak_time: float = 0.0
 
     def reset(self) -> None:
@@ -153,7 +153,7 @@ class _DeviceStreamCapture:
                 rate=self.sample_rate,
                 input=True,
                 input_device_index=self.device.index,
-                frames_per_buffer=512,
+                frames_per_buffer=256,
                 stream_callback=_callback,
             )
             self._stream.start_stream()
@@ -265,9 +265,9 @@ class _StreamAnalyzer:
             rms = 0.0
 
         if rms > self._auto_peak:
-            self._auto_peak = self._auto_peak * 0.65 + rms * 0.35
+            self._auto_peak = self._auto_peak * 0.55 + rms * 0.45
         else:
-            self._auto_peak = max(0.030, self._auto_peak * (1.0 - min(0.2, dt * 0.22)))
+            self._auto_peak = max(0.028, self._auto_peak * (1.0 - min(0.30, dt * 0.55)))
 
         windowed = ring * self._window
         mag = (np.abs(np.fft.rfft(windowed)) / (self.FFT_SIZE * 0.5)).astype(np.float32)
@@ -740,12 +740,12 @@ class AudioEngine:
         peak_hit = False
         peak_strength = 0.0
 
-        onset_score = max(delta * 1.45, max(0.0, gated - hist_mean * 1.08))
-        if gated > max(0.04, cfg.peak_threshold * 0.7) and onset_score >= max(0.02, cfg.peak_threshold * 0.65):
+        onset_score = max(delta * 1.65, max(0.0, gated - hist_mean * 1.05))
+        if gated > max(0.035, cfg.peak_threshold * 0.65) and onset_score >= max(0.018, cfg.peak_threshold * 0.58):
             if (now - state.last_peak_time) >= min_gap_s:
                 peak_hit = True
                 state.last_peak_time = now
-                peak_strength = float(np.clip(0.35 + 0.65 * gated + onset_score * 0.5, 0.3, 1.0))
+                peak_strength = float(np.clip(0.38 + 0.62 * gated + onset_score * 0.55, 0.35, 1.0))
 
         return PetAudioSignal(
             raw_level=raw_level,
