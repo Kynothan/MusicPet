@@ -111,23 +111,25 @@ class PetConfig:
 
     # Audio & envelope settings
     sensitivity: float = 1.0          # 0.1 ~ 10.0x
-    threshold: float = 0.07           # 0.0 ~ 0.95
-    attack_ms: float = 18.0           # 1 ~ 2000 ms
-    release_ms: float = 95.0          # 1 ~ 5000 ms
-    peak_threshold: float = 0.12      # 0.0 ~ 1.0
-    min_peak_gap_ms: float = 115.0    # 20 ~ 2000 ms
+    threshold: float = 0.08           # 0.0 ~ 0.95
+    attack_ms: float = 26.0           # 1 ~ 2000 ms
+    release_ms: float = 125.0         # 1 ~ 5000 ms
+    peak_threshold: float = 0.15      # 0.0 ~ 1.0
+    min_peak_gap_ms: float = 165.0    # 20 ~ 2000 ms
     timing_offset_ms: float = 0.0     # -500 ~ 500 ms
 
     # Spring & squash physics
     squash_amount: float = 38.0       # 0 ~ 60 %
     horizontal_link: float = 75.0     # 0 ~ 150 %
-    spring_freq: float = 5.2          # 1 ~ 12 Hz
-    spring_damping: float = 14.5      # 1 ~ 40
+    spring_freq: float = 4.2          # 1 ~ 12 Hz
+    spring_damping: float = 13.5      # 1 ~ 40
+    dance_speed: float = 1.0          # 0.3 ~ 1.5x overall dance tempo & energy
 
     # Visual size, opacity & free drag positions (stage relative + independent Bureau screen coords)
     image_size: int = 152             # 64 ~ 1024 px
     opacity: float = 100.0            # 6 ~ 100 %
     flip_x: bool = False              # Horizontal mirror flip
+    allow_spin: bool = True           # Allow 360-degree spin-jumps on big drops / pokes
     pos_x_rel: float = 0.5            # 0.05 ~ 0.95 (Stage mode)
     pos_y_rel: float = 0.84           # 0.25 ~ 0.96 (Stage mode)
     bureau_x: Optional[int] = None    # Independent desktop X coordinate (Mode Bureau)
@@ -146,11 +148,13 @@ class PetConfig:
         self.horizontal_link = clamp(float(self.horizontal_link), 0.0, 150.0)
         self.spring_freq = clamp(float(self.spring_freq), 1.0, 12.0)
         self.spring_damping = clamp(float(self.spring_damping), 1.0, 40.0)
+        self.dance_speed = clamp(float(self.dance_speed), 0.3, 1.5)
         self.peak_threshold = clamp(float(self.peak_threshold), 0.0, 1.0)
         self.min_peak_gap_ms = clamp(float(self.min_peak_gap_ms), 20.0, 2000.0)
         self.image_size = int(clamp(round(float(self.image_size)), 64, 1024))
         self.opacity = clamp(float(self.opacity), 6.0, 100.0)
         self.flip_x = bool(self.flip_x)
+        self.allow_spin = bool(self.allow_spin)
         self.timing_offset_ms = clamp(float(self.timing_offset_ms), -500.0, 500.0)
         self.pos_x_rel = clamp(float(self.pos_x_rel), 0.06, 0.94)
         self.pos_y_rel = clamp(float(self.pos_y_rel), 0.22, 0.96)
@@ -175,11 +179,11 @@ def make_default_pets(count: int) -> List[PetConfig]:
         lbl_key, fmin, fmax = presets[i]
         lbl = _tr(lbl_key)
         rel_x = (i + 0.5) / count
-        # Tune slightly distinct snappy spring & squash feel for low vs high bands
+        # Tune balanced, musical spring & squash feel for low vs high bands
         t = i / max(1, count - 1)
-        squash = 44.0 - t * 14.0
-        s_freq = 4.6 + t * 1.6
-        gap_ms = 135.0 - t * 40.0
+        squash = 42.0 - t * 12.0
+        s_freq = 3.8 + t * 1.0
+        gap_ms = 185.0 - t * 30.0
         pets.append(
             PetConfig(
                 name=lbl,
@@ -188,14 +192,15 @@ def make_default_pets(count: int) -> List[PetConfig]:
                 freq_min=fmin,
                 freq_max=fmax,
                 sensitivity=1.0,
-                threshold=0.07,
-                attack_ms=round(20.0 - t * 4.0, 1),
-                release_ms=round(105.0 - t * 25.0, 1),
+                threshold=0.08,
+                attack_ms=round(28.0 - t * 4.0, 1),
+                release_ms=round(135.0 - t * 20.0, 1),
                 squash_amount=round(squash, 1),
                 horizontal_link=75.0,
                 spring_freq=round(s_freq, 2),
-                spring_damping=14.5,
-                peak_threshold=0.12,
+                spring_damping=13.5,
+                dance_speed=1.0,
+                peak_threshold=0.15,
                 min_peak_gap_ms=round(gap_ms, 1),
                 image_size=default_size,
                 opacity=100.0,

@@ -183,8 +183,8 @@ def snap_pet_to_monitor_edges(
             break
 
     wl, wt, wr, wb = chosen_work
-    half_body = max(24, int(image_size * 0.45))
-    body_h = max(32, int(image_size * 0.95))
+    half_body = max(28, int(image_size * 0.58))
+    body_h = max(44, int(image_size * 1.25))
 
     nx, ny = int(x), int(y)
 

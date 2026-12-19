@@ -67,6 +67,7 @@ class PetAnimator:
         self.queued_hop_power: float = 0.0
         self.land_pause_timer: float = 0.0
         self.dance_flip_x: bool = False
+        self.flip_cooldown: float = 0.0
 
         # 360-degree airborne spin state
         self.spin_timer: float = 0.0
@@ -135,32 +136,37 @@ class PetAnimator:
         self.custom_frame_timer = 0.0
         self.custom_flip_x = False
         self.dance_flip_x = False
+        self.flip_cooldown = 0.0
         self.spin_timer = 0.0
         self.queued_hop_power = 0.0
         self.land_pause_timer = 0.0
         if character is not None:
             self.silence_timer = 0.0
             self.y_offset = 0.0
-            self.vy = -240.0
-            self.v_squash = 2.8
+            self.vy = -195.0
+            self.v_squash = 2.4
 
-    def trigger_pet_poke(self, base_col: Tuple[int, int, int] = (92, 242, 255)) -> None:
+    def trigger_pet_poke(
+        self,
+        base_col: Tuple[int, int, int] = (92, 242, 255),
+        allow_spin: bool = True,
+    ) -> None:
         if self.character is None:
             return
         self.silence_timer = 0.0
         self.queued_hop_power = 0.0
         if self.y_offset >= -8.0:
-            self.vy = -340.0
-        else:
-            # Pull cleanly down to ground and bounce immediately on landing
-            self.vy = max(self.vy, 360.0)
-            self.queued_hop_power = 300.0
-        self.v_squash = 3.2
-        self.hype_timer = 0.32
+            self.vy = -265.0
+        self.v_squash = 2.6
+        self.hype_timer = 0.28
         self.groove_side *= -1
         self.dance_flip_x = not self.dance_flip_x
-        self.spin_timer = self.spin_duration
-        self.spin_dir = self.groove_side
+        self.flip_cooldown = 0.8
+        if allow_spin:
+            self.spin_timer = self.spin_duration
+            self.spin_dir = self.groove_side
+        else:
+            self.spin_timer = 0.0
         self._spawn_particle("heart", (255, 102, 178))
         self._spawn_particle("heart", (255, 138, 198))
         for _ in range(3):
@@ -283,186 +289,196 @@ class PetAnimator:
         squash_max = max(0.0, min(0.60, cfg.squash_amount / 100.0))
         horiz_link = max(0.0, min(1.50, cfg.horizontal_link / 100.0))
         size_scale = max(0.5, min(2.0, cfg.image_size / 152.0))
+        spd = max(0.3, min(1.5, float(getattr(cfg, "dance_speed", 1.0))))
+        imp_scale = 0.55 + 0.45 * spd
 
         self.since_last_beat += dt
         if self.since_last_beat > 1.35:
             self.beat_streak = 0
         if self.fever_timer > 0.0:
             self.fever_timer = max(0.0, self.fever_timer - dt)
-        if self.spin_timer > 0.0:
+        if not cfg.allow_spin:
+            self.spin_timer = 0.0
+        elif self.spin_timer > 0.0:
             self.spin_timer = max(0.0, self.spin_timer - dt)
         if self.land_pause_timer > 0.0:
             self.land_pause_timer = max(0.0, self.land_pause_timer - dt)
+        if self.flip_cooldown > 0.0:
+            self.flip_cooldown = max(0.0, self.flip_cooldown - dt)
 
-        # Continuous rhythmic beat phase for lively micro-bounces even between distinct peaks
-        beat_hz = (bpm / 60.0) if bpm >= 45.0 else (2.0 + energy * 0.65)
+        # Continuous rhythmic beat phase scaled smoothly by dance_speed
+        base_beat_hz = (bpm / 60.0) if bpm >= 45.0 else (1.75 + energy * 0.45)
+        beat_hz = max(0.55, min(3.2, base_beat_hz * spd))
         if band_active:
             self.groove_phase = (self.groove_phase + dt * beat_hz) % 1.0
 
-        # Fire queued ground bounce only AFTER visible ground-contact squash pause finishes!
+        # Fire queued ground bounce (double_hop) only AFTER visible ground-contact pause!
         if self.queued_hop_power > 0.0 and self.y_offset >= -1.0 and self.land_pause_timer <= 0.0:
             if band_active:
                 q_pow = self.queued_hop_power
                 self.queued_hop_power = 0.0
                 self.y_offset = 0.0
                 self.vy = -q_pow
-                self.v_squash += 2.0 * (0.4 + squash_max * 1.3)
+                self.v_squash += 1.6 * (0.4 + squash_max * 1.2)
                 self.groove_side *= -1
-                self.v_angle += self.groove_side * 52.0
+                self.v_angle += self.groove_side * 34.0 * imp_scale
             else:
                 self.queued_hop_power = 0.0
 
-        fever_boost = 1.15 if self.fever_timer > 0.0 else 1.0
+        fever_boost = 1.08 if self.fever_timer > 0.0 else 1.0
         is_grounded = self.y_offset >= -2.0 and self.land_pause_timer <= 0.0
 
-        def _launch_or_queue_hop(power: float, squash_kick: float) -> None:
+        def _try_ground_hop(power: float, squash_kick: float) -> bool:
             if self.y_offset >= -2.0 and self.land_pause_timer <= 0.0:
                 self.y_offset = 0.0
                 self.vy = -power
                 self.v_squash += squash_kick
-            elif self.y_offset >= -2.0:
-                # Currently in visible ground squash pause: queue bounce right after pause
-                self.queued_hop_power = max(self.queued_hop_power, power * 0.85)
-            else:
-                # Never double-jump in mid-air: fast-fall cleanly onto the ground and bounce on touch!
-                self.vy = max(self.vy, 380.0)
-                self.queued_hop_power = max(self.queued_hop_power, power * 0.78)
+                return True
+            return False
 
-        # Peak / beat impulse + Choreography engine
+        def _maybe_flip(min_interval: float = 1.2) -> None:
+            if self.flip_cooldown <= 0.0:
+                self.dance_flip_x = not self.dance_flip_x
+                self.flip_cooldown = min_interval / max(0.5, spd)
+
+        # Peak / beat impulse + Balanced Choreography engine
         if peak_hit:
             self.groove_side *= -1
             self.groove_timer = 0.0
             self.since_last_beat = 0.0
             self.beat_streak += 1
             self.beats_in_move += 1
-            self.beat_flash = min(1.0, 0.60 + peak_strength * 0.40)
+            self.beat_flash = min(1.0, 0.55 + peak_strength * 0.42)
 
             if self.beat_streak >= 4:
-                self.fever_timer = 2.6
+                self.fever_timer = 2.4
 
-            # Switch choreography every few beats so the pet keeps inventing new dance moves
+            # Switch choreography smoothly every 5-8 beats
             if self.beats_in_move >= self.move_beat_limit:
                 self.dance_move = self._pick_next_dance_move(cfg.freq_min)
                 self.beats_in_move = 0
-                self.move_beat_limit = random.randint(4, 7)
+                self.move_beat_limit = random.randint(5, 8)
 
-            hop_power = (195.0 + peak_strength * 215.0 + energy * 55.0) * (0.72 + 0.28 * size_scale) * fever_boost
+            hop_power = (
+                (145.0 + peak_strength * 155.0 + energy * 38.0)
+                * (0.72 + 0.28 * size_scale)
+                * fever_boost
+                * (0.72 + 0.28 * spd)
+            )
 
-            # Trigger 360-degree celebratory spin-jump on huge drops or every 8th beat in a streak (only from ground!)
+            # Trigger 360-degree celebratory spin-jump on huge drops or every 8th beat (when enabled & grounded)
             do_spin = (
-                is_grounded
+                cfg.allow_spin
+                and is_grounded
                 and self.spin_timer <= 0.0
                 and (
-                    (peak_strength > 0.76 and random.random() < 0.45)
+                    (peak_strength > 0.78 and random.random() < 0.35)
                     or (self.beat_streak > 0 and self.beat_streak % 8 == 0)
                 )
             )
             if do_spin:
+                self.spin_duration = max(0.28, min(0.52, 0.38 / max(0.6, spd)))
                 self.spin_timer = self.spin_duration
                 self.spin_dir = self.groove_side
-                hop_power *= 1.15
+                hop_power *= 1.12
                 self.hype_timer = 0.26
-                self.dance_flip_x = not self.dance_flip_x
+                _maybe_flip(1.0)
                 for _ in range(3):
                     self._spawn_particle("star", cfg.color)
-                for _ in range(4):
+                for _ in range(3):
                     self._spawn_particle("confetti", cfg.color)
 
-            # Move-specific impulses (all jumps strictly push off from ground!)
+            # Move-specific impulses (smooth, musical, never jittery; all jumps push off from ground!)
             if self.dance_move == "headbang":
-                _launch_or_queue_hop(hop_power * 0.68, -(2.6 + peak_strength * 3.4) * (0.4 + squash_max * 1.3))
-                self.v_angle += self.groove_side * (115.0 + peak_strength * 120.0)
-                self.vx += self.groove_side * (35.0 + peak_strength * 55.0) * (0.4 + 0.6 * horiz_link)
+                _try_ground_hop(hop_power * 0.65, -(1.8 + peak_strength * 2.4) * (0.4 + squash_max * 1.2))
+                self.v_angle += self.groove_side * (62.0 + peak_strength * 72.0) * imp_scale
+                self.vx += self.groove_side * (22.0 + peak_strength * 34.0) * (0.4 + 0.6 * horiz_link) * imp_scale
             elif self.dance_move == "shuffle":
-                _launch_or_queue_hop(hop_power * 0.84, (1.8 + peak_strength * 3.4) * (0.4 + squash_max * 1.3))
-                self.vx += self.groove_side * (115.0 + peak_strength * 135.0) * (0.45 + 0.55 * horiz_link)
-                self.v_angle += self.groove_side * (85.0 + peak_strength * 105.0)
-                if peak_strength > 0.45:
-                    self.dance_flip_x = not self.dance_flip_x
+                _try_ground_hop(hop_power * 0.82, (1.4 + peak_strength * 2.6) * (0.4 + squash_max * 1.2))
+                self.vx += self.groove_side * (64.0 + peak_strength * 82.0) * (0.45 + 0.55 * horiz_link) * imp_scale
+                self.v_angle += self.groove_side * (48.0 + peak_strength * 62.0) * imp_scale
+                if peak_strength > 0.52:
+                    _maybe_flip(1.3)
             elif self.dance_move == "shimmy":
-                _launch_or_queue_hop(hop_power * 0.80, (2.1 + peak_strength * 3.6) * (0.4 + squash_max * 1.4))
-                self.vx += self.groove_side * (85.0 + peak_strength * 100.0) * (0.4 + 0.6 * horiz_link)
-                self.v_angle += self.groove_side * (95.0 + peak_strength * 110.0)
-                self.dance_flip_x = not self.dance_flip_x
+                _try_ground_hop(hop_power * 0.76, (1.5 + peak_strength * 2.6) * (0.4 + squash_max * 1.25))
+                self.vx += self.groove_side * (48.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+                self.v_angle += self.groove_side * (52.0 + peak_strength * 64.0) * imp_scale
+                _maybe_flip(1.4)
             else:
                 # "bounce" or "double_hop"
-                _launch_or_queue_hop(hop_power, (2.1 + peak_strength * 4.2) * (0.4 + squash_max * 1.4))
-                self.vx += self.groove_side * (66.0 + peak_strength * 92.0) * (0.4 + 0.6 * horiz_link)
-                self.v_angle += self.groove_side * (72.0 + peak_strength * 98.0)
-                if self.dance_move == "double_hop" and is_grounded and not do_spin:
-                    # Queue the second mini-hop to fire right when the pet touches the ground!
-                    self.queued_hop_power = hop_power * 0.62
+                did_hop = _try_ground_hop(hop_power, (1.6 + peak_strength * 3.1) * (0.4 + squash_max * 1.3))
+                self.vx += self.groove_side * (42.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+                self.v_angle += self.groove_side * (44.0 + peak_strength * 62.0) * imp_scale
+                if self.dance_move == "double_hop" and did_hop and not do_spin and (self.beats_in_move % 2 == 0):
+                    # Occasional cheeky second mini-hop right after landing!
+                    self.queued_hop_power = hop_power * 0.56
 
-            if not self.character.is_builtin and len(self.character.frames) == 1 and peak_strength > 0.42:
+            if not self.character.is_builtin and len(self.character.frames) == 1 and peak_strength > 0.50 and self.flip_cooldown <= 0.0:
                 self.custom_flip_x = not self.custom_flip_x
+                self.flip_cooldown = 1.1 / max(0.5, spd)
 
-            if peak_strength > 0.36 or energy > 0.44 or self.fever_timer > 0.0:
+            if peak_strength > 0.40 or energy > 0.48 or self.fever_timer > 0.0:
                 self.hype_timer = max(self.hype_timer, 0.18)
                 self._spawn_beat_ring(peak_strength, cfg.color, cfg.image_size)
                 if cfg.freq_min >= 1800.0:
                     self._spawn_particle(random.choice(("spark", "star")), cfg.color)
-                    if peak_strength > 0.58:
+                    if peak_strength > 0.60:
                         self._spawn_particle("note1", cfg.color)
                 else:
                     self._spawn_particle(random.choice(("note1", "note2")), cfg.color)
-                    if peak_strength > 0.65 or self.fever_timer > 0.0:
+                    if peak_strength > 0.68 or self.fever_timer > 0.0:
                         self._spawn_particle(random.choice(("spark", "star")), cfg.color)
-                    if self.fever_timer > 0.0 and random.random() < 0.35:
+                    if self.fever_timer > 0.0 and random.random() < 0.28:
                         self._spawn_particle("confetti", cfg.color)
 
-        elif band_active and energy > 0.08:
-            # Keep grooving rhythmically left/right with micro-hops even between distinct peaks!
-            beat_step = max(0.20, min(0.45, 60.0 / bpm)) if bpm >= 45.0 else max(0.18, 0.38 - energy * 0.16)
+        elif band_active and energy > 0.09:
+            # Gentle rhythmic side-to-side sway between peaks (no unprompted extra jumps!)
+            raw_step = (60.0 / bpm) if bpm >= 45.0 else (0.50 - energy * 0.10)
+            beat_step = max(0.32, min(0.75, raw_step / max(0.45, spd)))
             self.groove_timer += dt
             if self.groove_timer >= beat_step:
                 self.groove_timer -= beat_step
                 self.groove_side *= -1
-                self.v_angle += self.groove_side * (32.0 + energy * 46.0)
-                self.vx += self.groove_side * (24.0 + energy * 38.0) * (0.4 + 0.6 * horiz_link)
-                # Subtle rhythmic hop on continuous energy (strictly from ground)
-                if self.y_offset >= -1.0 and energy > 0.22:
-                    self.y_offset = 0.0
-                    self.vy = -(115.0 + energy * 125.0) * (0.72 + 0.28 * size_scale)
-                    self.v_squash += (1.2 + energy * 2.0) * (0.4 + squash_max * 1.2)
-                if self.dance_move == "shimmy" and energy > 0.25:
-                    self.dance_flip_x = not self.dance_flip_x
-                if energy > 0.42 and random.random() < 0.35:
+                self.v_angle += self.groove_side * (18.0 + energy * 26.0) * imp_scale
+                self.vx += self.groove_side * (14.0 + energy * 22.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+                if energy > 0.45 and random.random() < 0.28:
                     self._spawn_particle(random.choice(("note1", "spark")), cfg.color)
         else:
             self.groove_timer = 0.0
             # Cute ambient idle animations while awake & waiting for music (before sleep at 6.0s)
-            if 0.6 < self.silence_timer < 4.8:
+            if 0.8 < self.silence_timer < 4.8:
                 self.idle_action_timer -= dt
                 if self.idle_action_timer <= 0.0:
-                    self.idle_action_timer = random.uniform(1.6, 3.2)
+                    self.idle_action_timer = random.uniform(2.0, 3.8)
                     act = random.choice(("look", "stretch", "mini_hop", "wiggle"))
                     if act == "look":
-                        self.dance_flip_x = not self.dance_flip_x
-                        self.v_angle += random.choice((-1, 1)) * 34.0
+                        _maybe_flip(1.2)
+                        self.v_angle += random.choice((-1, 1)) * 24.0
                     elif act == "stretch":
-                        self.v_squash += 2.0 * (0.4 + squash_max)
+                        self.v_squash += 1.6 * (0.4 + squash_max)
                         self.blink_duration = 0.16
                     elif act == "mini_hop":
                         if self.y_offset >= -1.0:
                             self.y_offset = 0.0
-                            self.vy = -170.0 * (0.75 + 0.25 * size_scale)
-                            self.v_squash += 1.8
+                            self.vy = -140.0 * (0.75 + 0.25 * size_scale)
+                            self.v_squash += 1.5
                             self._spawn_particle("spark", cfg.color)
                     else:
                         self.groove_side *= -1
-                        self.vx += self.groove_side * 28.0
-                        self.v_angle += self.groove_side * 38.0
+                        self.vx += self.groove_side * 20.0
+                        self.v_angle += self.groove_side * 26.0
 
         # High-frequency sparkles & stars for treble-tuned pets
-        if cfg.freq_min >= 1800.0 and energy > 0.34 and random.random() < dt * energy * 10.0:
+        if cfg.freq_min >= 1800.0 and energy > 0.36 and random.random() < dt * energy * 7.5:
             self._spawn_particle(random.choice(("spark", "star")), cfg.color)
 
-        # True harmonic spring parameters from user settings
-        omega = math.tau * max(1.0, min(12.0, cfg.spring_freq))
+        # True harmonic spring parameters balanced with dance_speed
+        eff_spring_freq = max(1.0, min(12.0, cfg.spring_freq * (0.75 + 0.25 * spd)))
+        omega = math.tau * eff_spring_freq
         k_spring = omega * omega
         c_damp = max(1.0, min(40.0, cfg.spring_damping))
-        gravity = 3200.0 * (0.75 + 0.25 * size_scale)
-        max_jump_h = 56.0 * (0.75 + 0.25 * size_scale)
+        gravity = (1650.0 + 450.0 * spd) * (0.75 + 0.25 * size_scale)
+        max_jump_h = 38.0 * (0.72 + 0.28 * size_scale)
 
         # Sub-step integration keeps high spring_freq (up to 12 Hz) unconditionally stable even at 30 fps
         substeps = 4 if dt > 0.012 else 2
@@ -472,21 +488,22 @@ class PetAnimator:
         target_angle = 0.0
         if band_active:
             if self.dance_move == "shuffle":
-                target_x = self.groove_side * (14.0 + energy * 24.0) * (0.4 + 0.6 * horiz_link)
-                target_angle = -self.groove_side * (6.5 + energy * 16.0)
+                target_x = self.groove_side * (11.0 + energy * 18.0) * (0.4 + 0.6 * horiz_link)
+                target_angle = -self.groove_side * (5.0 + energy * 12.0)
             elif self.dance_move == "shimmy":
+                wiggle_w = 9.5 * spd
                 target_x = (
-                    self.groove_side * (8.0 + energy * 15.0)
-                    + math.sin(self.time * 24.0) * energy * 10.0
+                    self.groove_side * (6.0 + energy * 11.0)
+                    + math.sin(self.time * wiggle_w) * energy * 7.0
                 ) * (0.35 + 0.65 * horiz_link)
-                target_angle = math.sin(self.time * 22.0) * (6.0 + energy * 13.0)
+                target_angle = math.sin(self.time * wiggle_w) * (4.0 + energy * 9.0)
             elif self.dance_move == "headbang":
-                target_x = self.groove_side * (4.0 + energy * 10.0) * (0.35 + 0.65 * horiz_link)
-                target_angle = -self.groove_side * (8.0 + energy * 17.0)
+                target_x = self.groove_side * (3.5 + energy * 8.0) * (0.35 + 0.65 * horiz_link)
+                target_angle = -self.groove_side * (6.0 + energy * 13.0)
             else:
-                target_x = self.groove_side * (8.0 + energy * 19.0) * (0.35 + 0.65 * horiz_link)
-                target_x += math.sin(self.time * 8.5) * energy * 6.5
-                target_angle = -self.groove_side * (5.0 + energy * 15.0)
+                target_x = self.groove_side * (6.5 + energy * 14.0) * (0.35 + 0.65 * horiz_link)
+                target_x += math.sin(self.time * (5.0 * spd)) * energy * 4.5
+                target_angle = -self.groove_side * (4.0 + energy * 11.5)
 
         for _ in range(substeps):
             # Vertical jump physics (always lands cleanly on ground y_offset == 0!)
@@ -501,36 +518,36 @@ class PetAnimator:
                     impact = abs(self.vy)
                     self.y_offset = 0.0
                     self.vy = 0.0
-                    # Guarantee a crisp visible ground-contact squash (~3 frames) before next push-off!
-                    self.land_pause_timer = max(self.land_pause_timer, 0.045)
-                    if impact > 60.0 and squash_max > 0.01:
-                        self.v_squash -= min(7.6, (impact / 72.0) * (0.5 + squash_max * 1.45))
+                    # Guarantee a smooth visible ground-contact squash (~4 frames) before next push-off!
+                    self.land_pause_timer = max(self.land_pause_timer, 0.065 / max(0.65, spd))
+                    if impact > 55.0 and squash_max > 0.01:
+                        self.v_squash -= min(6.2, (impact / 76.0) * (0.5 + squash_max * 1.35))
 
             # Target squash driven by real envelope, rhythmic phase, and dance move
             if band_active:
                 rhythm_pulse = abs(math.sin(self.groove_phase * math.pi))
                 if self.dance_move == "headbang":
-                    sq_drive = energy * (0.85 + 0.35 * rhythm_pulse)
+                    sq_drive = energy * (0.80 + 0.28 * rhythm_pulse)
                 else:
-                    sq_drive = energy * (0.75 + 0.25 * rhythm_pulse)
-                target_squash = -sq_drive * squash_max if self.y_offset >= -4.0 else min(0.36, squash_max * 0.50)
+                    sq_drive = energy * (0.72 + 0.22 * rhythm_pulse)
+                target_squash = -sq_drive * squash_max if self.y_offset >= -4.0 else min(0.30, squash_max * 0.45)
             else:
-                breath_speed = 1.6 if self.silence_timer > 5.2 else 2.8
-                target_squash = math.sin(self.time * breath_speed) * min(0.05, max(0.018, squash_max * 0.16))
+                breath_speed = 1.6 if self.silence_timer > 5.2 else 2.6
+                target_squash = math.sin(self.time * breath_speed) * min(0.045, max(0.016, squash_max * 0.15))
 
             # Damped harmonic oscillator for squash
             a_sq = k_spring * (target_squash - self.squash) - c_damp * self.v_squash
             self.v_squash += a_sq * sdt
-            self.squash = max(-0.62, min(0.55, self.squash + self.v_squash * sdt))
+            self.squash = max(-0.58, min(0.45, self.squash + self.v_squash * sdt))
 
-            # Snappy sway & tilt spring (30% stiffness ratio keeps side-to-side dancing crisp!)
-            k_sway = max(45.0, k_spring * 0.30)
-            c_sway = max(5.0, c_damp * 0.85)
+            # Smooth, musical sway & tilt spring scaled cleanly by dance_speed
+            k_sway = max(28.0, k_spring * (0.14 + 0.06 * spd))
+            c_sway = max(5.5, c_damp * 0.90)
             self.vx += (k_sway * (target_x - self.x_offset) - c_sway * self.vx) * sdt
-            self.x_offset = max(-30.0 * size_scale, min(30.0 * size_scale, self.x_offset + self.vx * sdt))
+            self.x_offset = max(-20.0 * size_scale, min(20.0 * size_scale, self.x_offset + self.vx * sdt))
 
-            self.v_angle += (k_sway * 1.35 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
-            self.angle = max(-28.0, min(28.0, self.angle + self.v_angle * sdt))
+            self.v_angle += (k_sway * 1.20 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
+            self.angle = max(-24.0, min(24.0, self.angle + self.v_angle * sdt))
 
         # Pose state machine
         if self.hype_timer > 0.0:
@@ -571,9 +588,9 @@ class PetAnimator:
         else:
             self.state = "idle"
 
-        # Custom multi-frame GIF/spritesheet animation pacing
+        # Custom multi-frame GIF/spritesheet animation pacing scaled by dance_speed
         if not self.character.is_builtin and len(self.character.frames) > 1:
-            speed_mult = 0.5 if not band_active else (1.0 + energy * 2.8)
+            speed_mult = 0.5 if not band_active else (0.8 + energy * 1.8) * spd
             self.custom_frame_timer += dt * speed_mult
             dur = self.character.frame_durations[self.custom_frame_idx % len(self.character.frame_durations)]
             if self.custom_frame_timer >= dur:
@@ -737,10 +754,11 @@ class PetAnimator:
         target_w = bw * norm_scale
         target_h = bh * norm_scale
 
-        scale_y = max(0.38, min(1.58, 1.0 + self.squash))
+        eff_squash = self.squash * 0.35 if self.spin_timer > 0.0 else self.squash
+        scale_y = max(0.42, min(1.36, 1.0 + eff_squash))
         horiz_link = max(0.0, min(1.50, cfg.horizontal_link / 100.0))
         # When squashed down (squash < 0), horizontal expands proportionally to horizontal_link!
-        scale_x = max(0.45, min(1.85, 1.0 - self.squash * horiz_link))
+        scale_x = max(0.50, min(1.55, 1.0 - eff_squash * horiz_link))
 
         tw = max(8, int(round(target_w * scale_x)))
         th = max(8, int(round(target_h * scale_y)))
@@ -752,6 +770,7 @@ class PetAnimator:
             eased = 1.0 - (1.0 - prog) ** 2
             total_angle += self.spin_dir * 360.0 * eased
 
+        rotated = False
         if self.character.is_pixel_art and abs(total_angle) < 1.5:
             transformed = pygame.transform.scale(base_frame, (tw, th))
         else:
@@ -760,7 +779,11 @@ class PetAnimator:
                 if self.character.is_pixel_art
                 else pygame.transform.smoothscale(base_frame, (tw, th))
             )
-            transformed = pygame.transform.rotate(scaled, total_angle) if abs(total_angle) >= 0.4 else scaled
+            if abs(total_angle) >= 0.4:
+                transformed = pygame.transform.rotate(scaled, total_angle)
+                rotated = True
+            else:
+                transformed = scaled
 
         # Apply per-pet opacity (6~100%) directly to per-pixel RGBA alpha channel
         # (works identically on Stage AND per-pixel alpha UpdateLayeredWindow Bureau overlays!)
@@ -772,18 +795,40 @@ class PetAnimator:
         # Tiny high-frequency vibrato + subtle continuous groove micro-bob while dancing
         vib_x = 0.0
         if cfg.freq_min >= 1800.0 and sig.energy > 0.28:
-            vib_x = math.sin(self.time * 58.0) * (sig.energy - 0.28) * 6.5
+            vib_x = math.sin(self.time * 58.0) * (sig.energy - 0.28) * 5.0
         groove_bob = 0.0
         if sig.active and self.y_offset >= -1.0 and self.land_pause_timer <= 0.0 and sig.energy > 0.08:
-            groove_bob = -abs(math.sin(self.groove_phase * math.pi)) * min(5.0, sig.energy * 6.0)
+            groove_bob = -abs(math.sin(self.groove_phase * math.pi)) * min(3.5, sig.energy * 4.0)
 
         draw_cx = int(anchor_x + self.x_offset + vib_x)
         draw_bottom = int(ground_y + self.y_offset + groove_bob + 5)
-        rect = transformed.get_rect(midbottom=(draw_cx, draw_bottom))
+
+        # Anchor rotated sprites around their visual body center so 45/135-deg spin boxes never shoot upward!
+        if rotated:
+            rect = transformed.get_rect(center=(draw_cx, draw_bottom - th // 2))
+        else:
+            rect = transformed.get_rect(midbottom=(draw_cx, draw_bottom))
+
+        # Hard visual safety clamp: never let extreme hype, spins, or big sizes leave the visible surface!
+        bounds = surface.get_clip()
+        if bounds.width <= 0 or bounds.height <= 0:
+            bounds = surface.get_rect()
+        safe = bounds.inflate(-4, -4) if (bounds.width > 12 and bounds.height > 12) else bounds
+        if rect.width <= safe.width:
+            if rect.left < safe.left:
+                rect.left = safe.left
+            elif rect.right > safe.right:
+                rect.right = safe.right
+        if rect.height <= safe.height:
+            if rect.top < safe.top:
+                rect.top = safe.top
+            elif rect.bottom > safe.bottom:
+                rect.bottom = safe.bottom
+
         surface.blit(transformed, rect)
 
         if show_effects:
             for p in self.particles:
-                self._draw_particle(surface, draw_cx, draw_bottom - target_h * 0.45, p, transparent_mode)
+                self._draw_particle(surface, rect.centerx, rect.centery - target_h * 0.1, p, transparent_mode)
 
         return rect

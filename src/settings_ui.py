@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+import math
 from typing import Callable, Dict, List, Optional, Tuple
 
+import numpy as np
 import pygame
 
 from .audio_engine import PetAudioSignal
@@ -43,17 +45,18 @@ class FieldSpec:
     is_int: bool = False
     decimals: int = 2
     tooltip: str = ""
+    log_scale: bool = False
 
 
 LEFT_FIELDS: List[FieldSpec] = [
-    FieldSpec("freq_min", "field_freq_min", 20.0, 18000.0, 20.0, is_int=True, tooltip="tip_freq_min"),
-    FieldSpec("freq_max", "field_freq_max", 30.0, 20000.0, 50.0, is_int=True, tooltip="tip_freq_max"),
+    FieldSpec("freq_min", "field_freq_min", 20.0, 18000.0, 20.0, is_int=True, tooltip="tip_freq_min", log_scale=True),
+    FieldSpec("freq_max", "field_freq_max", 30.0, 20000.0, 50.0, is_int=True, tooltip="tip_freq_max", log_scale=True),
     FieldSpec("sensitivity", "field_sensitivity", 0.1, 10.0, 0.1, decimals=2, tooltip="tip_sensitivity"),
     FieldSpec("threshold", "field_threshold", 0.0, 0.95, 0.02, decimals=2, tooltip="tip_threshold"),
-    FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1, tooltip="tip_attack_ms"),
-    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1, tooltip="tip_release_ms"),
+    FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1, tooltip="tip_attack_ms", log_scale=True),
+    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1, tooltip="tip_release_ms", log_scale=True),
     FieldSpec("peak_threshold", "field_peak_threshold", 0.0, 1.0, 0.02, decimals=2, tooltip="tip_peak_threshold"),
-    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1, tooltip="tip_min_peak_gap_ms"),
+    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1, tooltip="tip_min_peak_gap_ms", log_scale=True),
 ]
 
 RIGHT_FIELDS: List[FieldSpec] = [
@@ -61,6 +64,7 @@ RIGHT_FIELDS: List[FieldSpec] = [
     FieldSpec("horizontal_link", "field_horizontal_link", 0.0, 150.0, 5.0, decimals=1, tooltip="tip_horizontal_link"),
     FieldSpec("spring_freq", "field_spring_freq", 1.0, 12.0, 0.25, decimals=2, tooltip="tip_spring_freq"),
     FieldSpec("spring_damping", "field_spring_damping", 1.0, 40.0, 1.0, decimals=1, tooltip="tip_spring_damping"),
+    FieldSpec("dance_speed", "field_dance_speed", 0.3, 1.5, 0.05, decimals=2, tooltip="tip_dance_speed"),
     FieldSpec("image_size", "field_image_size", 64.0, 1024.0, 16.0, is_int=True, tooltip="tip_image_size"),
     FieldSpec("opacity", "field_opacity", 6.0, 100.0, 5.0, decimals=0, tooltip="tip_opacity"),
     FieldSpec("timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0, tooltip="tip_timing_offset_ms"),
@@ -74,15 +78,16 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         165.0,
         {
             "sensitivity": 1.0,
-            "threshold": 0.07,
-            "attack_ms": 20.0,
-            "release_ms": 105.0,
-            "peak_threshold": 0.12,
-            "min_peak_gap_ms": 135.0,
-            "squash_amount": 44.0,
+            "threshold": 0.08,
+            "attack_ms": 28.0,
+            "release_ms": 135.0,
+            "peak_threshold": 0.15,
+            "min_peak_gap_ms": 185.0,
+            "squash_amount": 42.0,
             "horizontal_link": 75.0,
-            "spring_freq": 4.6,
-            "spring_damping": 14.5,
+            "spring_freq": 3.8,
+            "spring_damping": 13.5,
+            "dance_speed": 1.0,
             "timing_offset_ms": 0.0,
         },
     ),
@@ -93,15 +98,16 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         2000.0,
         {
             "sensitivity": 1.0,
-            "threshold": 0.07,
-            "attack_ms": 18.0,
-            "release_ms": 92.0,
-            "peak_threshold": 0.12,
-            "min_peak_gap_ms": 115.0,
-            "squash_amount": 37.0,
+            "threshold": 0.08,
+            "attack_ms": 26.0,
+            "release_ms": 125.0,
+            "peak_threshold": 0.15,
+            "min_peak_gap_ms": 170.0,
+            "squash_amount": 36.0,
             "horizontal_link": 75.0,
-            "spring_freq": 5.4,
-            "spring_damping": 14.5,
+            "spring_freq": 4.3,
+            "spring_damping": 13.5,
+            "dance_speed": 1.0,
             "timing_offset_ms": 0.0,
         },
     ),
@@ -112,15 +118,16 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         14000.0,
         {
             "sensitivity": 1.0,
-            "threshold": 0.07,
-            "attack_ms": 16.0,
-            "release_ms": 80.0,
-            "peak_threshold": 0.12,
-            "min_peak_gap_ms": 95.0,
+            "threshold": 0.08,
+            "attack_ms": 24.0,
+            "release_ms": 115.0,
+            "peak_threshold": 0.15,
+            "min_peak_gap_ms": 155.0,
             "squash_amount": 30.0,
             "horizontal_link": 75.0,
-            "spring_freq": 6.2,
-            "spring_damping": 15.0,
+            "spring_freq": 4.8,
+            "spring_damping": 14.0,
+            "dance_speed": 1.0,
             "timing_offset_ms": 0.0,
         },
     ),
@@ -131,15 +138,16 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         16000.0,
         {
             "sensitivity": 1.0,
-            "threshold": 0.07,
-            "attack_ms": 18.0,
-            "release_ms": 95.0,
-            "peak_threshold": 0.12,
-            "min_peak_gap_ms": 115.0,
+            "threshold": 0.08,
+            "attack_ms": 26.0,
+            "release_ms": 125.0,
+            "peak_threshold": 0.15,
+            "min_peak_gap_ms": 165.0,
             "squash_amount": 38.0,
             "horizontal_link": 75.0,
-            "spring_freq": 5.2,
-            "spring_damping": 14.5,
+            "spring_freq": 4.2,
+            "spring_damping": 13.5,
+            "dance_speed": 1.0,
             "timing_offset_ms": 0.0,
         },
     ),
@@ -151,14 +159,15 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
         {
             "sensitivity": 1.3,
             "threshold": 0.14,
-            "attack_ms": 14.0,
-            "release_ms": 115.0,
-            "peak_threshold": 0.14,
-            "min_peak_gap_ms": 105.0,
+            "attack_ms": 18.0,
+            "release_ms": 140.0,
+            "peak_threshold": 0.16,
+            "min_peak_gap_ms": 145.0,
             "squash_amount": 34.0,
             "horizontal_link": 75.0,
-            "spring_freq": 5.8,
-            "spring_damping": 15.0,
+            "spring_freq": 4.6,
+            "spring_damping": 14.0,
+            "dance_speed": 1.0,
             "timing_offset_ms": 0.0,
         },
     ),
@@ -170,6 +179,49 @@ def _fmt_value(spec: FieldSpec, val: float) -> str:
         return str(int(round(val)))
     s = f"{val:.{max(spec.decimals, 3)}f}".rstrip("0").rstrip(".")
     return s if s else "0"
+
+
+EQ_MIN_HZ = 20.0
+EQ_MAX_HZ = 20000.0
+_EQ_LOG_SPAN = math.log10(EQ_MAX_HZ / EQ_MIN_HZ)  # 3.0
+
+
+def _hz_to_ratio(hz: float) -> float:
+    hz = clamp(float(hz), EQ_MIN_HZ, EQ_MAX_HZ)
+    return clamp(math.log10(hz / EQ_MIN_HZ) / _EQ_LOG_SPAN, 0.0, 1.0)
+
+
+def _ratio_to_hz(ratio: float) -> float:
+    ratio = clamp(float(ratio), 0.0, 1.0)
+    return EQ_MIN_HZ * (10.0 ** (ratio * _EQ_LOG_SPAN))
+
+
+def _fmt_hz(hz: float) -> str:
+    hz = float(hz)
+    if hz >= 10000.0:
+        return f"{hz / 1000.0:.0f}k"
+    if hz >= 1000.0:
+        v = hz / 1000.0
+        return f"{v:.1f}k".replace(".0k", "k")
+    return str(int(round(hz)))
+
+
+def _spec_val_to_ratio(spec: FieldSpec, val: float) -> float:
+    val = clamp(float(val), spec.lo, spec.hi)
+    if spec.log_scale and spec.lo > 0.0 and spec.hi > spec.lo:
+        return clamp(math.log(val / spec.lo) / math.log(spec.hi / spec.lo), 0.0, 1.0)
+    return clamp((val - spec.lo) / max(1e-6, spec.hi - spec.lo), 0.0, 1.0)
+
+
+def _spec_ratio_to_val(spec: FieldSpec, ratio: float) -> float:
+    ratio = clamp(float(ratio), 0.0, 1.0)
+    if spec.log_scale and spec.lo > 0.0 and spec.hi > spec.lo:
+        val = spec.lo * ((spec.hi / spec.lo) ** ratio)
+    else:
+        val = spec.lo + ratio * (spec.hi - spec.lo)
+    if spec.is_int:
+        return float(int(round(clamp(val, spec.lo, spec.hi))))
+    return round(clamp(val, spec.lo, spec.hi), max(spec.decimals, 2))
 
 
 class SettingsPage:
@@ -195,12 +247,28 @@ class SettingsPage:
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
         self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), t("btn_custom_short"))
         self._btn_mirror = Button(pygame.Rect(0, 0, 10, 10), t("btn_mirror"))
+        self._btn_spin = Button(pygame.Rect(0, 0, 10, 10), t("btn_spin"))
         self._btn_reset_pet = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_pet"))
         self._preset_btns: List[Tuple[str, float, float, Dict[str, float], Button]] = []
 
         # Interactive VU-meter marker dragging ("threshold" | "peak_threshold" | None)
         self._meter_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
         self._dragging_meter_attr: Optional[str] = None
+
+        # Interactive EQ Visualizer band cursors dragging ("min" | "max" | "band" | None)
+        self._eq_panel_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
+        self._eq_plot_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
+        self._dragging_eq_mode: Optional[str] = None
+        self._eq_drag_start_ratio: float = 0.0
+        self._eq_drag_init_min_r: float = 0.0
+        self._eq_drag_init_max_r: float = 1.0
+        # Gravity-falling peak-hold dots for silky studio-RTA feel
+        self._eq_peaks: np.ndarray = np.zeros(72, dtype=np.float32)
+        self._eq_peak_hold: np.ndarray = np.zeros(72, dtype=np.float32)
+        self._eq_peak_vel: np.ndarray = np.zeros(72, dtype=np.float32)
+
+        # Inline per-parameter slider dragging
+        self._dragging_slider: Optional[Tuple[FieldSpec, pygame.Rect]] = None
 
         # Double-click to replace a numeric field + press-and-hold repeat on -/+ buttons
         self._replace_mode: bool = False
@@ -213,8 +281,8 @@ class SettingsPage:
         self._hold_delay: float = 0.38
         self._hold_interval: float = 0.055
 
-        # Per-field rects: (spec, input_rect, minus_rect, plus_rect, row_rect)
-        self._field_widgets: List[Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]] = []
+        # Per-field rects: (spec, input_rect, minus_rect, plus_rect, slider_rect, row_rect)
+        self._field_widgets: List[Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]] = []
         self._all_specs: List[FieldSpec] = LEFT_FIELDS + RIGHT_FIELDS
 
     def clear_focus(self, pet_cfg: Optional[PetConfig] = None) -> None:
@@ -225,6 +293,8 @@ class SettingsPage:
         self._replace_mode = False
         self._hold_attr = None
         self._dragging_meter_attr = None
+        self._dragging_eq_mode = None
+        self._dragging_slider = None
 
     def update_hold(
         self,
@@ -309,6 +379,38 @@ class SettingsPage:
             pet_cfg.peak_threshold = round(clamp(ratio, 0.0, 1.0), 2)
         pet_cfg.sanitize()
 
+    def _update_eq_drag(self, pet_cfg: PetConfig, mouse_x: int) -> None:
+        if self._dragging_eq_mode is None or self._eq_plot_rect.width <= 0:
+            return
+        ratio = clamp((mouse_x - self._eq_plot_rect.left) / float(self._eq_plot_rect.width), 0.0, 1.0)
+        if self._dragging_eq_mode == "min":
+            hz = _ratio_to_hz(ratio)
+            pet_cfg.freq_min = float(int(round(clamp(hz, 20.0, min(18000.0, pet_cfg.freq_max - 10.0)))))
+        elif self._dragging_eq_mode == "max":
+            hz = _ratio_to_hz(ratio)
+            pet_cfg.freq_max = float(int(round(clamp(hz, max(30.0, pet_cfg.freq_min + 10.0), 20000.0))))
+        elif self._dragging_eq_mode == "band":
+            delta = ratio - self._eq_drag_start_ratio
+            span = self._eq_drag_init_max_r - self._eq_drag_init_min_r
+            new_min_r = clamp(self._eq_drag_init_min_r + delta, 0.0, max(0.0, 1.0 - span))
+            new_max_r = clamp(new_min_r + span, min(1.0, new_min_r + 0.02), 1.0)
+            pet_cfg.freq_min = float(int(round(_ratio_to_hz(new_min_r))))
+            pet_cfg.freq_max = float(int(round(_ratio_to_hz(new_max_r))))
+        pet_cfg.sanitize()
+
+    def _update_slider_drag(self, pet_cfg: PetConfig, mouse_x: int) -> None:
+        if self._dragging_slider is None:
+            return
+        spec, s_rect = self._dragging_slider
+        if s_rect.width <= 0:
+            return
+        ratio = clamp((mouse_x - s_rect.left) / float(s_rect.width), 0.0, 1.0)
+        val = _spec_ratio_to_val(spec, ratio)
+        setattr(pet_cfg, spec.attr, int(round(val)) if spec.is_int else val)
+        pet_cfg.sanitize()
+        if self.focused_attr == spec.attr:
+            self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+
     def handle_event(
         self,
         event: pygame.event.Event,
@@ -368,7 +470,7 @@ class SettingsPage:
         # Mouse wheel nudges hovered numeric field cleanly
         if event.type == pygame.MOUSEWHEEL:
             mpos = pygame.mouse.get_pos()
-            for spec, inp_r, _, _, row_r in self._field_widgets:
+            for spec, inp_r, _, _, _, row_r in self._field_widgets:
                 if row_r.collidepoint(mpos) or inp_r.collidepoint(mpos):
                     self._nudge_field(pet_cfg, spec, 1 if event.y > 0 else -1)
                     callbacks["on_settings_changed"]()
@@ -376,8 +478,17 @@ class SettingsPage:
             return False
 
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            changed_drag = False
             if self._dragging_meter_attr is not None:
                 self._dragging_meter_attr = None
+                changed_drag = True
+            if self._dragging_eq_mode is not None:
+                self._dragging_eq_mode = None
+                changed_drag = True
+            if self._dragging_slider is not None:
+                self._dragging_slider = None
+                changed_drag = True
+            if changed_drag:
                 callbacks["on_settings_changed"]()
                 return True
             return False
@@ -385,6 +496,14 @@ class SettingsPage:
         if event.type == pygame.MOUSEMOTION:
             if self._dragging_meter_attr is not None:
                 self._update_meter_drag(pet_cfg, event.pos[0])
+                callbacks["on_settings_changed"]()
+                return True
+            if self._dragging_eq_mode is not None:
+                self._update_eq_drag(pet_cfg, event.pos[0])
+                callbacks["on_settings_changed"]()
+                return True
+            if self._dragging_slider is not None:
+                self._update_slider_drag(pet_cfg, event.pos[0])
                 callbacks["on_settings_changed"]()
                 return True
             return False
@@ -408,6 +527,31 @@ class SettingsPage:
                     "threshold" if abs(pos[0] - th_x) <= abs(pos[0] - pk_x) else "peak_threshold"
                 )
                 self._update_meter_drag(pet_cfg, pos[0])
+                callbacks["on_settings_changed"]()
+                return True
+
+            # Direct drag on Live EQ Visualizer (left cursor = Freq min, right cursor = Freq max, inside = slide band)
+            if self._eq_plot_rect.width > 0 and self._eq_plot_rect.inflate(12, 22).collidepoint(pos):
+                min_r = _hz_to_ratio(pet_cfg.freq_min)
+                max_r = _hz_to_ratio(pet_cfg.freq_max)
+                x_min = self._eq_plot_rect.left + int(self._eq_plot_rect.width * min_r)
+                x_max = self._eq_plot_rect.left + int(self._eq_plot_rect.width * max_r)
+                d_min = abs(pos[0] - x_min)
+                d_max = abs(pos[0] - x_max)
+                if d_min <= 12 and d_min <= d_max:
+                    self._dragging_eq_mode = "min"
+                elif d_max <= 12:
+                    self._dragging_eq_mode = "max"
+                elif x_min < pos[0] < x_max:
+                    self._dragging_eq_mode = "band"
+                    self._eq_drag_start_ratio = clamp(
+                        (pos[0] - self._eq_plot_rect.left) / float(self._eq_plot_rect.width), 0.0, 1.0
+                    )
+                    self._eq_drag_init_min_r = min_r
+                    self._eq_drag_init_max_r = max_r
+                else:
+                    self._dragging_eq_mode = "min" if d_min <= d_max else "max"
+                self._update_eq_drag(pet_cfg, pos[0])
                 callbacks["on_settings_changed"]()
                 return True
 
@@ -476,6 +620,9 @@ class SettingsPage:
             if self._btn_mirror.hit(pos):
                 callbacks["on_toggle_mirror"]()
                 return True
+            if self._btn_spin.hit(pos) and "on_toggle_spin" in callbacks:
+                callbacks["on_toggle_spin"]()
+                return True
             if self._btn_reset_pet.hit(pos):
                 callbacks["on_reset_pet"]()
                 return True
@@ -491,8 +638,13 @@ class SettingsPage:
                     callbacks["on_settings_changed"]()
                     return True
 
-            # Per-pet numeric field clicks (- / + / input box)
-            for spec, inp_r, minus_r, plus_r, _ in self._field_widgets:
+            # Per-pet numeric field clicks (slider / - / + / input box)
+            for spec, inp_r, minus_r, plus_r, slider_r, _ in self._field_widgets:
+                if slider_r.width > 0 and slider_r.inflate(8, 10).collidepoint(pos):
+                    self._dragging_slider = (spec, slider_r)
+                    self._update_slider_drag(pet_cfg, pos[0])
+                    callbacks["on_settings_changed"]()
+                    return True
                 if minus_r.collidepoint(pos):
                     self._nudge_field(pet_cfg, spec, -1)
                     self._start_hold(spec, -1, minus_r)
@@ -530,6 +682,7 @@ class SettingsPage:
         fonts: dict[str, pygame.font.Font],
         pet_animator: Optional[PetAnimator] = None,
         updater: Optional[AutoUpdater] = None,
+        spectrum: Optional[np.ndarray] = None,
     ) -> None:
         self.cursor_blink = (self.cursor_blink + dt) % 1.0
         w, h = surface.get_size()
@@ -683,26 +836,44 @@ class SettingsPage:
         pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
         pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
 
-        # Quick Row 1 inside pet card: Mascot, Custom, Mirror, Reset pet, Interactive Live Band Meter
+        # Quick Row 1 inside pet card: Mascot, Custom, Mirror, Spin, Reset pet, Interactive Live Band Meter
         qy = p_card.top + 8
-        self._btn_gallery = Button(pygame.Rect(34, qy, 156, 28), t("btn_mascot_fmt", name=mascot_name), active=True)
-        self._btn_custom = Button(pygame.Rect(196, qy, 76, 28), t("btn_custom_short"))
+        compact_q = p_card.width < 700
+        g_w = 132 if compact_q else 148
+        c_w = 64 if compact_q else 70
+        m_w = 80 if compact_q else 86
+        s_w = 76 if compact_q else 82
+        r_w = 68 if compact_q else 74
+        qx = 34
+        self._btn_gallery = Button(pygame.Rect(qx, qy, g_w, 28), t("btn_mascot_fmt", name=mascot_name), active=True)
+        qx += g_w + 5
+        self._btn_custom = Button(pygame.Rect(qx, qy, c_w, 28), t("btn_custom_short"))
+        qx += c_w + 5
         self._btn_mirror = Button(
-            pygame.Rect(278, qy, 92, 28),
+            pygame.Rect(qx, qy, m_w, 28),
             f"{t('btn_mirror')} : {t('on') if pet_cfg.flip_x else t('off')}",
             active=pet_cfg.flip_x,
             accent=(44, 128, 152),
         )
-        self._btn_reset_pet = Button(pygame.Rect(376, qy, 78, 28), t("btn_reset_pet"))
+        qx += m_w + 5
+        self._btn_spin = Button(
+            pygame.Rect(qx, qy, s_w, 28),
+            f"{t('btn_spin')} : {t('on') if pet_cfg.allow_spin else t('off')}",
+            active=pet_cfg.allow_spin,
+            accent=(112, 82, 220),
+        )
+        qx += s_w + 5
+        self._btn_reset_pet = Button(pygame.Rect(qx, qy, r_w, 28), t("btn_reset_pet"))
         self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
         self._btn_custom.draw(surface, f_sm, mouse_pos)
         self._btn_mirror.draw(surface, f_sm_b if pet_cfg.flip_x else f_sm, mouse_pos)
+        self._btn_spin.draw(surface, f_sm_b if pet_cfg.allow_spin else f_sm, mouse_pos)
         self._btn_reset_pet.draw(surface, f_sm, mouse_pos)
 
         # Interactive Live Band Signal Meter (click & drag gold Threshold / cyan Peak markers!)
         meter_x = self._btn_reset_pet.rect.right + 12
         meter_w = max(96, p_card.right - 14 - meter_x)
-        meter_rect = pygame.Rect(meter_x, qy + 13, meter_w, 13)
+        meter_rect = pygame.Rect(meter_x, qy + 16, meter_w, 11)
         self._meter_rect = meter_rect
         if self._dragging_meter_attr == "threshold":
             m_text = t("meter_drag_th", val=pet_cfg.threshold)
@@ -714,7 +885,7 @@ class SettingsPage:
             m_text = t("meter_band", fmin=int(pet_cfg.freq_min), fmax=int(pet_cfg.freq_max))
             m_col = pet_cfg.color
         m_lbl = f_sm_b.render(truncate_text(f_sm_b, m_text, meter_w), True, m_col)
-        surface.blit(m_lbl, (meter_x, qy - 3))
+        surface.blit(m_lbl, (meter_x, qy - 4))
         meter_hov = meter_rect.inflate(10, 14).collidepoint(mouse_pos) or (self._dragging_meter_attr is not None)
         pygame.draw.rect(surface, (42, 44, 76) if meter_hov else (36, 38, 66), meter_rect, border_radius=5)
         raw_w = int(meter_rect.width * clamp(pet_signal.raw_level, 0.0, 1.0))
@@ -790,6 +961,8 @@ class SettingsPage:
             hovered_tip = t("tip_meter_drag")
         elif self._btn_mirror.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_mirror")
+        elif self._btn_spin.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_spin")
         elif self._btn_reset_pet.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_reset_pet")
         elif self._btn_start_bureau.rect.collidepoint(mouse_pos):
@@ -808,67 +981,255 @@ class SettingsPage:
                 ry = start_y + row_i * row_step
                 row_rect = pygame.Rect(col_x, ry, col_w, row_h)
 
-                if row_rect.collidepoint(mouse_pos):
+                is_slider_drag = self._dragging_slider is not None and self._dragging_slider[0].attr == spec.attr
+                if row_rect.collidepoint(mouse_pos) or is_slider_drag:
                     pygame.draw.rect(surface, (30, 32, 56), row_rect.inflate(4, 0), border_radius=6)
                     if spec.tooltip:
                         hovered_tip = t(spec.tooltip)
 
+                # Compact right cluster: [-] [value] [+] + inline draggable slider!
+                btn_w = 22 if col_w >= 330 else 20
+                inp_w = 64 if col_w >= 330 else 56
+                plus_r = pygame.Rect(col_x + col_w - btn_w, ry + 2, btn_w, row_h - 4)
+                inp_r = pygame.Rect(plus_r.left - inp_w - 3, ry + 2, inp_w, row_h - 4)
+                minus_r = pygame.Rect(inp_r.left - btn_w - 3, ry + 2, btn_w, row_h - 4)
+
+                # Inline draggable slider to the left of [-]
+                slider_w = max(56, min(102, col_w - 238))
+                slider_r = pygame.Rect(minus_r.left - slider_w - 8, ry + row_h // 2 - 3, slider_w, 6)
+                lbl_max_w = max(60, slider_r.left - col_x - 8)
+
                 # Label on left
-                lbl_s = truncate_text(f_sm, t(spec.label), col_w - 156)
+                lbl_s = truncate_text(f_sm, t(spec.label), lbl_max_w)
                 lbl_surf = f_sm.render(lbl_s, True, TEXT_MAIN)
                 surface.blit(lbl_surf, (col_x + 2, ry + (row_h - lbl_surf.get_height()) // 2))
 
-                # Minus, Text Input, Plus on right
-                plus_r = pygame.Rect(col_x + col_w - 26, ry + 2, 26, row_h - 4)
-                inp_r = pygame.Rect(plus_r.left - 96, ry + 2, 92, row_h - 4)
-                minus_r = pygame.Rect(inp_r.left - 30, ry + 2, 26, row_h - 4)
+                # Draw inline slider track + fill + draggable knob
+                cur_val = float(getattr(pet_cfg, spec.attr))
+                s_ratio = _spec_val_to_ratio(spec, cur_val)
+                s_hov = slider_r.inflate(8, 10).collidepoint(mouse_pos) or is_slider_drag
+                pygame.draw.rect(surface, (44, 46, 78), slider_r, border_radius=3)
+                fill_w = max(3, int(slider_r.width * s_ratio))
+                fill_col = ACCENT_CYAN if is_slider_drag else pet_cfg.color
+                pygame.draw.rect(surface, fill_col, (slider_r.left, slider_r.top, fill_w, slider_r.height), border_radius=3)
+                knob_x = slider_r.left + int(slider_r.width * s_ratio)
+                knob_r = 6 if s_hov else 5
+                pygame.draw.circle(surface, (245, 248, 255), (knob_x, slider_r.centery), knob_r)
+                pygame.draw.circle(surface, fill_col, (knob_x, slider_r.centery), knob_r, width=2)
 
                 is_focused = self.focused_attr == spec.attr
                 inp_bg = (18, 20, 38) if is_focused else (32, 34, 58)
                 inp_bd = ACCENT_CYAN if is_focused else (PANEL_BORDER if not inp_r.collidepoint(mouse_pos) else (106, 114, 172))
-                pygame.draw.rect(surface, inp_bg, inp_r, border_radius=7)
-                pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=7)
+                pygame.draw.rect(surface, inp_bg, inp_r, border_radius=6)
+                pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=6)
 
                 if is_focused and self._replace_mode:
-                    shown = truncate_text(f_ui, self.edit_text, inp_r.width - 12)
-                    sel_surf = f_ui.render(shown, True, (16, 18, 34))
+                    shown = truncate_text(f_sm, self.edit_text, inp_r.width - 8)
+                    sel_surf = f_sm.render(shown, True, (16, 18, 34))
                     sel_bg = pygame.Rect(
-                        inp_r.left + 4,
+                        inp_r.left + 3,
                         inp_r.top + 2,
-                        min(inp_r.width - 8, sel_surf.get_width() + 8),
+                        min(inp_r.width - 6, sel_surf.get_width() + 6),
                         inp_r.height - 4,
                     )
                     pygame.draw.rect(surface, ACCENT_CYAN, sel_bg, border_radius=4)
-                    surface.blit(sel_surf, (inp_r.left + 8, inp_r.centery - sel_surf.get_height() // 2))
+                    surface.blit(sel_surf, (inp_r.left + 6, inp_r.centery - sel_surf.get_height() // 2))
                 else:
-                    val_str = self.edit_text if is_focused else _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+                    val_str = self.edit_text if is_focused else _fmt_value(spec, cur_val)
                     if is_focused and self.cursor_blink < 0.52:
                         val_str += "|"
-                    val_surf = f_ui.render(truncate_text(f_ui, val_str, inp_r.width - 12), True, TEXT_MAIN)
-                    surface.blit(val_surf, (inp_r.left + 8, inp_r.centery - val_surf.get_height() // 2))
+                    val_surf = f_sm.render(truncate_text(f_sm, val_str, inp_r.width - 8), True, TEXT_MAIN)
+                    surface.blit(val_surf, (inp_r.left + 6, inp_r.centery - val_surf.get_height() // 2))
 
                 for r_btn, sym in ((minus_r, "-"), (plus_r, "+")):
                     hov = r_btn.collidepoint(mouse_pos)
-                    pygame.draw.rect(surface, BTN_HOVER if hov else BTN_BG, r_btn, border_radius=6)
-                    pygame.draw.rect(surface, PANEL_BORDER, r_btn, width=1, border_radius=6)
-                    s_surf = f_bold.render(sym, True, TEXT_MAIN)
+                    pygame.draw.rect(surface, BTN_HOVER if hov else BTN_BG, r_btn, border_radius=5)
+                    pygame.draw.rect(surface, PANEL_BORDER, r_btn, width=1, border_radius=5)
+                    s_surf = f_sm_b.render(sym, True, TEXT_MAIN)
                     surface.blit(s_surf, s_surf.get_rect(center=r_btn.center))
 
-                self._field_widgets.append((spec, inp_r, minus_r, plus_r, row_rect))
+                self._field_widgets.append((spec, inp_r, minus_r, plus_r, slider_r, row_rect))
 
-        # ---- Live Preview of the Selected Pet (reacts to music in real time) ----
-        preview_y = start_y + n_rows * row_step + 6
-        preview_rect = pygame.Rect(p_card.left + 14, preview_y, p_card.width - 28, preview_bottom - preview_y)
-        if pet_animator is not None and preview_rect.height >= 48 and preview_rect.width >= 320:
-            self._draw_pet_preview(
-                surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
-            )
+        # ---- Bottom Live Area: Interactive 24-Band EQ Visualizer (left) + Live Pet Preview (right) ----
+        bottom_y = start_y + n_rows * row_step + 6
+        bottom_h = preview_bottom - bottom_y
+        total_bottom_w = p_card.width - 28
+        if bottom_h >= 54 and total_bottom_w >= 360:
+            panel_gap = 12
+            eq_w = int((total_bottom_w - panel_gap) * 0.58)
+            pv_w = total_bottom_w - panel_gap - eq_w
+            eq_rect = pygame.Rect(p_card.left + 14, bottom_y, eq_w, bottom_h)
+            preview_rect = pygame.Rect(eq_rect.right + panel_gap, bottom_y, pv_w, bottom_h)
+
+            self._draw_eq_visualizer(surface, eq_rect, pet_cfg, spectrum, fonts, mouse_pos, dt)
+            if eq_rect.collidepoint(mouse_pos) or self._dragging_eq_mode is not None:
+                hovered_tip = t("tip_eq_drag")
+
+            if pet_animator is not None:
+                self._draw_pet_preview(
+                    surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
+                )
+        else:
+            self._eq_panel_rect = pygame.Rect(0, 0, 0, 0)
+            self._eq_plot_rect = pygame.Rect(0, 0, 0, 0)
 
         # Footer bar: live contextual tooltip when hovering a control/field, else helpful hints
         footer_text = hovered_tip if hovered_tip else t("hint_bureau_drag")
         footer_col = ACCENT_CYAN if hovered_tip else TEXT_MUTED
         footer_surf = f_sm.render(truncate_text(f_sm, footer_text, p_card.width - 32), True, footer_col)
         surface.blit(footer_surf, (p_card.left + 16, p_card.bottom - 22))
+
+    def _draw_eq_visualizer(
+        self,
+        surface: pygame.Surface,
+        rect: pygame.Rect,
+        cfg: PetConfig,
+        spectrum: Optional[np.ndarray],
+        fonts: dict[str, pygame.font.Font],
+        mouse_pos: Tuple[int, int],
+        dt: float = 0.016,
+    ) -> None:
+        """Interactive 72-band logarithmic studio EQ with silky wave curve & gravity peak-hold caps."""
+        f_sm = fonts["small"]
+        f_sm_b = fonts["small_bold"]
+        self._eq_panel_rect = rect
+
+        pygame.draw.rect(surface, (14, 16, 32), rect, border_radius=12)
+
+        # Header inside EQ panel
+        title_s = f_sm_b.render(t("eq_title"), True, cfg.color)
+        surface.blit(title_s, (rect.left + 12, rect.top + 5))
+        band_txt = f"{_fmt_hz(cfg.freq_min)} – {_fmt_hz(cfg.freq_max)} Hz"
+        band_s = f_sm_b.render(band_txt, True, TEXT_MAIN)
+        surface.blit(band_s, (rect.right - 12 - band_s.get_width(), rect.top + 5))
+
+        # Plot area for bars + frequency cursors
+        plot = pygame.Rect(rect.left + 12, rect.top + 24, rect.width - 24, max(20, rect.height - 42))
+        self._eq_plot_rect = plot
+        pygame.draw.rect(surface, (18, 20, 38), plot, border_radius=6)
+
+        # Subtle logarithmic frequency grid & bottom axis ticks
+        for hz, lbl in ((20, "20"), (100, "100"), (500, "500"), (2000, "2k"), (10000, "10k"), (20000, "20k")):
+            gx = plot.left + int(plot.width * _hz_to_ratio(hz))
+            pygame.draw.line(surface, (32, 35, 62), (gx, plot.top), (gx, plot.bottom), 1)
+            t_surf = f_sm.render(lbl, True, (112, 118, 152))
+            tx = max(rect.left + 8, min(rect.right - 8 - t_surf.get_width(), gx - t_surf.get_width() // 2))
+            surface.blit(t_surf, (tx, plot.bottom + 2))
+
+        # Highlighted active band window [freq_min, freq_max]
+        min_r = _hz_to_ratio(cfg.freq_min)
+        max_r = _hz_to_ratio(cfg.freq_max)
+        x_min = plot.left + int(plot.width * min_r)
+        x_max = plot.left + int(plot.width * max_r)
+        band_w = max(2, x_max - x_min)
+
+        band_overlay = pygame.Surface((band_w, plot.height), pygame.SRCALPHA)
+        band_alpha = 46 if self._dragging_eq_mode == "band" else 28
+        band_overlay.fill((*cfg.color, band_alpha))
+        surface.blit(band_overlay, (x_min, plot.top))
+
+        # Update gravity-falling peak-hold caps (hover briefly at peak, then cascade smoothly down)
+        spec = spectrum if (spectrum is not None and len(spectrum) > 0) else np.zeros(72, dtype=np.float32)
+        n = len(spec)
+        if len(self._eq_peaks) != n:
+            self._eq_peaks = np.zeros(n, dtype=np.float32)
+            self._eq_peak_hold = np.zeros(n, dtype=np.float32)
+            self._eq_peak_vel = np.zeros(n, dtype=np.float32)
+
+        dt_c = max(0.002, min(0.05, dt))
+        cur_vals = np.clip(spec.astype(np.float32), 0.0, 1.0)
+        rising = cur_vals >= self._eq_peaks
+        self._eq_peaks = np.where(rising, cur_vals, self._eq_peaks)
+        self._eq_peak_hold = np.where(rising, 0.22, np.maximum(0.0, self._eq_peak_hold - dt_c))
+        self._eq_peak_vel = np.where(rising, 0.0, np.where(self._eq_peak_hold <= 0.0, self._eq_peak_vel + 1.85 * dt_c, 0.0))
+        self._eq_peaks = np.maximum(cur_vals, self._eq_peaks - self._eq_peak_vel * dt_c)
+
+        # Build wave points & draw translucent wave glow behind the bars
+        edges = np.geomspace(EQ_MIN_HZ, EQ_MAX_HZ, n + 1)
+        plot_usable_h = max(6, plot.height - 6)
+        wave_pts: List[Tuple[int, int]] = []
+        in_band_pts: List[Tuple[int, int]] = []
+        bar_meta: List[Tuple[int, int, int, int, bool, Tuple[int, int, int], float]] = []
+
+        for i in range(n):
+            f_lo = float(edges[i])
+            f_hi = float(edges[i + 1])
+            bx0 = plot.left + int(round(plot.width * (i / float(n))))
+            bx1 = plot.left + int(round(plot.width * ((i + 1) / float(n))))
+            gap = 1 if (bx1 - bx0) >= 3 else 0
+            bw = max(2, bx1 - bx0 - gap)
+            val = float(cur_vals[i])
+            bh = max(2, int(round(val * plot_usable_h)))
+            by = plot.bottom - 2 - bh
+            cx_bar = bx0 + bw // 2
+
+            in_band = (f_hi >= cfg.freq_min) and (f_lo <= cfg.freq_max)
+            ratio_bar = i / max(1, n - 1)
+            if ratio_bar < 0.5:
+                spec_col = lerp_color(ACCENT_PINK, ACCENT_GOLD, ratio_bar * 2.0)
+            else:
+                spec_col = lerp_color(ACCENT_GOLD, ACCENT_MINT, (ratio_bar - 0.5) * 2.0)
+
+            wave_pts.append((cx_bar, by))
+            if in_band:
+                in_band_pts.append((cx_bar, by))
+            bar_meta.append((bx0, by, bw, bh, in_band, spec_col, float(self._eq_peaks[i])))
+
+        # Soft translucent wave silhouette fill inside plot
+        if len(wave_pts) >= 2:
+            wave_layer = pygame.Surface(plot.size, pygame.SRCALPHA)
+            rel_pts = [(px - plot.left, py - plot.top) for px, py in wave_pts]
+            poly_pts = [(rel_pts[0][0], plot.height - 1)] + rel_pts + [(rel_pts[-1][0], plot.height - 1)]
+            pygame.draw.polygon(wave_layer, (*cfg.color, 36), poly_pts)
+            surface.blit(wave_layer, plot.topleft)
+
+        # Draw 72 crisp bars + floating gravity peak-hold dots
+        for bx0, by, bw, bh, in_band, spec_col, pk_val in bar_meta:
+            pk_y = plot.bottom - 2 - max(2, int(round(pk_val * plot_usable_h)))
+            if in_band:
+                bar_col = lerp_color(spec_col, cfg.color, 0.28)
+                base_col = lerp_color((24, 26, 48), bar_col, 0.62)
+                pygame.draw.rect(surface, base_col, (bx0, by, bw, bh), border_radius=1)
+                top_h = max(2, min(bh, int(bh * 0.58)))
+                pygame.draw.rect(surface, bar_col, (bx0, by, bw, top_h), border_radius=1)
+                if pk_val > 0.03:
+                    cap_col = lerp_color(bar_col, (255, 255, 255), 0.65)
+                    pygame.draw.rect(surface, cap_col, (bx0, max(plot.top + 1, pk_y - 1), bw, 2))
+            else:
+                bar_col = lerp_color((30, 32, 56), spec_col, 0.22)
+                pygame.draw.rect(surface, bar_col, (bx0, by, bw, bh), border_radius=1)
+                if pk_val > 0.05:
+                    dim_cap = lerp_color((58, 62, 94), spec_col, 0.30)
+                    pygame.draw.rect(surface, dim_cap, (bx0, max(plot.top + 1, pk_y - 1), bw, 1))
+
+        # Luminous anti-aliased silk contour tracing the active in-band wave
+        if len(in_band_pts) >= 2:
+            glow_col = lerp_color(cfg.color, (255, 255, 255), 0.55)
+            pygame.draw.aalines(surface, glow_col, False, in_band_pts)
+
+        # Draw draggable Freq min & Freq max vertical cursors + handle grips
+        for mode_name, cx, hz_val in (("min", x_min, cfg.freq_min), ("max", x_max, cfg.freq_max)):
+            is_drag = self._dragging_eq_mode == mode_name
+            is_hov = (
+                self._eq_plot_rect.inflate(12, 22).collidepoint(mouse_pos)
+                and abs(mouse_pos[0] - cx) <= 12
+            )
+            col = ACCENT_CYAN if (is_drag or is_hov) else cfg.color
+            line_w = 3 if (is_drag or is_hov) else 2
+            pygame.draw.line(surface, col, (cx, plot.top - 1), (cx, plot.bottom + 1), line_w)
+
+            # Draggable pill handle centered near top of cursor line
+            hw = 10 if (is_drag or is_hov) else 8
+            hh = 14 if (is_drag or is_hov) else 12
+            handle = pygame.Rect(cx - hw // 2, plot.top + 3, hw, hh)
+            pygame.draw.rect(surface, (245, 248, 255) if is_drag else col, handle, border_radius=4)
+            pygame.draw.rect(surface, (16, 18, 36), handle, width=1, border_radius=4)
+            # Tiny grip lines inside handle
+            pygame.draw.line(surface, (16, 18, 36), (cx - 1, handle.top + 3), (cx - 1, handle.bottom - 4), 1)
+            pygame.draw.line(surface, (16, 18, 36), (cx + 1, handle.top + 3), (cx + 1, handle.bottom - 4), 1)
+
+        border_col = ACCENT_CYAN if self._dragging_eq_mode is not None else cfg.color
+        pygame.draw.rect(surface, border_col, rect, width=1, border_radius=12)
 
     def _draw_pet_preview(
         self,
@@ -887,7 +1248,10 @@ class SettingsPage:
 
         pygame.draw.rect(surface, (14, 16, 32), rect, border_radius=12)
 
-        # Soft spotlight glow in the pet's band color
+        old_clip = surface.get_clip()
+        surface.set_clip(rect.inflate(-2, -2))
+
+        # Soft spotlight glow in the pet's band color (clipped neatly inside card)
         glow_r = int(min(rect.height * 0.95, 150))
         glow = pygame.Surface((glow_r * 2, glow_r * 2), pygame.SRCALPHA)
         for step in range(4, 0, -1):
@@ -900,8 +1264,6 @@ class SettingsPage:
         pygame.draw.line(surface, (38, 42, 74), (rect.left + 14, ground_y + 1), (rect.right - 14, ground_y + 1), 1)
 
         # Draw the actual animator (same physics/effects as on stage), scaled to fit the panel
-        old_clip = surface.get_clip()
-        surface.set_clip(rect.inflate(-2, -2))
         if cfg.visible:
             fit_size = max(32, rect.height - 30)
             preview_cfg = replace(cfg, image_size=min(int(cfg.image_size), fit_size))
@@ -911,13 +1273,12 @@ class SettingsPage:
             surface.blit(hid, hid.get_rect(center=(rect.centerx, ground_y - 24)))
         surface.set_clip(old_clip)
 
-        # Corner labels
+        # Corner labels + compact live reaction pill in top-right (never collides with dancing pet!)
         t1 = f_sm_b.render(t("preview_title"), True, cfg.color)
-        surface.blit(t1, (rect.left + 14, rect.top + 7))
-        sub_s = truncate_text(f_sm, t("preview_sub", n=pet_idx + 1, name=mascot_name), max(80, rect.width // 2 - 60))
-        surface.blit(f_sm.render(sub_s, True, TEXT_MUTED), (rect.left + 14, rect.top + 24))
+        surface.blit(t1, (rect.left + 10, rect.top + 5))
+        sub_s = truncate_text(f_sm, t("preview_sub", n=pet_idx + 1, name=mascot_name), max(60, rect.width // 2 - 14))
+        surface.blit(f_sm.render(sub_s, True, TEXT_MUTED), (rect.left + 10, rect.top + 21))
 
-        # Live reaction pill (shows current animation state)
         state_labels = {
             "idle": t("state_idle"),
             "blink": t("state_blink"),
@@ -927,13 +1288,12 @@ class SettingsPage:
             "hype": t("state_hype"),
         }
         state_lbl = state_labels.get(getattr(animator, "state", "idle"), t("state_idle"))
-        lbl = t("preview_reaction", state=state_lbl)
-        lbl_w = f_sm_b.size(lbl)[0]
-        pill = pygame.Rect(rect.right - lbl_w - 50, rect.centery - 14, lbl_w + 36, 28)
-        pygame.draw.rect(surface, (28, 31, 60), pill, border_radius=14)
-        pygame.draw.rect(surface, cfg.color, pill, width=1, border_radius=14)
-        pygame.draw.circle(surface, cfg.color, (pill.left + 14, pill.centery), 4)
-        lbl_surf = f_sm_b.render(lbl, True, TEXT_MAIN)
-        surface.blit(lbl_surf, (pill.left + 26, pill.centery - lbl_surf.get_height() // 2))
+        pill_w = min(rect.width // 2 - 8, f_sm_b.size(state_lbl)[0] + 24)
+        pill = pygame.Rect(rect.right - pill_w - 8, rect.top + 5, pill_w, 22)
+        pygame.draw.rect(surface, (28, 31, 60), pill, border_radius=11)
+        pygame.draw.rect(surface, cfg.color, pill, width=1, border_radius=11)
+        pygame.draw.circle(surface, cfg.color, (pill.left + 10, pill.centery), 3)
+        lbl_surf = f_sm_b.render(truncate_text(f_sm_b, state_lbl, pill.width - 20), True, TEXT_MAIN)
+        surface.blit(lbl_surf, (pill.left + 17, pill.centery - lbl_surf.get_height() // 2))
 
         pygame.draw.rect(surface, cfg.color, rect, width=1, border_radius=12)

@@ -68,9 +68,15 @@ class PetAudioSignal:
     active: bool = False
 
 
+STAGE_BANDS = 24
+EQ_BANDS = 72
+SPECTRUM_MIN_HZ = 20.0
+SPECTRUM_MAX_HZ = 20000.0
+
+
 @dataclass
 class AudioFrame:
-    """Global audio frame summary + 24-band visualizer spectrum + per-pet signals."""
+    """Global audio frame summary + classic 24-band stage spectrum + 72-band Settings EQ spectrum."""
 
     volume: float = 0.0
     bass: float = 0.0
@@ -80,7 +86,8 @@ class AudioFrame:
     beat_strength: float = 0.0
     bpm: float = 0.0
     active: bool = False
-    spectrum: np.ndarray = field(default_factory=lambda: np.zeros(24, dtype=np.float32))
+    spectrum: np.ndarray = field(default_factory=lambda: np.zeros(STAGE_BANDS, dtype=np.float32))
+    eq_spectrum: np.ndarray = field(default_factory=lambda: np.zeros(EQ_BANDS, dtype=np.float32))
     pet_signals: List[PetAudioSignal] = field(default_factory=list)
 
 
@@ -181,16 +188,20 @@ class _DeviceStreamCapture:
 
 
 class _StreamAnalyzer:
-    """Computes FFT, auto-gain, 24-band spectrum, BPM, and timestamped history for one PCM stream."""
+    """Computes FFT, auto-gain, classic 24-band stage spectrum, silky 72-band EQ spectrum, BPM, and history."""
 
     FFT_SIZE = 2048
-    NUM_BANDS = 24
+    NUM_BANDS = STAGE_BANDS
+    NUM_EQ_BANDS = EQ_BANDS
 
     def __init__(self, sample_rate: int = 48000) -> None:
         self.sample_rate = sample_rate
         self._window = np.hanning(self.FFT_SIZE).astype(np.float32)
         self._freqs = np.fft.rfftfreq(self.FFT_SIZE, 1.0 / sample_rate).astype(np.float32)
         self._band_bins: List[Tuple[int, int]] = []
+        self._eq_bins: List[Tuple[int, int]] = []
+        self._eq_centers: np.ndarray = np.zeros(self.NUM_EQ_BANDS, dtype=np.float32)
+        self._eq_boosts: np.ndarray = np.ones(self.NUM_EQ_BANDS, dtype=np.float32)
         self._compute_band_bins(sample_rate)
 
         self.history: deque[_SpectrumSnapshot] = deque(maxlen=360)
@@ -206,6 +217,7 @@ class _StreamAnalyzer:
         self.smooth_mid = 0.0
         self.smooth_high = 0.0
         self.smooth_spec = np.zeros(self.NUM_BANDS, dtype=np.float32)
+        self.smooth_eq = np.zeros(self.NUM_EQ_BANDS, dtype=np.float32)
         self.last_beat = False
         self.last_beat_strength = 0.0
         self.last_active = False
@@ -213,14 +225,30 @@ class _StreamAnalyzer:
     def _compute_band_bins(self, sample_rate: int) -> None:
         self.sample_rate = sample_rate
         self._freqs = np.fft.rfftfreq(self.FFT_SIZE, 1.0 / sample_rate).astype(np.float32)
-        edges = np.geomspace(32.0, min(14000.0, sample_rate * 0.45), self.NUM_BANDS + 1)
+        max_len = len(self._freqs)
+
+        # Classic 24-band stage spectrum (32 Hz .. 14 kHz)
+        stage_edges = np.geomspace(32.0, min(14000.0, sample_rate * 0.45), self.NUM_BANDS + 1)
         bins: List[Tuple[int, int]] = []
         for i in range(self.NUM_BANDS):
-            lo = int(np.searchsorted(self._freqs, edges[i]))
-            hi = int(np.searchsorted(self._freqs, edges[i + 1]))
+            lo = int(np.searchsorted(self._freqs, stage_edges[i]))
+            hi = int(np.searchsorted(self._freqs, stage_edges[i + 1]))
             hi = max(hi, lo + 1)
-            bins.append((lo, min(hi, len(self._freqs))))
+            bins.append((lo, min(hi, max_len)))
         self._band_bins = bins
+
+        # High-resolution 72-band Settings EQ spectrum (20 Hz .. 20 kHz)
+        eq_edges = np.geomspace(SPECTRUM_MIN_HZ, SPECTRUM_MAX_HZ, self.NUM_EQ_BANDS + 1)
+        self._eq_centers = np.sqrt(eq_edges[:-1] * eq_edges[1:]).astype(np.float32)
+        self._eq_boosts = (
+            1.9 + np.power(np.linspace(0.0, 1.0, self.NUM_EQ_BANDS), 1.15) * 11.5
+        ).astype(np.float32)
+        eq_bins: List[Tuple[int, int]] = []
+        for i in range(self.NUM_EQ_BANDS):
+            lo = int(np.searchsorted(self._freqs, eq_edges[i]))
+            hi = int(np.searchsorted(self._freqs, eq_edges[i + 1]))
+            eq_bins.append((min(lo, max_len - 1), min(hi, max_len)))
+        self._eq_bins = eq_bins
 
     def reset(self, sample_rate: Optional[int] = None) -> None:
         if sample_rate and sample_rate != self.sample_rate:
@@ -235,6 +263,7 @@ class _StreamAnalyzer:
         self.smooth_mid = 0.0
         self.smooth_high = 0.0
         self.smooth_spec.fill(0.0)
+        self.smooth_eq.fill(0.0)
 
     def push_pcm(self, ring: np.ndarray, last_pkt: float, dt: float, now: float, global_sens: float) -> None:
         silent_timeout = (now - last_pkt) > 0.18 if last_pkt > 0 else True
@@ -248,6 +277,7 @@ class _StreamAnalyzer:
             self.smooth_mid *= decay
             self.smooth_high *= decay
             self.smooth_spec *= decay
+            self.smooth_eq *= math.exp(-dt * 7.5)
             if now - self._last_beat_time > 3.0:
                 self.bpm *= math.exp(-dt * 2.5)
                 if self.bpm < 20.0:
@@ -283,7 +313,7 @@ class _StreamAnalyzer:
         self.last_beat_strength = 0.85 if new_quarter else 0.0
         self.last_active = True
         vol_norm = float(np.clip(np.max(mag) * 2.4, 0.0, 1.0))
-        self._update_spectrum_and_bands(mag, 1.0, vol_norm, global_sens)
+        self._update_spectrum_and_bands(mag, 1.0, vol_norm, global_sens, dt)
 
     def _update_summary(
         self,
@@ -320,18 +350,46 @@ class _StreamAnalyzer:
                 self.bpm = 0.0
 
         vol_norm = float(np.clip((rms * norm_scale) * global_sens, 0.0, 1.0))
-        self._update_spectrum_and_bands(mag, norm_scale, vol_norm, global_sens)
+        self._update_spectrum_and_bands(mag, norm_scale, vol_norm, global_sens, dt)
         self.last_beat = beat
         self.last_beat_strength = beat_str
         self.last_active = audible or (self.smooth_vol > 0.045)
 
-    def _update_spectrum_and_bands(self, mag: np.ndarray, norm_scale: float, vol_norm: float, global_sens: float) -> None:
+    def _update_spectrum_and_bands(
+        self,
+        mag: np.ndarray,
+        norm_scale: float,
+        vol_norm: float,
+        global_sens: float,
+        dt: float = 0.016,
+    ) -> None:
+        # 1. Classic 24-band Stage spectrum
         spec = np.zeros(self.NUM_BANDS, dtype=np.float32)
         for i, (lo, hi) in enumerate(self._band_bins):
             if hi > lo:
                 boost = 2.0 + (i / self.NUM_BANDS) * 9.5
                 val = float(np.sqrt(np.mean(mag[lo:hi] ** 2))) * norm_scale * boost * global_sens
                 spec[i] = float(np.clip(math.pow(max(0.0, val), 0.8), 0.0, 1.0))
+
+        # 2. Silky 72-band Settings EQ spectrum (20 Hz .. 20 kHz) with spatial smoothing
+        eq_spec = np.zeros(self.NUM_EQ_BANDS, dtype=np.float32)
+        max_freq = float(self._freqs[-1]) if len(self._freqs) > 0 else 20000.0
+        for i, (lo, hi) in enumerate(self._eq_bins):
+            c_hz = float(self._eq_centers[i])
+            if c_hz > max_freq:
+                raw_bin = 0.0
+            elif hi - lo >= 2:
+                raw_bin = float(np.sqrt(np.mean(mag[lo:hi] ** 2)))
+            else:
+                raw_bin = float(np.interp(c_hz, self._freqs, mag))
+            val = raw_bin * norm_scale * float(self._eq_boosts[i]) * global_sens
+            eq_spec[i] = float(np.clip(math.pow(max(0.0, val), 0.78), 0.0, 1.0))
+
+        if self.NUM_EQ_BANDS >= 3:
+            padded = np.pad(eq_spec, 1, mode="edge")
+            eq_spec = (0.20 * padded[:-2] + 0.60 * padded[1:-1] + 0.20 * padded[2:]).astype(np.float32)
+            padded2 = np.pad(eq_spec, 1, mode="edge")
+            eq_spec = (0.15 * padded2[:-2] + 0.70 * padded2[1:-1] + 0.15 * padded2[2:]).astype(np.float32)
 
         freqs = self._freqs
         bass_mask = (freqs >= 28.0) & (freqs < 165.0)
@@ -348,8 +406,17 @@ class _StreamAnalyzer:
         self.smooth_bass = _sm(self.smooth_bass, b_lvl, 0.65, 0.18)
         self.smooth_mid = _sm(self.smooth_mid, m_lvl, 0.50, 0.16)
         self.smooth_high = _sm(self.smooth_high, h_lvl, 0.55, 0.18)
+
+        # Classic Stage 24-band smoothing
         spec_k = np.where(spec > self.smooth_spec, 0.58, 0.18).astype(np.float32)
         self.smooth_spec = self.smooth_spec + (spec - self.smooth_spec) * spec_k
+
+        # Framerate-independent liquid attack + velvety decay for Settings 72-band EQ
+        dt_c = max(0.002, min(0.05, dt))
+        atk_k = float(1.0 - math.exp(-dt_c * 26.0))
+        rel_k = float(1.0 - math.exp(-dt_c * 7.5))
+        eq_k = np.where(eq_spec > self.smooth_eq, atk_k, rel_k).astype(np.float32)
+        self.smooth_eq = self.smooth_eq + (eq_spec - self.smooth_eq) * eq_k
 
     def _update_bpm(self) -> None:
         if len(self._beat_times) < 4:
@@ -740,12 +807,12 @@ class AudioEngine:
         peak_hit = False
         peak_strength = 0.0
 
-        onset_score = max(delta * 1.65, max(0.0, gated - hist_mean * 1.05))
-        if gated > max(0.035, cfg.peak_threshold * 0.65) and onset_score >= max(0.018, cfg.peak_threshold * 0.58):
+        onset_score = max(delta * 1.45, max(0.0, gated - hist_mean * 1.10))
+        if gated > max(0.05, cfg.peak_threshold * 0.72) and onset_score >= max(0.025, cfg.peak_threshold * 0.65):
             if (now - state.last_peak_time) >= min_gap_s:
                 peak_hit = True
                 state.last_peak_time = now
-                peak_strength = float(np.clip(0.38 + 0.62 * gated + onset_score * 0.55, 0.35, 1.0))
+                peak_strength = float(np.clip(0.35 + 0.65 * gated + onset_score * 0.48, 0.32, 1.0))
 
         return PetAudioSignal(
             raw_level=raw_level,
@@ -839,5 +906,6 @@ class AudioEngine:
             bpm=float(primary_analyzer.bpm),
             active=primary_analyzer.last_active or any(s.active for s in pet_sigs),
             spectrum=primary_analyzer.smooth_spec.copy(),
+            eq_spectrum=primary_analyzer.smooth_eq.copy(),
             pet_signals=pet_sigs,
         )

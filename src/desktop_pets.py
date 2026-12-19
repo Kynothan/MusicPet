@@ -533,9 +533,9 @@ class DesktopPetManager:
     @staticmethod
     def canvas_size_for_pet(image_size: int) -> Tuple[int, int]:
         # Generous transparent canvas so 360-spin jumps, shuffle slides, squash, and particles never clip
-        w = int(image_size * 1.80) + 64
-        h = int(image_size * 1.95) + 80
-        return (max(150, min(1450, w)), max(160, min(1450, h)))
+        w = int(image_size * 1.85) + 72
+        h = int(image_size * 2.05) + 92
+        return (max(160, min(1500, w)), max(180, min(1500, h)))
 
     def create_pet_window(
         self,

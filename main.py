@@ -570,6 +570,15 @@ class MusicPetApp:
         key = "notif_pet_mirror_on" if cfg.flip_x else "notif_pet_mirror_off"
         self._notify(t(key, n=pet_idx + 1, name=cfg.name), 1.8)
 
+    def _toggle_pet_spin(self, pet_idx: int) -> None:
+        if not (0 <= pet_idx < len(self.settings.pets)):
+            return
+        cfg = self.settings.pets[pet_idx]
+        cfg.allow_spin = not cfg.allow_spin
+        self._save_settings()
+        key = "notif_pet_spin_on" if cfg.allow_spin else "notif_pet_spin_off"
+        self._notify(t(key, n=pet_idx + 1, name=cfg.name), 1.8)
+
     def toggle_start_in_bureau(self) -> None:
         self.settings.start_in_bureau = not self.settings.start_in_bureau
         self._save_settings()
@@ -805,6 +814,7 @@ class MusicPetApp:
             "on_reset_defaults": self._reset_defaults,
             "on_reset_pet": lambda: self._reset_single_pet(self.selected_pet_idx),
             "on_toggle_mirror": lambda: self._toggle_pet_mirror(self.selected_pet_idx),
+            "on_toggle_spin": lambda: self._toggle_pet_spin(self.selected_pet_idx),
             "on_set_num_pets": self._set_num_pets,
             "on_toggle_click_through": self.toggle_click_through,
             "on_toggle_topmost": self.toggle_always_on_top,
@@ -852,7 +862,8 @@ class MusicPetApp:
             elif kind == "poke":
                 _, pet_idx = ev
                 if 0 <= pet_idx < len(self.animators):
-                    self.animators[pet_idx].trigger_pet_poke(self.settings.pets[pet_idx].color)
+                    cfg = self.settings.pets[pet_idx]
+                    self.animators[pet_idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
             elif kind == "resize":
                 _, pet_idx, delta = ev
                 if 0 <= pet_idx < len(self.settings.pets):
@@ -1008,7 +1019,8 @@ class MusicPetApp:
                     self._cycle_mascot(self.selected_pet_idx, 1)
                 elif event.key == pygame.K_SPACE:
                     for i, anim in enumerate(self.animators):
-                        anim.trigger_pet_poke(self.settings.pets[i].color)
+                        cfg = self.settings.pets[i]
+                        anim.trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
                 elif pygame.K_1 <= event.key <= pygame.K_6:
                     idx = event.key - pygame.K_1
                     if idx < len(self.settings.pets):
@@ -1048,7 +1060,8 @@ class MusicPetApp:
                 if self._dragging_pet_idx is not None:
                     if not self._dragging_pet_moved:
                         i = self._dragging_pet_idx
-                        self.animators[i].trigger_pet_poke(self.settings.pets[i].color)
+                        cfg = self.settings.pets[i]
+                        self.animators[i].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
                     else:
                         self._save_settings()
                     self._dragging_pet_idx = None
@@ -1129,7 +1142,8 @@ class MusicPetApp:
                     for idx, btn in enumerate(self.pet_tab_buttons):
                         if btn.hit(pos):
                             self.selected_pet_idx = idx
-                            self.animators[idx].trigger_pet_poke(self.settings.pets[idx].color)
+                            cfg = self.settings.pets[idx]
+                            self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
                             handled = True
                             break
                     if not handled:
@@ -1137,7 +1151,8 @@ class MusicPetApp:
                         for idx, br in enumerate(self.badge_rects):
                             if br.collidepoint(pos):
                                 self.selected_pet_idx = idx
-                                self.animators[idx].trigger_pet_poke(self.settings.pets[idx].color)
+                                cfg = self.settings.pets[idx]
+                                self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
                                 handled = True
                                 break
                     if not handled:
@@ -1532,6 +1547,7 @@ class MusicPetApp:
                         self.fonts,
                         pet_animator=self.animators[self.selected_pet_idx],
                         updater=self.updater,
+                        spectrum=audio_frame.eq_spectrum,
                     )
                     self._draw_gallery_if_open(pygame.mouse.get_pos())
                     pygame.display.flip()
