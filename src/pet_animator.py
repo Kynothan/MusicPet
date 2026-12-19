@@ -74,8 +74,12 @@ class PetAnimator:
         self.spin_duration: float = 0.34
         self.spin_dir: int = 1
 
-        # Ambient idle life before falling asleep
-        self.idle_action_timer: float = random.uniform(1.4, 2.8)
+        # Ambient idle life & walking stroll before falling asleep
+        self.idle_action_timer: float = random.uniform(0.9, 1.8)
+        self.idle_walk_offset: float = 0.0
+        self.idle_walk_dir: int = random.choice((-1, 1))
+        self.idle_walk_timer: float = 0.0
+        self.walk_cycle: float = 0.0
         self.talk_timer: float = 0.0
         self.hype_timer: float = 0.0
         self.blink_timer: float = random.uniform(1.8, 4.5)
@@ -140,6 +144,8 @@ class PetAnimator:
         self.spin_timer = 0.0
         self.queued_hop_power = 0.0
         self.land_pause_timer = 0.0
+        self.idle_walk_timer = 0.0
+        self.idle_walk_offset = 0.0
         if character is not None:
             self.silence_timer = 0.0
             self.y_offset = 0.0
@@ -154,6 +160,7 @@ class PetAnimator:
         if self.character is None:
             return
         self.silence_timer = 0.0
+        self.idle_walk_timer = 0.0
         self.queued_hop_power = 0.0
         if self.y_offset >= -8.0:
             self.vy = -265.0
@@ -341,6 +348,13 @@ class PetAnimator:
                 self.dance_flip_x = not self.dance_flip_x
                 self.flip_cooldown = min_interval / max(0.5, spd)
 
+        # When audio resumes, stop strolling and glide smoothly back to center anchor
+        if band_active:
+            self.idle_walk_timer = 0.0
+            self.idle_walk_offset *= math.exp(-dt * 4.5)
+            if abs(self.idle_walk_offset) < 0.25:
+                self.idle_walk_offset = 0.0
+
         # Peak / beat impulse + Balanced Choreography engine
         if peak_hit:
             self.groove_side *= -1
@@ -445,28 +459,57 @@ class PetAnimator:
                     self._spawn_particle(random.choice(("note1", "spark")), cfg.color)
         else:
             self.groove_timer = 0.0
-            # Cute ambient idle animations while awake & waiting for music (before sleep at 6.0s)
-            if 0.8 < self.silence_timer < 4.8:
-                self.idle_action_timer -= dt
-                if self.idle_action_timer <= 0.0:
-                    self.idle_action_timer = random.uniform(2.0, 3.8)
-                    act = random.choice(("look", "stretch", "mini_hop", "wiggle"))
-                    if act == "look":
-                        _maybe_flip(1.2)
-                        self.v_angle += random.choice((-1, 1)) * 24.0
-                    elif act == "stretch":
-                        self.v_squash += 1.6 * (0.4 + squash_max)
-                        self.blink_duration = 0.16
-                    elif act == "mini_hop":
-                        if self.y_offset >= -1.0:
-                            self.y_offset = 0.0
-                            self.vy = -140.0 * (0.75 + 0.25 * size_scale)
-                            self.v_squash += 1.5
-                            self._spawn_particle("spark", cfg.color)
-                    else:
-                        self.groove_side *= -1
-                        self.vx += self.groove_side * 20.0
-                        self.v_angle += self.groove_side * 26.0
+            # Cute ambient idle walking & fidgets while awake & waiting for music (before sleep at 8.0s)
+            if 0.7 < self.silence_timer < 6.8:
+                max_walk = 44.0 * size_scale
+                if self.idle_walk_timer > 0.0:
+                    self.idle_walk_timer = max(0.0, self.idle_walk_timer - dt)
+                    walk_speed = 36.0 * (0.65 + 0.35 * size_scale)
+                    self.idle_walk_offset += self.idle_walk_dir * walk_speed * dt
+                    if self.idle_walk_offset >= max_walk:
+                        self.idle_walk_offset = max_walk
+                        self.idle_walk_dir = -1
+                    elif self.idle_walk_offset <= -max_walk:
+                        self.idle_walk_offset = -max_walk
+                        self.idle_walk_dir = 1
+                    self.dance_flip_x = self.idle_walk_dir < 0
+                    self.walk_cycle = (self.walk_cycle + dt * 7.8) % math.tau
+                else:
+                    self.idle_action_timer -= dt
+                    if self.idle_action_timer <= 0.0:
+                        act = random.choices(
+                            ("walk", "look", "stretch", "mini_hop"),
+                            weights=(6, 2, 1, 1),
+                            k=1,
+                        )[0]
+                        if act == "walk":
+                            # Bias direction back toward center if already far to one side
+                            if self.idle_walk_offset > max_walk * 0.55:
+                                self.idle_walk_dir = -1
+                            elif self.idle_walk_offset < -max_walk * 0.55:
+                                self.idle_walk_dir = 1
+                            else:
+                                self.idle_walk_dir = random.choice((-1, 1))
+                            self.idle_walk_timer = random.uniform(1.2, 2.3)
+                            self.dance_flip_x = self.idle_walk_dir < 0
+                            self.idle_action_timer = random.uniform(0.8, 1.6)
+                        elif act == "look":
+                            _maybe_flip(1.0)
+                            self.v_angle += random.choice((-1, 1)) * 22.0
+                            self.idle_action_timer = random.uniform(1.0, 1.9)
+                        elif act == "stretch":
+                            self.v_squash += 1.6 * (0.4 + squash_max)
+                            self.blink_duration = 0.16
+                            self.idle_action_timer = random.uniform(1.1, 2.0)
+                        else:
+                            if self.y_offset >= -1.0:
+                                self.y_offset = 0.0
+                                self.vy = -140.0 * (0.75 + 0.25 * size_scale)
+                                self.v_squash += 1.5
+                                self._spawn_particle("spark", cfg.color)
+                            self.idle_action_timer = random.uniform(1.0, 1.8)
+            else:
+                self.idle_walk_timer = 0.0
 
         # High-frequency sparkles & stars for treble-tuned pets
         if cfg.freq_min >= 1800.0 and energy > 0.36 and random.random() < dt * energy * 7.5:
@@ -484,6 +527,7 @@ class PetAnimator:
         substeps = 4 if dt > 0.012 else 2
         sdt = dt / substeps
 
+        is_idle_walking = (not band_active) and (self.idle_walk_timer > 0.0)
         target_x = 0.0
         target_angle = 0.0
         if band_active:
@@ -504,6 +548,9 @@ class PetAnimator:
                 target_x = self.groove_side * (6.5 + energy * 14.0) * (0.35 + 0.65 * horiz_link)
                 target_x += math.sin(self.time * (5.0 * spd)) * energy * 4.5
                 target_angle = -self.groove_side * (4.0 + energy * 11.5)
+        elif is_idle_walking:
+            # Cute gentle waddle tilt while strolling left/right
+            target_angle = math.sin(self.walk_cycle) * 7.5
 
         for _ in range(substeps):
             # Vertical jump physics (always lands cleanly on ground y_offset == 0!)
@@ -523,7 +570,7 @@ class PetAnimator:
                     if impact > 55.0 and squash_max > 0.01:
                         self.v_squash -= min(6.2, (impact / 76.0) * (0.5 + squash_max * 1.35))
 
-            # Target squash driven by real envelope, rhythmic phase, and dance move
+            # Target squash driven by real envelope, rhythmic phase, or gentle walking steps
             if band_active:
                 rhythm_pulse = abs(math.sin(self.groove_phase * math.pi))
                 if self.dance_move == "headbang":
@@ -531,8 +578,10 @@ class PetAnimator:
                 else:
                     sq_drive = energy * (0.72 + 0.22 * rhythm_pulse)
                 target_squash = -sq_drive * squash_max if self.y_offset >= -4.0 else min(0.30, squash_max * 0.45)
+            elif is_idle_walking:
+                target_squash = -abs(math.cos(self.walk_cycle)) * min(0.08, max(0.03, squash_max * 0.20))
             else:
-                breath_speed = 1.6 if self.silence_timer > 5.2 else 2.6
+                breath_speed = 1.6 if self.silence_timer > 7.0 else 2.6
                 target_squash = math.sin(self.time * breath_speed) * min(0.045, max(0.016, squash_max * 0.15))
 
             # Damped harmonic oscillator for squash
@@ -570,19 +619,27 @@ class PetAnimator:
         else:
             self.talk_timer = 0.0
 
-        if self.silence_timer > 6.0:
+        if self.silence_timer > 8.0:
             self.state = "sleep"
             self.zzz_timer -= dt
             if self.zzz_timer <= 0.0:
                 self._spawn_particle("zzz", cfg.color)
                 self.zzz_timer = 1.35
-        elif self.silence_timer > 5.2:
+        elif self.silence_timer > 7.0:
             # Drowsy blink right before falling asleep
             self.state = "blink"
         elif self.hype_timer > 0.0 or self.y_offset < -18.0 or self.spin_timer > 0.0:
             self.state = "hype"
         elif band_active and energy > 0.08:
             self.state = "groove_left" if self.groove_side < 0 else "groove_right"
+        elif is_idle_walking:
+            step_s = math.sin(self.walk_cycle)
+            if step_s > 0.35:
+                self.state = "groove_right"
+            elif step_s < -0.35:
+                self.state = "groove_left"
+            else:
+                self.state = "blink" if self.blink_duration > 0.0 else "idle"
         elif self.blink_duration > 0.0:
             self.state = "blink"
         else:
@@ -747,7 +804,10 @@ class PetAnimator:
             if shadow_w > 4 and shadow_alpha > 4:
                 shadow_surf = pygame.Surface((shadow_w + 4, shadow_h + 4), pygame.SRCALPHA)
                 pygame.draw.ellipse(shadow_surf, (8, 8, 18, shadow_alpha), (2, 2, shadow_w, shadow_h))
-                surface.blit(shadow_surf, (int(anchor_x + self.x_offset - shadow_w // 2 - 2), ground_y - shadow_h // 2))
+                surface.blit(
+                    shadow_surf,
+                    (int(anchor_x + self.x_offset + self.idle_walk_offset - shadow_w // 2 - 2), ground_y - shadow_h // 2),
+                )
 
         # Pick active sprite frame (honor per-pet horizontal flip_x, dance turns & custom beat flip)
         base_frame = self.character.get_frame(self.state, self.custom_frame_idx)
@@ -800,16 +860,19 @@ class PetAnimator:
             transformed = transformed.copy()
             transformed.fill((255, 255, 255, alpha_byte), special_flags=pygame.BLEND_RGBA_MULT)
 
-        # Tiny high-frequency vibrato + subtle continuous groove micro-bob while dancing
+        # Tiny high-frequency vibrato + subtle continuous groove micro-bob + idle walking footsteps
         vib_x = 0.0
         if cfg.freq_min >= 1800.0 and sig.energy > 0.28:
             vib_x = math.sin(self.time * 58.0) * (sig.energy - 0.28) * 5.0
         groove_bob = 0.0
         if sig.active and self.y_offset >= -1.0 and self.land_pause_timer <= 0.0 and sig.energy > 0.08:
             groove_bob = -abs(math.sin(self.groove_phase * math.pi)) * min(3.5, sig.energy * 4.0)
+        walk_bob = 0.0
+        if (not sig.active) and self.idle_walk_timer > 0.0 and self.y_offset >= -1.0:
+            walk_bob = -abs(math.sin(self.walk_cycle)) * 4.5 * max(0.6, min(1.5, cfg.image_size / 152.0))
 
-        draw_cx = int(anchor_x + self.x_offset + vib_x)
-        draw_bottom = int(ground_y + self.y_offset + groove_bob + 5)
+        draw_cx = int(anchor_x + self.x_offset + self.idle_walk_offset + vib_x)
+        draw_bottom = int(ground_y + self.y_offset + groove_bob + walk_bob + 5)
 
         # Anchor rotated sprites around their visual body center so 45/135-deg spin boxes never shoot upward!
         if rotated:
