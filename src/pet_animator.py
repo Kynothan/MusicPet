@@ -422,9 +422,10 @@ class PetAnimator:
                 pygame.draw.ellipse(shadow_surf, (8, 8, 18, shadow_alpha), (2, 2, shadow_w, shadow_h))
                 surface.blit(shadow_surf, (int(anchor_x + self.x_offset - shadow_w // 2 - 2), ground_y - shadow_h // 2))
 
-        # Pick active sprite frame
+        # Pick active sprite frame (honor per-pet horizontal flip_x & custom beat flip)
         base_frame = self.character.get_frame(self.state, self.custom_frame_idx)
-        if not self.character.is_builtin and self.custom_flip_x:
+        do_flip = bool(cfg.flip_x) ^ (not self.character.is_builtin and self.custom_flip_x)
+        if do_flip:
             base_frame = pygame.transform.flip(base_frame, True, False)
 
         # Compute target pixel size from cfg.image_size + squash_amount + horizontal_link!

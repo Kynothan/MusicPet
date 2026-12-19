@@ -79,6 +79,149 @@ else:
 
 SW_HIDE = 0
 SW_SHOW = 5
+SW_RESTORE = 9
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+    ]
+
+
+_MONITORENUMPROC = ctypes.WINFUNCTYPE(
+    wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+)
+
+if _user32 is not None:
+    _user32.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.c_void_p, _MONITORENUMPROC, wintypes.LPARAM]
+    _user32.EnumDisplayMonitors.restype = wintypes.BOOL
+    _user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(_MONITORINFO)]
+    _user32.GetMonitorInfoW.restype = wintypes.BOOL
+    _user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    _user32.SetForegroundWindow.restype = wintypes.BOOL
+    _user32.IsIconic.argtypes = [wintypes.HWND]
+    _user32.IsIconic.restype = wintypes.BOOL
+
+
+def get_monitors_info() -> List[Tuple[Tuple[int, int, int, int], Tuple[int, int, int, int]]]:
+    """Return [(rcMonitor, rcWork), ...] as (left, top, right, bottom) tuples for all connected monitors."""
+    if _user32 is None:
+        return [((0, 0, 1920, 1080), (0, 0, 1920, 1040))]
+
+    monitors: List[Tuple[Tuple[int, int, int, int], Tuple[int, int, int, int]]] = []
+    primary_idx = 0
+
+    def _cb(hmon, _hdc, _lprect, _lparam) -> bool:
+        nonlocal primary_idx
+        mi = _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        if _user32.GetMonitorInfoW(hmon, ctypes.byref(mi)):
+            mon = (int(mi.rcMonitor.left), int(mi.rcMonitor.top), int(mi.rcMonitor.right), int(mi.rcMonitor.bottom))
+            work = (int(mi.rcWork.left), int(mi.rcWork.top), int(mi.rcWork.right), int(mi.rcWork.bottom))
+            if mi.dwFlags & 1:  # MONITORINFOF_PRIMARY
+                primary_idx = len(monitors)
+            monitors.append((mon, work))
+        return True
+
+    try:
+        cb_ref = _MONITORENUMPROC(_cb)
+        _user32.EnumDisplayMonitors(None, None, cb_ref, 0)
+    except Exception:
+        pass
+
+    if not monitors:
+        w, h = get_screen_size()
+        return [((0, 0, w, h), (0, 0, w, max(100, h - 40)))]
+
+    # Place primary monitor first for predictable fallback clamping
+    if 0 < primary_idx < len(monitors):
+        monitors.insert(0, monitors.pop(primary_idx))
+    return monitors
+
+
+def clamp_rect_to_monitors(x: int, y: int, w: int, h: int, margin: int = 36) -> Tuple[int, int]:
+    """Ensure a window or desktop pet is reachable on at least one connected monitor."""
+    monitors = get_monitors_info()
+    cx = x + w // 2
+    cy = y + h // 2
+    for mon, _work in monitors:
+        ml, mt, mr, mb = mon
+        # Visible if the center (or a solid portion of the rect) lies inside this monitor
+        if (ml - margin) <= cx <= (mr + margin) and (mt - margin) <= cy <= (mb + margin):
+            return (int(x), int(y))
+
+    # Off-screen (e.g. secondary monitor disconnected): clamp cleanly into primary monitor work area
+    _, (wl, wt, wr, wb) = monitors[0]
+    nx = max(wl, min(int(x), max(wl, wr - w)))
+    ny = max(wt, min(int(y), max(wt, wb - h)))
+    return (int(nx), int(ny))
+
+
+def snap_pet_to_monitor_edges(
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    image_size: int,
+    ground_pad: int = 26,
+    threshold: int = 16,
+) -> Tuple[int, int]:
+    """Magnetically snap a dragged desktop pet's visual body to monitor work-area edges & taskbar."""
+    monitors = get_monitors_info()
+    cx = x + w // 2
+    feet_y = y + h - ground_pad
+
+    # Pick the monitor containing the pet's center (fallback: primary)
+    chosen_work = monitors[0][1]
+    for mon, work in monitors:
+        ml, mt, mr, mb = mon
+        if ml <= cx <= mr and mt <= (y + h // 2) <= mb:
+            chosen_work = work
+            break
+
+    wl, wt, wr, wb = chosen_work
+    half_body = max(24, int(image_size * 0.45))
+    body_h = max(32, int(image_size * 0.95))
+
+    nx, ny = int(x), int(y)
+
+    # Bottom edge (taskbar top): snap pet's feet cleanly onto work_bottom
+    if abs(feet_y - wb) <= threshold:
+        ny = wb - (h - ground_pad)
+    # Top edge: snap pet's head to work_top
+    elif abs((feet_y - body_h) - wt) <= threshold:
+        ny = wt - (h - ground_pad - body_h)
+
+    # Left & Right edges: snap visual sprite bounds to monitor edges
+    vis_left = cx - half_body
+    vis_right = cx + half_body
+    if abs(vis_left - wl) <= threshold:
+        nx = wl + half_body - w // 2
+    elif abs(vis_right - wr) <= threshold:
+        nx = wr - half_body - w // 2
+
+    return (int(nx), int(ny))
+
+
+def bring_stage_to_front() -> None:
+    """Show, restore if minimized, and bring the main Pygame Stage window to the front."""
+    if _user32 is None:
+        return
+    try:
+        hwnd = _get_hwnd()
+        if not hwnd:
+            return
+        h = wintypes.HWND(hwnd)
+        if _user32.IsIconic(h):
+            _user32.ShowWindow(h, SW_RESTORE)
+        else:
+            _user32.ShowWindow(h, SW_SHOW)
+        _user32.SetForegroundWindow(h)
+    except Exception:
+        pass
 
 
 def set_stage_window_visible(visible: bool) -> None:

@@ -16,6 +16,7 @@ import numpy as np
 import pygame
 
 from .i18n import t
+from .win_overlay import snap_pet_to_monitor_edges
 
 IS_WIN32 = sys.platform == "win32"
 
@@ -51,6 +52,7 @@ WM_MOUSEWHEEL = 0x020A
 WM_DROPFILES = 0x0233
 WM_SETCURSOR = 0x0020
 MK_CONTROL = 0x0008
+VK_SHIFT = 0x10
 VK_CONTROL = 0x11
 VK_MENU = 0x12
 IDC_ARROW = 32512
@@ -267,13 +269,14 @@ def _pygame_surface_to_premultiplied_bgra(surface: pygame.Surface) -> np.ndarray
 class DesktopPetWindow:
     """Single independent per-pixel alpha desktop window for one pet."""
 
-    def __init__(self, pet_idx: int, hwnd: int, x: int, y: int, width: int, height: int) -> None:
+    def __init__(self, pet_idx: int, hwnd: int, x: int, y: int, width: int, height: int, image_size: int = 152) -> None:
         self.pet_idx = pet_idx
         self.hwnd = hwnd
         self.x = int(x)
         self.y = int(y)
         self.width = int(width)
         self.height = int(height)
+        self.image_size = int(image_size)
 
         # Cached offscreen Pygame surface + Win32 DIBSection
         self.surface = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
@@ -419,6 +422,9 @@ class DesktopPetManager:
     def _is_ctrl_down(self) -> bool:
         return IS_WIN32 and bool(_user32.GetAsyncKeyState(VK_CONTROL) & 0x8000)
 
+    def _is_shift_down(self) -> bool:
+        return IS_WIN32 and bool(_user32.GetAsyncKeyState(VK_SHIFT) & 0x8000)
+
     def _is_alt_down(self) -> bool:
         return IS_WIN32 and bool(_user32.GetAsyncKeyState(VK_MENU) & 0x8000)
 
@@ -470,8 +476,13 @@ class DesktopPetManager:
             dy = int(pt.y) - win.drag_start_cursor[1]
             if abs(dx) > 2 or abs(dy) > 2:
                 win.drag_moved = True
-                win.x = win.drag_start_pos[0] + dx
-                win.y = win.drag_start_pos[1] + dy
+                nx = win.drag_start_pos[0] + dx
+                ny = win.drag_start_pos[1] + dy
+                # Hold Shift while dragging to bypass magnetic edge/taskbar snapping
+                if not self._is_shift_down():
+                    nx, ny = snap_pet_to_monitor_edges(nx, ny, win.width, win.height, win.image_size)
+                win.x = nx
+                win.y = ny
                 _user32.SetWindowPos(
                     wintypes.HWND(hwnd),
                     HWND_TOPMOST,
@@ -567,7 +578,7 @@ class DesktopPetManager:
             return None
 
         _shell32.DragAcceptFiles(wintypes.HWND(hwnd), True)
-        win = DesktopPetWindow(pet_idx, int(hwnd), int(x), int(y), w, h)
+        win = DesktopPetWindow(pet_idx, int(hwnd), int(x), int(y), w, h, image_size=image_size)
         self.windows[pet_idx] = win
         self._hwnd_to_win[int(hwnd)] = win
         return win

@@ -127,6 +127,7 @@ class PetConfig:
     # Visual size, opacity & free drag positions (stage relative + independent Bureau screen coords)
     image_size: int = 152             # 64 ~ 1024 px
     opacity: float = 100.0            # 6 ~ 100 %
+    flip_x: bool = False              # Horizontal mirror flip
     pos_x_rel: float = 0.5            # 0.05 ~ 0.95 (Stage mode)
     pos_y_rel: float = 0.84           # 0.25 ~ 0.96 (Stage mode)
     bureau_x: Optional[int] = None    # Independent desktop X coordinate (Mode Bureau)
@@ -149,6 +150,7 @@ class PetConfig:
         self.min_peak_gap_ms = clamp(float(self.min_peak_gap_ms), 20.0, 2000.0)
         self.image_size = int(clamp(round(float(self.image_size)), 64, 1024))
         self.opacity = clamp(float(self.opacity), 6.0, 100.0)
+        self.flip_x = bool(self.flip_x)
         self.timing_offset_ms = clamp(float(self.timing_offset_ms), -500.0, 500.0)
         self.pos_x_rel = clamp(float(self.pos_x_rel), 0.06, 0.94)
         self.pos_y_rel = clamp(float(self.pos_y_rel), 0.22, 0.96)
@@ -216,7 +218,13 @@ class AppSettings:
     click_through: bool = False
     show_visualizer: bool = True
     obs_visible_bureau: bool = True
+    start_in_bureau: bool = False
     audio_mode: str = "global"        # "global" (1 shared source) | "per_pet" (source per pet)
+    global_device_name: str = ""      # Saved WASAPI device name for Global mode
+    stage_width: int = 820
+    stage_height: int = 668
+    stage_x: Optional[int] = None
+    stage_y: Optional[int] = None
     selected_pet_idx: int = 0
     saved_custom_sprites: List[str] = field(default_factory=list)
     sprite_presets: List[Optional[SpritePreset]] = field(default_factory=lambda: [None, None, None, None])
@@ -228,6 +236,14 @@ class AppSettings:
             self.language = "fr"
         if self.audio_mode not in ("global", "per_pet"):
             self.audio_mode = "global"
+        self.start_in_bureau = bool(self.start_in_bureau)
+        self.global_device_name = str(self.global_device_name or "")
+        self.stage_width = int(clamp(int(self.stage_width), 680, 3840))
+        self.stage_height = int(clamp(int(self.stage_height), 620, 2160))
+        if self.stage_x is not None:
+            self.stage_x = int(self.stage_x)
+        if self.stage_y is not None:
+            self.stage_y = int(self.stage_y)
         if self.frame_rate not in FRAME_RATE_OPTIONS:
             # Snap to nearest supported frame rate
             self.frame_rate = min(FRAME_RATE_OPTIONS, key=lambda r: abs(r - int(self.frame_rate)))
@@ -354,7 +370,13 @@ class AppSettings:
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),
                 obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
+                start_in_bureau=bool(raw.get("start_in_bureau", False)),
                 audio_mode=str(raw.get("audio_mode", "global")),
+                global_device_name=str(raw.get("global_device_name", "")),
+                stage_width=int(raw.get("stage_width", 820)),
+                stage_height=int(raw.get("stage_height", 668)),
+                stage_x=raw.get("stage_x"),
+                stage_y=raw.get("stage_y"),
                 selected_pet_idx=int(raw.get("selected_pet_idx", 0)),
                 saved_custom_sprites=[str(x) for x in raw.get("saved_custom_sprites", []) if isinstance(x, str)],
                 sprite_presets=presets,

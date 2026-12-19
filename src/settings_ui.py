@@ -40,27 +40,28 @@ class FieldSpec:
     step: float
     is_int: bool = False
     decimals: int = 2
+    tooltip: str = ""
 
 
 LEFT_FIELDS: List[FieldSpec] = [
-    FieldSpec("freq_min", "field_freq_min", 20.0, 18000.0, 20.0, is_int=True),
-    FieldSpec("freq_max", "field_freq_max", 30.0, 20000.0, 50.0, is_int=True),
-    FieldSpec("sensitivity", "field_sensitivity", 0.1, 10.0, 0.1, decimals=2),
-    FieldSpec("threshold", "field_threshold", 0.0, 0.95, 0.02, decimals=2),
-    FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1),
-    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1),
-    FieldSpec("peak_threshold", "field_peak_threshold", 0.0, 1.0, 0.02, decimals=2),
-    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1),
+    FieldSpec("freq_min", "field_freq_min", 20.0, 18000.0, 20.0, is_int=True, tooltip="tip_freq_min"),
+    FieldSpec("freq_max", "field_freq_max", 30.0, 20000.0, 50.0, is_int=True, tooltip="tip_freq_max"),
+    FieldSpec("sensitivity", "field_sensitivity", 0.1, 10.0, 0.1, decimals=2, tooltip="tip_sensitivity"),
+    FieldSpec("threshold", "field_threshold", 0.0, 0.95, 0.02, decimals=2, tooltip="tip_threshold"),
+    FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1, tooltip="tip_attack_ms"),
+    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1, tooltip="tip_release_ms"),
+    FieldSpec("peak_threshold", "field_peak_threshold", 0.0, 1.0, 0.02, decimals=2, tooltip="tip_peak_threshold"),
+    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1, tooltip="tip_min_peak_gap_ms"),
 ]
 
 RIGHT_FIELDS: List[FieldSpec] = [
-    FieldSpec("squash_amount", "field_squash_amount", 0.0, 60.0, 2.0, decimals=1),
-    FieldSpec("horizontal_link", "field_horizontal_link", 0.0, 150.0, 5.0, decimals=1),
-    FieldSpec("spring_freq", "field_spring_freq", 1.0, 12.0, 0.25, decimals=2),
-    FieldSpec("spring_damping", "field_spring_damping", 1.0, 40.0, 1.0, decimals=1),
-    FieldSpec("image_size", "field_image_size", 64.0, 1024.0, 16.0, is_int=True),
-    FieldSpec("opacity", "field_opacity", 6.0, 100.0, 5.0, decimals=0),
-    FieldSpec("timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0),
+    FieldSpec("squash_amount", "field_squash_amount", 0.0, 60.0, 2.0, decimals=1, tooltip="tip_squash_amount"),
+    FieldSpec("horizontal_link", "field_horizontal_link", 0.0, 150.0, 5.0, decimals=1, tooltip="tip_horizontal_link"),
+    FieldSpec("spring_freq", "field_spring_freq", 1.0, 12.0, 0.25, decimals=2, tooltip="tip_spring_freq"),
+    FieldSpec("spring_damping", "field_spring_damping", 1.0, 40.0, 1.0, decimals=1, tooltip="tip_spring_damping"),
+    FieldSpec("image_size", "field_image_size", 64.0, 1024.0, 16.0, is_int=True, tooltip="tip_image_size"),
+    FieldSpec("opacity", "field_opacity", 6.0, 100.0, 5.0, decimals=0, tooltip="tip_opacity"),
+    FieldSpec("timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0, tooltip="tip_timing_offset_ms"),
 ]
 
 FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
@@ -140,6 +141,25 @@ FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
             "timing_offset_ms": 0.0,
         },
     ),
+    (
+        "preset_voice",
+        "preset_voice",
+        85.0,
+        4000.0,
+        {
+            "sensitivity": 1.3,
+            "threshold": 0.14,
+            "attack_ms": 25.0,
+            "release_ms": 170.0,
+            "peak_threshold": 0.18,
+            "min_peak_gap_ms": 140.0,
+            "squash_amount": 34.0,
+            "horizontal_link": 75.0,
+            "spring_freq": 4.5,
+            "spring_damping": 12.0,
+            "timing_offset_ms": 0.0,
+        },
+    ),
 ]
 
 
@@ -166,11 +186,18 @@ class SettingsPage:
         self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), t("label_click_through"))
         self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), t("label_topmost"))
         self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
+        self._btn_start_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_start_bureau"))
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._lang_btns: List[Tuple[str, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
         self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), t("btn_custom_short"))
+        self._btn_mirror = Button(pygame.Rect(0, 0, 10, 10), t("btn_mirror"))
+        self._btn_reset_pet = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_pet"))
         self._preset_btns: List[Tuple[str, float, float, Dict[str, float], Button]] = []
+
+        # Interactive VU-meter marker dragging ("threshold" | "peak_threshold" | None)
+        self._meter_rect: pygame.Rect = pygame.Rect(0, 0, 0, 0)
+        self._dragging_meter_attr: Optional[str] = None
 
         # Double-click to replace a numeric field + press-and-hold repeat on -/+ buttons
         self._replace_mode: bool = False
@@ -194,6 +221,7 @@ class SettingsPage:
         self.edit_text = ""
         self._replace_mode = False
         self._hold_attr = None
+        self._dragging_meter_attr = None
 
     def update_hold(
         self,
@@ -245,9 +273,21 @@ class SettingsPage:
         pet_cfg.sanitize()
         return True
 
+    def _step_multiplier(self) -> float:
+        mods = pygame.key.get_mods()
+        if mods & pygame.KMOD_SHIFT:
+            return 5.0
+        if mods & pygame.KMOD_CTRL:
+            return 0.2
+        return 1.0
+
     def _nudge_field(self, pet_cfg: PetConfig, spec: FieldSpec, direction: int) -> None:
         cur = float(getattr(pet_cfg, spec.attr))
-        new_val = clamp(cur + direction * spec.step, spec.lo, spec.hi)
+        mult = self._step_multiplier()
+        delta = direction * spec.step * mult
+        if spec.is_int and abs(delta) < 1.0:
+            delta = float(direction)
+        new_val = clamp(cur + delta, spec.lo, spec.hi)
         if spec.is_int:
             setattr(pet_cfg, spec.attr, int(round(new_val)))
         else:
@@ -255,6 +295,16 @@ class SettingsPage:
         pet_cfg.sanitize()
         if self.focused_attr == spec.attr:
             self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
+
+    def _update_meter_drag(self, pet_cfg: PetConfig, mouse_x: int) -> None:
+        if self._dragging_meter_attr is None or self._meter_rect.width <= 0:
+            return
+        ratio = clamp((mouse_x - self._meter_rect.left) / float(self._meter_rect.width), 0.0, 1.0)
+        if self._dragging_meter_attr == "threshold":
+            pet_cfg.threshold = round(clamp(ratio, 0.0, 0.95), 2)
+        elif self._dragging_meter_attr == "peak_threshold":
+            pet_cfg.peak_threshold = round(clamp(ratio, 0.0, 1.0), 2)
+        pet_cfg.sanitize()
 
     def handle_event(
         self,
@@ -322,6 +372,20 @@ class SettingsPage:
                     return True
             return False
 
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            if self._dragging_meter_attr is not None:
+                self._dragging_meter_attr = None
+                callbacks["on_settings_changed"]()
+                return True
+            return False
+
+        if event.type == pygame.MOUSEMOTION:
+            if self._dragging_meter_attr is not None:
+                self._update_meter_drag(pet_cfg, event.pos[0])
+                callbacks["on_settings_changed"]()
+                return True
+            return False
+
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             pos = event.pos
 
@@ -332,6 +396,17 @@ class SettingsPage:
                 self.focused_attr = None
                 self._replace_mode = False
                 callbacks["on_settings_changed"]()
+
+            # Direct drag on live VU-meter to adjust Threshold (gold) or Peak threshold (cyan)
+            if self._meter_rect.width > 0 and self._meter_rect.inflate(10, 18).collidepoint(pos):
+                th_x = self._meter_rect.left + int(self._meter_rect.width * clamp(pet_cfg.threshold, 0.0, 1.0))
+                pk_x = self._meter_rect.left + int(self._meter_rect.width * clamp(pet_cfg.peak_threshold, 0.0, 1.0))
+                self._dragging_meter_attr = (
+                    "threshold" if abs(pos[0] - th_x) <= abs(pos[0] - pk_x) else "peak_threshold"
+                )
+                self._update_meter_drag(pet_cfg, pos[0])
+                callbacks["on_settings_changed"]()
+                return True
 
             if self._btn_back.hit(pos):
                 callbacks["on_close"]()
@@ -374,6 +449,11 @@ class SettingsPage:
                 callbacks["on_toggle_obs_bureau"]()
                 return True
 
+            # Start directly in Desktop (Bureau) mode toggle
+            if self._btn_start_bureau.hit(pos):
+                callbacks["on_toggle_start_bureau"]()
+                return True
+
             # Pet selector tabs
             for idx, btn in self._pet_tabs:
                 if btn.hit(pos):
@@ -385,6 +465,12 @@ class SettingsPage:
                 return True
             if self._btn_custom.hit(pos):
                 callbacks["on_pick_custom"]()
+                return True
+            if self._btn_mirror.hit(pos):
+                callbacks["on_toggle_mirror"]()
+                return True
+            if self._btn_reset_pet.hit(pos):
+                callbacks["on_reset_pet"]()
                 return True
 
             for name_key, fmin, fmax, pvals, btn in self._preset_btns:
@@ -495,35 +581,45 @@ class SettingsPage:
         self._btn_fps.draw(surface, f_bold, mouse_pos)
         self._btn_reset.draw(surface, f_bold, mouse_pos)
 
-        # Row 2 inside global card: Click-Through + Always on Top + Bureau OBS
+        # Row 2 inside global card: 4 evenly-spaced toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau)
+        g_gap = 8
+        g_btn_w = (g_card.width - 32 - g_gap * 3) // 4
+        gx = g_card.left + 16
+
         self._btn_click_through = Button(
-            pygame.Rect(36, 104, 174, 28),
+            pygame.Rect(gx, 104, g_btn_w, 28),
             f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}",
             active=settings.click_through,
             accent=(196, 62, 148),
         )
         self._btn_click_through.draw(surface, f_sm_b, mouse_pos)
+        gx += g_btn_w + g_gap
 
         self._btn_topmost = Button(
-            pygame.Rect(218, 104, 152, 28),
+            pygame.Rect(gx, 104, g_btn_w, 28),
             f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}",
             active=settings.always_on_top,
             accent=(44, 128, 152),
         )
         self._btn_topmost.draw(surface, f_sm_b, mouse_pos)
+        gx += g_btn_w + g_gap
 
         self._btn_obs_bureau = Button(
-            pygame.Rect(378, 104, 156, 28),
+            pygame.Rect(gx, 104, g_btn_w, 28),
             f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}",
             active=settings.obs_visible_bureau,
             accent=(34, 156, 84),
         )
         self._btn_obs_bureau.draw(surface, f_sm_b, mouse_pos)
+        gx += g_btn_w + g_gap
 
-        hk_max_w = max(80, g_card.right - 14 - 544)
-        hk_str = truncate_text(f_sm, t("hint_hotkeys"), hk_max_w)
-        hk_txt = f_sm.render(hk_str, True, TEXT_MUTED)
-        surface.blit(hk_txt, (544, 111))
+        self._btn_start_bureau = Button(
+            pygame.Rect(gx, 104, g_card.right - 16 - gx, 28),
+            f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}",
+            active=settings.start_in_bureau,
+            accent=(112, 82, 220),
+        )
+        self._btn_start_bureau.draw(surface, f_sm_b, mouse_pos)
 
         # ---- Pet Selector Tabs ----
         self._pet_tabs = []
@@ -546,40 +642,90 @@ class SettingsPage:
         pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
         pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
 
-        # Quick bar inside pet card: Mascot, Custom, Freq Presets, Live Band Meter
+        # Quick Row 1 inside pet card: Mascot, Custom, Mirror, Reset pet, Interactive Live Band Meter
         qy = p_card.top + 8
-        self._btn_gallery = Button(pygame.Rect(34, qy, 178, 30), t("btn_mascot_fmt", name=mascot_name), active=True)
-        self._btn_custom = Button(pygame.Rect(220, qy, 88, 30), t("btn_custom_short"))
+        self._btn_gallery = Button(pygame.Rect(34, qy, 156, 28), t("btn_mascot_fmt", name=mascot_name), active=True)
+        self._btn_custom = Button(pygame.Rect(196, qy, 76, 28), t("btn_custom_short"))
+        self._btn_mirror = Button(
+            pygame.Rect(278, qy, 92, 28),
+            f"{t('btn_mirror')} : {t('on') if pet_cfg.flip_x else t('off')}",
+            active=pet_cfg.flip_x,
+            accent=(44, 128, 152),
+        )
+        self._btn_reset_pet = Button(pygame.Rect(376, qy, 78, 28), t("btn_reset_pet"))
         self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
         self._btn_custom.draw(surface, f_sm, mouse_pos)
+        self._btn_mirror.draw(surface, f_sm_b if pet_cfg.flip_x else f_sm, mouse_pos)
+        self._btn_reset_pet.draw(surface, f_sm, mouse_pos)
 
-        self._preset_btns = []
-        px = 318
-        for p_key, _name_key, fmin, fmax, pvals in FREQ_PRESETS:
-            p_lbl = t(p_key)
-            pb = Button(pygame.Rect(px, qy, 58, 30), p_lbl)
-            pb.draw(surface, f_sm, mouse_pos)
-            self._preset_btns.append((_name_key, fmin, fmax, pvals, pb))
-            px += 64
-
-        # Live Band Signal Meter (shows live level + Threshold & Peak threshold markers!)
-        meter_x = px + 8
-        meter_w = max(80, p_card.right - 14 - meter_x)
-        meter_rect = pygame.Rect(meter_x, qy + 12, meter_w, 12)
-        m_lbl = f_sm.render(t("meter_band", fmin=int(pet_cfg.freq_min), fmax=int(pet_cfg.freq_max)), True, pet_cfg.color)
-        surface.blit(m_lbl, (meter_x, qy - 2))
-        pygame.draw.rect(surface, (36, 38, 66), meter_rect, border_radius=5)
+        # Interactive Live Band Signal Meter (click & drag gold Threshold / cyan Peak markers!)
+        meter_x = self._btn_reset_pet.rect.right + 12
+        meter_w = max(96, p_card.right - 14 - meter_x)
+        meter_rect = pygame.Rect(meter_x, qy + 13, meter_w, 13)
+        self._meter_rect = meter_rect
+        if self._dragging_meter_attr == "threshold":
+            m_text = t("meter_drag_th", val=pet_cfg.threshold)
+            m_col = ACCENT_GOLD
+        elif self._dragging_meter_attr == "peak_threshold":
+            m_text = t("meter_drag_pk", val=pet_cfg.peak_threshold)
+            m_col = ACCENT_CYAN
+        else:
+            m_text = t("meter_band", fmin=int(pet_cfg.freq_min), fmax=int(pet_cfg.freq_max))
+            m_col = pet_cfg.color
+        m_lbl = f_sm_b.render(truncate_text(f_sm_b, m_text, meter_w), True, m_col)
+        surface.blit(m_lbl, (meter_x, qy - 3))
+        meter_hov = meter_rect.inflate(10, 14).collidepoint(mouse_pos) or (self._dragging_meter_attr is not None)
+        pygame.draw.rect(surface, (42, 44, 76) if meter_hov else (36, 38, 66), meter_rect, border_radius=5)
         raw_w = int(meter_rect.width * clamp(pet_signal.raw_level, 0.0, 1.0))
         if raw_w > 0:
-            pygame.draw.rect(surface, lerp_color((60, 64, 96), pet_cfg.color, 0.45), (meter_rect.left, meter_rect.top, raw_w, meter_rect.height), border_radius=5)
+            pygame.draw.rect(
+                surface,
+                lerp_color((60, 64, 96), pet_cfg.color, 0.45),
+                (meter_rect.left, meter_rect.top, raw_w, meter_rect.height),
+                border_radius=5,
+            )
         env_w = int(meter_rect.width * clamp(pet_signal.energy, 0.0, 1.0))
         if env_w > 0:
             pygame.draw.rect(surface, pet_cfg.color, (meter_rect.left, meter_rect.top, env_w, meter_rect.height), border_radius=5)
-        # Threshold marker (gold) & Peak threshold marker (cyan)
+
+        # Threshold marker (gold) & Peak threshold marker (cyan) with draggable triangle handles
         th_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.threshold, 0.0, 1.0))
         pk_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.peak_threshold, 0.0, 1.0))
-        pygame.draw.line(surface, ACCENT_GOLD, (th_x, meter_rect.top - 2), (th_x, meter_rect.bottom + 2), 2)
-        pygame.draw.line(surface, ACCENT_CYAN, (pk_x, meter_rect.top - 2), (pk_x, meter_rect.bottom + 2), 2)
+        for mx, mcol, attr in ((th_x, ACCENT_GOLD, "threshold"), (pk_x, ACCENT_CYAN, "peak_threshold")):
+            is_drag = self._dragging_meter_attr == attr
+            w_line = 3 if is_drag else 2
+            pygame.draw.line(surface, mcol, (mx, meter_rect.top - 2), (mx, meter_rect.bottom + 2), w_line)
+            tri_sz = 5 if (is_drag or meter_hov) else 4
+            pygame.draw.polygon(
+                surface,
+                mcol,
+                [(mx - tri_sz, meter_rect.top - tri_sz - 1), (mx + tri_sz, meter_rect.top - tri_sz - 1), (mx, meter_rect.top)],
+            )
+
+        # Quick Row 2 inside pet card: 5 Presets (Basses, Mids, Aigus, Full, Voix) + meter legend
+        qy2 = qy + 33
+        pr_lbl = f_sm_b.render(t("label_presets"), True, TEXT_MUTED)
+        surface.blit(pr_lbl, (34, qy2 + 5))
+        self._preset_btns = []
+        px = 34 + pr_lbl.get_width() + 8
+        for p_key, _name_key, fmin, fmax, pvals in FREQ_PRESETS:
+            p_lbl = t(p_key)
+            accent = (112, 82, 220) if p_key == "preset_voice" else None
+            pb = Button(pygame.Rect(px, qy2, 60, 25), p_lbl, accent=accent)
+            pb.draw(surface, f_sm, mouse_pos)
+            self._preset_btns.append((_name_key, fmin, fmax, pvals, pb))
+            px += 66
+
+        # Meter color legend on the right of presets row
+        leg_x = max(px + 8, meter_x)
+        if leg_x + 110 <= p_card.right - 14:
+            pygame.draw.circle(surface, ACCENT_GOLD, (leg_x + 5, qy2 + 12), 4)
+            t_th = f_sm.render(t("meter_legend_th"), True, TEXT_MUTED)
+            surface.blit(t_th, (leg_x + 13, qy2 + 5))
+            lx2 = leg_x + 22 + t_th.get_width()
+            pygame.draw.circle(surface, ACCENT_CYAN, (lx2 + 5, qy2 + 12), 4)
+            t_pk = f_sm.render(t("meter_legend_pk"), True, TEXT_MUTED)
+            surface.blit(t_pk, (lx2 + 13, qy2 + 5))
 
         # ---- 2-Column Numeric Parameter Form ----
         self._field_widgets = []
@@ -587,16 +733,31 @@ class SettingsPage:
         inner_w = p_card.width - 28
         col_w = (inner_w - col_gap) // 2
         n_rows = max(len(LEFT_FIELDS), len(RIGHT_FIELDS))
-        row_step = 32
-        row_h = 29
-        start_y = qy + 38
+        row_step = 30
+        row_h = 27
+        start_y = qy2 + 31
         # Compact rows on shorter windows so the live preview panel always keeps usable height
-        preview_min_h = 76
-        preview_bottom = p_card.bottom - 34
+        preview_min_h = 74
+        preview_bottom = p_card.bottom - 30
         budget = preview_bottom - (start_y + 6) - preview_min_h
         if budget > 0 and n_rows * row_step > budget:
-            row_step = max(27, budget // n_rows)
-            row_h = max(25, row_step - 2)
+            row_step = max(25, budget // n_rows)
+            row_h = max(23, row_step - 2)
+
+        hovered_tip: Optional[str] = None
+        if meter_hov:
+            hovered_tip = t("tip_meter_drag")
+        elif self._btn_mirror.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_mirror")
+        elif self._btn_reset_pet.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_reset_pet")
+        elif self._btn_start_bureau.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_start_bureau")
+        else:
+            for p_name_key, _, _, _, pb in self._preset_btns:
+                if p_name_key == "preset_voice" and pb.rect.collidepoint(mouse_pos):
+                    hovered_tip = t("tip_preset_voice")
+                    break
 
         for col_idx, fields in enumerate((LEFT_FIELDS, RIGHT_FIELDS)):
             col_x = p_card.left + 14 + col_idx * (col_w + col_gap)
@@ -604,15 +765,20 @@ class SettingsPage:
                 ry = start_y + row_i * row_step
                 row_rect = pygame.Rect(col_x, ry, col_w, row_h)
 
+                if row_rect.collidepoint(mouse_pos):
+                    pygame.draw.rect(surface, (30, 32, 56), row_rect.inflate(4, 0), border_radius=6)
+                    if spec.tooltip:
+                        hovered_tip = t(spec.tooltip)
+
                 # Label on left
                 lbl_s = truncate_text(f_sm, t(spec.label), col_w - 156)
                 lbl_surf = f_sm.render(lbl_s, True, TEXT_MAIN)
                 surface.blit(lbl_surf, (col_x + 2, ry + (row_h - lbl_surf.get_height()) // 2))
 
                 # Minus, Text Input, Plus on right
-                plus_r = pygame.Rect(col_x + col_w - 26, ry + 3, 26, row_h - 6)
-                inp_r = pygame.Rect(plus_r.left - 96, ry + 3, 92, row_h - 6)
-                minus_r = pygame.Rect(inp_r.left - 30, ry + 3, 26, row_h - 6)
+                plus_r = pygame.Rect(col_x + col_w - 26, ry + 2, 26, row_h - 4)
+                inp_r = pygame.Rect(plus_r.left - 96, ry + 2, 92, row_h - 4)
+                minus_r = pygame.Rect(inp_r.left - 30, ry + 2, 26, row_h - 4)
 
                 is_focused = self.focused_attr == spec.attr
                 inp_bg = (18, 20, 38) if is_focused else (32, 34, 58)
@@ -625,9 +791,9 @@ class SettingsPage:
                     sel_surf = f_ui.render(shown, True, (16, 18, 34))
                     sel_bg = pygame.Rect(
                         inp_r.left + 4,
-                        inp_r.top + 3,
+                        inp_r.top + 2,
                         min(inp_r.width - 8, sel_surf.get_width() + 8),
-                        inp_r.height - 6,
+                        inp_r.height - 4,
                     )
                     pygame.draw.rect(surface, ACCENT_CYAN, sel_bg, border_radius=4)
                     surface.blit(sel_surf, (inp_r.left + 8, inp_r.centery - sel_surf.get_height() // 2))
@@ -655,8 +821,11 @@ class SettingsPage:
                 surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
             )
 
-        drag_hint = f_sm.render(t("hint_bureau_drag"), True, TEXT_MUTED)
-        surface.blit(drag_hint, (p_card.left + 16, p_card.bottom - 22))
+        # Footer bar: live contextual tooltip when hovering a control/field, else helpful hints
+        footer_text = hovered_tip if hovered_tip else t("hint_bureau_drag")
+        footer_col = ACCENT_CYAN if hovered_tip else TEXT_MUTED
+        footer_surf = f_sm.render(truncate_text(f_sm, footer_text, p_card.width - 32), True, footer_col)
+        surface.blit(footer_surf, (p_card.left + 16, p_card.bottom - 22))
 
     def _draw_pet_preview(
         self,

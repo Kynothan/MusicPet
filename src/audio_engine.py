@@ -24,6 +24,22 @@ try:
 except ImportError:
     pyaudio = None
 
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
+
+def _is_pid_running(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if psutil is not None:
+        try:
+            return psutil.pid_exists(pid)
+        except Exception:
+            return True
+    return True
+
 
 @dataclass
 class AudioDevice:
@@ -457,6 +473,63 @@ class AudioEngine:
     def refresh_windows(self) -> List[WindowAudioTarget]:
         self.windows = list_audio_windows()
         return self.windows
+
+    def find_device_by_name(self, name: str) -> Optional[AudioDevice]:
+        """Look up a WASAPI device by raw name (preferred) or localized display name."""
+        if not name:
+            return None
+        if not self.devices:
+            self.refresh_devices()
+        target = name.strip().lower()
+        for dev in self.devices:
+            if dev.name.strip().lower() == target or dev.display_name.strip().lower() == target:
+                return dev
+        return None
+
+    def poll_per_pet_auto_reconnect(self, configs: List[PetConfig]) -> List[Tuple[int, str]]:
+        """Auto-reattach per-pet window captures when a saved app launches later or restarts with a new PID."""
+        if self.audio_mode != "per_pet" or self.demo_mode:
+            return []
+
+        needs_check: List[int] = []
+        dead_keys: List[Tuple[str, int]] = []
+        for idx, cfg in enumerate(configs):
+            if cfg.source_kind != "window" or not cfg.source_id:
+                continue
+            key = self._pet_source_keys.get(idx)
+            if key is None or key[0] != "window" or key not in self._pet_streams:
+                needs_check.append(idx)
+                continue
+            cap, _ = self._pet_streams[key]
+            pid = int(key[1])
+            if (not getattr(cap, "started", False)) or (not _is_pid_running(pid)):
+                dead_keys.append(key)
+                needs_check.append(idx)
+
+        if not needs_check:
+            return []
+
+        # Stop any dead window captures before re-binding
+        for dk in set(dead_keys):
+            entry = self._pet_streams.pop(dk, None)
+            if entry is not None:
+                entry[0].stop()
+            for pet_i, cur_k in list(self._pet_source_keys.items()):
+                if cur_k == dk:
+                    self._pet_source_keys[pet_i] = None
+
+        self.refresh_windows()
+        reconnected: List[Tuple[int, str]] = []
+        for idx in needs_check:
+            cfg = configs[idx]
+            target_exe = cfg.source_id.lower()
+            match = next((w for w in self.windows if w.exe_name.lower() == target_exe), None)
+            if match is not None and self.set_pet_window_source(idx, match):
+                cfg.source_label = match.display_name
+                reconnected.append((idx, match.display_name))
+
+        self._cleanup_unused_pet_streams()
+        return reconnected
 
     def start(self, device: Optional[AudioDevice] = None) -> bool:
         """Start the global audio stream (used in Global mode and as fallback)."""
