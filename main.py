@@ -588,13 +588,31 @@ class MusicPetApp:
         )
 
     def _set_num_pets(self, count: int) -> None:
+        old_n = len(self.settings.pets)
         self.settings.set_num_pets(count, preserve_existing=True)
         self._sync_animators_from_settings()
         if self.settings.audio_mode == "per_pet":
+            # In Source/Pet mode, newly added pets join the targeted setup on the default audio
+            # output (Audio PC loopback) instead of being left in the "global" state.
+            out_dev = self._default_output_device()
+            for idx in range(old_n, len(self.settings.pets)):
+                pcfg = self.settings.pets[idx]
+                if out_dev is not None and self.audio.set_pet_device_source(idx, out_dev):
+                    pcfg.source_kind = "device"
+                    pcfg.source_id = out_dev.name
+                    pcfg.source_label = out_dev.display_name
+            self._materialize_global_pets()
             self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
         self._layout_stage_buttons()
         self._save_settings()
         self._notify(t("notif_num_pets", count=count), 1.8)
+
+    def _default_output_device(self) -> Optional[AudioDevice]:
+        """Default PC audio output (WASAPI loopback), fallback: the current global device."""
+        loopbacks = [d for d in self.audio.devices if d.is_loopback]
+        if loopbacks:
+            return next((d for d in loopbacks if d.is_default), loopbacks[0])
+        return self.audio.current_device
 
     def _recenter_pets(self) -> None:
         n = len(self.settings.pets)
