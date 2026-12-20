@@ -241,6 +241,7 @@ class SettingsPage:
         self._btn_click_through = Button(pygame.Rect(0, 0, 10, 10), t("label_click_through"))
         self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), t("label_topmost"))
         self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
+        self._btn_effects = Button(pygame.Rect(0, 0, 10, 10), t("label_effects"))
         self._btn_start_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_start_bureau"))
         self._btn_support = Button(
             pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91)
@@ -605,6 +606,11 @@ class SettingsPage:
                 callbacks["on_toggle_start_bureau"]()
                 return True
 
+            # Visual effects toggle (equalizer, rings, particles — sleepy zzz always stay)
+            if self._btn_effects.hit(pos) and "on_toggle_effects" in callbacks:
+                callbacks["on_toggle_effects"]()
+                return True
+
             # Ko-fi support button (opens ko-fi.com/kynothan in the browser)
             if self._btn_support.hit(pos) and "on_open_support" in callbacks:
                 callbacks["on_open_support"]()
@@ -780,55 +786,37 @@ class SettingsPage:
         self._btn_fps.draw(surface, f_bold, mouse_pos)
         self._btn_reset.draw(surface, f_bold, mouse_pos)
 
-        # Row 2 inside global card: 4 toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau) + Ko-fi support button
-        g_gap = 8
-        g_btn_w = (g_card.width - 32 - g_gap * 4) // 5
-        gx = g_card.left + 16
-
-        self._btn_click_through = Button(
-            pygame.Rect(gx, 104, g_btn_w, 28),
-            f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}",
-            active=settings.click_through,
-            accent=(196, 62, 148),
-        )
-        self._btn_click_through.draw(surface, f_sm_b, mouse_pos)
-        gx += g_btn_w + g_gap
-
-        self._btn_topmost = Button(
-            pygame.Rect(gx, 104, g_btn_w, 28),
-            f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}",
-            active=settings.always_on_top,
-            accent=(44, 128, 152),
-        )
-        self._btn_topmost.draw(surface, f_sm_b, mouse_pos)
-        gx += g_btn_w + g_gap
-
-        self._btn_obs_bureau = Button(
-            pygame.Rect(gx, 104, g_btn_w, 28),
-            f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}",
-            active=settings.obs_visible_bureau,
-            accent=(34, 156, 84),
-        )
-        self._btn_obs_bureau.draw(surface, f_sm_b, mouse_pos)
-        gx += g_btn_w + g_gap
-
-        self._btn_start_bureau = Button(
-            pygame.Rect(gx, 104, g_btn_w, 28),
-            f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}",
-            active=settings.start_in_bureau,
-            accent=(112, 82, 220),
-        )
-        self._btn_start_bureau.draw(surface, f_sm_b, mouse_pos)
-        gx += g_btn_w + g_gap
-
-        # Ko-fi support button (coral accent, opens ko-fi.com/kynothan in the browser)
-        self._btn_support = Button(
-            pygame.Rect(gx, 104, g_card.right - 16 - gx, 28),
-            t("btn_support"),
-            active=True,
-            accent=(255, 94, 91),
-        )
-        self._btn_support.draw(surface, f_sm_b, mouse_pos)
+        # Row 2 inside global card: 5 toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau, Effects)
+        # + Ko-fi support button — widths follow the label sizes so everything fits on one row
+        g_gap = 6
+        g_inset = 16
+        row2 = [
+            ("_btn_click_through", f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}", settings.click_through, (196, 62, 148)),
+            ("_btn_topmost", f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}", settings.always_on_top, (44, 128, 152)),
+            ("_btn_obs_bureau", f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}", settings.obs_visible_bureau, (34, 156, 84)),
+            ("_btn_start_bureau", f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}", settings.start_in_bureau, (112, 82, 220)),
+            ("_btn_effects", f"{t('label_effects')} : {t('on') if settings.show_visualizer else t('off')}", settings.show_visualizer, (52, 142, 190)),
+            ("_btn_support", t("btn_support"), True, (255, 94, 91)),
+        ]
+        g_need = [f_sm_b.size(lbl)[0] + 16 for _, lbl, _, _ in row2]
+        g_avail = g_card.width - g_inset * 2 - g_gap * (len(row2) - 1)
+        if sum(g_need) > g_avail:
+            # Narrow window: tighten margins/gaps (label + 14 px is the exact non-truncating width)
+            g_gap = 4
+            g_inset = 12
+            g_need = [f_sm_b.size(lbl)[0] + 14 for _, lbl, _, _ in row2]
+            g_avail = g_card.width - g_inset * 2 - g_gap * (len(row2) - 1)
+        g_extra = max(0, (g_avail - sum(g_need)) // len(row2))
+        g_widths = [w + g_extra for w in g_need]
+        if sum(g_widths) > g_avail:
+            g_widths = [max(44, int(w * g_avail / max(1, sum(g_need)))) for w in g_need]
+        g_widths[-1] += g_avail - sum(g_widths)  # absorb rounding on the last button
+        gx = g_card.left + g_inset
+        for (attr, lbl, active, accent), bw in zip(row2, g_widths):
+            btn = Button(pygame.Rect(gx, 104, bw, 28), lbl, active=active, accent=accent)
+            btn.draw(surface, f_sm_b, mouse_pos)
+            setattr(self, attr, btn)
+            gx += bw + g_gap
 
         # ---- Pet Selector Tabs ----
         self._pet_tabs = []
@@ -982,6 +970,8 @@ class SettingsPage:
             hovered_tip = t("tip_reset_pet")
         elif self._btn_start_bureau.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_start_bureau")
+        elif self._btn_effects.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_effects")
         elif self._btn_support.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_support")
         elif self._btn_update.rect.collidepoint(mouse_pos):

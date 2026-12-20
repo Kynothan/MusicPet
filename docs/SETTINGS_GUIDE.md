@@ -2,6 +2,8 @@
 
 Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`) afin de régler finement le comportement de tes 1 à 6 mascottes selon ton style de musique (EDM, Lo-Fi, Rock, Rap, Synthwave...).
 
+> **Astuce :** les raccourcis clavier de la Scène (`1`–`6`, `←`/`→`, `F`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs sur la page Réglages (sauf `R`, réservé à la Scène) ; ils sont ignorés pendant la saisie d'un champ numérique.
+
 ## Réglages globaux
 
 - **Langue (`FR` / `EN`)** : sélecteur dans l'en-tête (à gauche de « Retour Scène »). Bascule instantanément toute l'interface entre français et anglais ; le choix est mémorisé dans `settings.json`. Tous les textes proviennent de `assets/i18n/fr.json` et `assets/i18n/en.json`.
@@ -15,6 +17,10 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Click-Through** : active `WS_EX_TRANSPARENT` en Mode Bureau pour que tes clics traversent vers tes applis/jeux. Maintenir **`Ctrl`** suspend temporairement le Click-Through pour déplacer (`Ctrl + Clic`) ou redimensionner (`Ctrl + Molette`).
 - **Always on Top** : maintient la fenêtre principale au-dessus des autres fenêtres (`WS_EX_TOPMOST`).
 - **Bureau OBS** : rend les fenêtres de pets visibles dans la Capture de fenêtre d'OBS.
+- **Auto Bureau** : lance directement MusicPet en Mode Bureau transparent au prochain démarrage.
+- **Effets (`ON`/`OFF`, touche `V`)** : active ou désactive les effets visuels — égaliseur de la Scène, ondes au sol et particules autour des pets (notes, cœurs, étoiles, confettis). Les **« zzz » du dodo** restent affichés même effets coupés.
+- **MAJ** : vérifie et installe les mises à jour depuis GitHub Releases.
+- **♥ Soutenir** : ouvre [ko-fi.com/kynothan](https://ko-fi.com/kynothan) dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.
 
 ## Manipuler les valeurs
 
@@ -22,12 +28,13 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Double-clic** dans un champ : sélectionne toute la valeur pour la remplacer directement dès la première touche tapée.
 - **Boutons `-` / `+`** : un clic ajuste d'un pas ; **appui maintenu** = variation continue (délai d'environ 0,4 s puis répétition rapide).
 - **Molette** sur une ligne : ajuste la valeur.
-- **Presets `Basses` / `Mids` / `Aigus` / `Full`** : appliquent un jeu complet de valeurs audio & physique au pet en cours (fréquences, enveloppe, peak, squash, horizontal link, spring frequence/damping, timing offset) ; la taille d'image, l'opacité et la position sont conservées.
+- **Presets `Basses` / `Mids` / `Aigus` / `Full` / `Voix`** : appliquent un jeu complet de valeurs audio & physique au pet en cours (fréquences, enveloppe, peak, squash, horizontal link, spring frequence/damping, timing offset) ; la taille d'image, l'opacité et la position sont conservées. Le preset **Voix** cible le micro / VTubing (`85–4000 Hz`).
+- **Boutons `Miroir` / `Salto` / `Reset pet`** : retournent horizontalement le sprite (`F`), activent ou désactivent les saltos 360° sur les gros drops et au clic, ou restaurent uniquement les réglages audio & physique de ce pet (sprite conservé).
 - **Aperçu en direct** : panneau en bas de la carte montrant le pet sélectionné réagir à la musique avec un badge d'état (*Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*).
 
 ---
 
-## Détail des 15 paramètres par pet
+## Détail des 16 paramètres par pet
 
 ### 1. Audio & Enveloppe
 
@@ -50,6 +57,7 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 | **Horizontal link (%)** | `0` ~ `150 %` | `75–100 %` conserve le volume naturel quand le sprite s'écrase ; `120–150 %` exagère l'effet gélatineux. |
 | **Spring frequency (Hz)** | `1` ~ `12 Hz` | `2.5–3.5 Hz` = lourd et souple (basses) ; `5–8 Hz` = vif et dynamique (aigus). |
 | **Spring damping** | `1` ~ `40` | `6–10` = rebonds multiples très élastiques ; `12–18` = équilibré ; `25+` = net sans oscillation. |
+| **Dance speed** | `0.3` ~ `1.5×` | Vitesse et énergie globale de la danse de ce pet : `0.5×` = chill, `1.0×` = équilibré, `1.5×` = nerveux. |
 | **Image size (px)** | `64` ~ `1024 px` | Taille exacte du sprite (modifiable à la volée avec `Ctrl + Molette` en Mode Bureau). |
 | **Opacity (%)** | `6` ~ `100 %` | Parfait pour rendre un pet discret (ex. `65 %`) par-dessus un jeu ou un éditeur de code. |
 

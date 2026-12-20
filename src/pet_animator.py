@@ -898,7 +898,11 @@ class PetAnimator:
 
         surface.blit(transformed, rect)
 
-        if show_effects:
+        # Visual effects can be switched off, but the sleepy "zzz" particles always stay visible
+        effect_particles = (
+            self.particles if show_effects else [p for p in self.particles if p.kind == "zzz"]
+        )
+        if effect_particles:
             # Anchor particles cleanly near the pet's head/top and scale proportionally with pet size!
             p_scale = max(0.55, min(2.2, target_h / 152.0))
             head_y = rect.top + target_h * 0.16
@@ -906,7 +910,7 @@ class PetAnimator:
             min_head_y = safe.top + min(safe.height * 0.28, 46.0 * min(1.4, p_scale))
             origin_y = max(head_y, min_head_y)
             origin_x = max(safe.left + 20.0, min(safe.right - 20.0, float(rect.centerx)))
-            for p in self.particles:
+            for p in effect_particles:
                 self._draw_particle(surface, origin_x, origin_y, p, transparent_mode, p_scale=p_scale)
 
         return rect

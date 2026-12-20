@@ -720,6 +720,12 @@ class MusicPetApp:
         self._save_settings()
         self._notify(t("notif_topmost_on") if self.settings.always_on_top else t("notif_topmost_off"), 1.8)
 
+    def toggle_visual_effects(self) -> None:
+        """Toggle visual effects (equalizer, floor rings, particles). Sleepy zzz particles always stay."""
+        self.settings.show_visualizer = not self.settings.show_visualizer
+        self._save_settings()
+        self._notify(t("notif_visual_on") if self.settings.show_visualizer else t("notif_visual_off"), 1.5)
+
     def toggle_click_through(self) -> None:
         self.settings.click_through = not self.settings.click_through
         if self.transparent_mode:
@@ -869,6 +875,7 @@ class MusicPetApp:
             "on_toggle_topmost": self.toggle_always_on_top,
             "on_toggle_obs_bureau": self.toggle_obs_visible_bureau,
             "on_toggle_start_bureau": self.toggle_start_in_bureau,
+            "on_toggle_effects": self.toggle_visual_effects,
             "on_update_action": self._trigger_update_action,
             "on_open_support": self._open_support_page,
             "on_select_pet": self._select_pet,
@@ -957,6 +964,56 @@ class MusicPetApp:
                 self.running = False
                 break
 
+    def _handle_view_shortcut(self, event: pygame.event.Event, allow_randomize: bool = False) -> bool:
+        """Apply a Stage-style keyboard shortcut (pet select, mascot cycle, toggles...).
+
+        Shared by the Stage view and the Settings page. R (randomize) is Stage-only.
+        Returns True when the key was recognized and handled.
+        """
+        key = event.key
+        if key == pygame.K_o:
+            self.toggle_obs_mode()
+        elif key == pygame.K_b and self.obs_mode:
+            self.obs_bg_index = (self.obs_bg_index + 1) % len(self.obs_bg_options)
+            bg_key, _ = self.obs_bg_options[self.obs_bg_index]
+            self._notify(t("notif_obs_bg", bg=t(bg_key)), 1.5)
+        elif key == pygame.K_t:
+            # Right after a Ctrl+Alt+T hotkey toggle the Stage window regains focus while T is
+            # still held: its repeated KEYDOWN would toggle straight back to Bureau mode (the
+            # window "blinks" open then closes again). Ignore T for a short grace period.
+            if time.monotonic() - self._last_bureau_toggle_ts >= 0.6:
+                self.toggle_transparent_mode()
+        elif key == pygame.K_p and not self.transparent_mode:
+            self.toggle_always_on_top()
+        elif key == pygame.K_c:
+            self.toggle_click_through()
+        elif key == pygame.K_v:
+            self.toggle_visual_effects()
+        elif key == pygame.K_d:
+            self._toggle_demo()
+        elif key == pygame.K_r and allow_randomize:
+            self._randomize_pets()
+        elif key == pygame.K_f:
+            self._toggle_pet_mirror(self.selected_pet_idx)
+        elif key == pygame.K_g and not self.transparent_mode:
+            self.dropdown.close()
+            self.gallery.open()
+        elif key == pygame.K_LEFT:
+            self._cycle_mascot(self.selected_pet_idx, -1)
+        elif key == pygame.K_RIGHT:
+            self._cycle_mascot(self.selected_pet_idx, 1)
+        elif key == pygame.K_SPACE:
+            for i, anim in enumerate(self.animators):
+                cfg = self.settings.pets[i]
+                anim.trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
+        elif pygame.K_1 <= key <= pygame.K_6:
+            idx = key - pygame.K_1
+            if idx < len(self.settings.pets):
+                self._select_pet(idx)
+        else:
+            return False
+        return True
+
     def _handle_events(self) -> None:
         self._handle_tray_events()
         if not self.running:
@@ -1027,14 +1084,14 @@ class MusicPetApp:
                     )
                 continue
 
-            # Settings page mode
+            # Settings page mode (same view shortcuts as Stage — R stays Stage-only)
             if self.in_settings_page and not self.transparent_mode:
                 if (
                     event.type == pygame.KEYDOWN
-                    and event.key == pygame.K_g
                     and self.settings_page.focused_attr is None
+                    and event.key not in (pygame.K_ESCAPE, pygame.K_s)
+                    and self._handle_view_shortcut(event, allow_randomize=False)
                 ):
-                    self.gallery.open()
                     continue
                 self.settings_page.handle_event(event, self.settings, self.selected_pet_idx, self._settings_callbacks())
                 continue
@@ -1050,50 +1107,11 @@ class MusicPetApp:
                         self.toggle_transparent_mode()
                     else:
                         self.running = False
-                elif event.key == pygame.K_o:
-                    self.toggle_obs_mode()
-                elif event.key == pygame.K_b and self.obs_mode:
-                    self.obs_bg_index = (self.obs_bg_index + 1) % len(self.obs_bg_options)
-                    bg_key, _ = self.obs_bg_options[self.obs_bg_index]
-                    self._notify(t("notif_obs_bg", bg=t(bg_key)), 1.5)
-                elif event.key == pygame.K_t:
-                    # Right after a Ctrl+Alt+T hotkey toggle the Stage window regains focus while T is
-                    # still held: its repeated KEYDOWN would toggle straight back to Bureau mode (the
-                    # window "blinks" open then closes again). Ignore T for a short grace period.
-                    if time.monotonic() - self._last_bureau_toggle_ts >= 0.6:
-                        self.toggle_transparent_mode()
                 elif event.key == pygame.K_s and not self.transparent_mode:
                     self.dropdown.close()
                     self.in_settings_page = True
-                elif event.key == pygame.K_p and not self.transparent_mode:
-                    self.toggle_always_on_top()
-                elif event.key == pygame.K_c:
-                    self.toggle_click_through()
-                elif event.key == pygame.K_v:
-                    self.settings.show_visualizer = not self.settings.show_visualizer
-                    self._save_settings()
-                    self._notify(t("notif_visual_on") if self.settings.show_visualizer else t("notif_visual_off"), 1.5)
-                elif event.key == pygame.K_d:
-                    self._toggle_demo()
-                elif event.key == pygame.K_r:
-                    self._randomize_pets()
-                elif event.key == pygame.K_f:
-                    self._toggle_pet_mirror(self.selected_pet_idx)
-                elif event.key == pygame.K_g and not self.transparent_mode:
-                    self.dropdown.close()
-                    self.gallery.open()
-                elif event.key == pygame.K_LEFT:
-                    self._cycle_mascot(self.selected_pet_idx, -1)
-                elif event.key == pygame.K_RIGHT:
-                    self._cycle_mascot(self.selected_pet_idx, 1)
-                elif event.key == pygame.K_SPACE:
-                    for i, anim in enumerate(self.animators):
-                        cfg = self.settings.pets[i]
-                        anim.trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
-                elif pygame.K_1 <= event.key <= pygame.K_6:
-                    idx = event.key - pygame.K_1
-                    if idx < len(self.settings.pets):
-                        self.selected_pet_idx = idx
+                else:
+                    self._handle_view_shortcut(event, allow_randomize=True)
                 continue
 
             # ---- Stage Mode ----

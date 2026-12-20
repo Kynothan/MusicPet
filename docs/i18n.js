@@ -53,7 +53,8 @@ const I18N = {
       "features.f5t": "Physique à Ressorts, DSP Pro & Aperçu Live",
       "features.f5p": `Réglage complet par pet (Sensitivity, Threshold, Attack/Release, Squash %, Spring, Dance speed, Peak, Timing offset…).
               Un <strong>aperçu en direct</strong> montre le pet en cours de configuration réagir à la musique, et chaque preset
-              (Basses, Mids, Aigus, Full, Voix) applique toutes les valeurs du pet en un clic.`,
+              (Basses, Mids, Aigus, Full, Voix) applique toutes les valeurs du pet en un clic.
+              Le bouton <strong>Effets</strong> (ou <kbd>V</kbd>) coupe l'égaliseur, les ondes au sol et les particules — les « zzz » du dodo restent affichés.`,
       "features.f6t": "Sprites Perso PNG & GIF Animés",
       "features.f6p": `Glisse-dépose n'importe quel <code>.png</code>, <code>.gif</code> animé, <code>.webp</code> ou spritesheet
               directement sur un pet (en Scène ou en Mode Bureau) pour l'animer au rythme de ta musique.`,
@@ -79,11 +80,11 @@ const I18N = {
       "screens.tab2": "Galerie (31 Mascottes)",
       "screens.tab3": "Page Réglages",
       "screens.cap1": "Mode Scène : 3 mascottes synchronisées sur Basses / Mids / Aigus avec égaliseur 24 bandes et VU-mètres individuels.",
-      "screens.cap2": "Galerie visuelle : toutes les 31 mascottes pixel-art en grille 5×5 défilante + import de sprites personnalisés.",
+      "screens.cap2": "Galerie visuelle : toutes les 31 mascottes pixel-art en grille 5×5 défilante, croix × en haut à droite (ou G / Échap) pour la refermer + import de sprites personnalisés.",
       "screens.cap3": "Page Réglages : langue FR / EN, nombre de pets (1–6), Frame rate, Reset all, les 16 paramètres par pet avec curseurs, l'égaliseur interactif 72 bandes et l'aperçu en direct qui montre le pet réagir à la musique.",
       "support.badge": "100 % gratuit — sans pub ni abonnement",
       "support.title": "100 % gratuit : si les mascottes te plaisent, dis-le avec un café ☕",
-      "support.text": `Pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours. MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes mettent un peu de joie dans tes journées, un café sur Ko-fi est une façon simple de dire merci et de soutenir un outil gratuit et indépendant.`,
+      "support.text": `Pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours. MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes mettent un peu de joie dans tes journées, un café sur Ko-fi est une façon simple de dire merci et de soutenir un outil gratuit et indépendant. Le bouton <strong>♥ Soutenir</strong> dans les Réglages de l'app ouvre aussi directement la page Ko-fi.`,
       "support.btn": "Nous offrir un café",
       "support.note": "100 % facultatif — même partager le projet aide énormément 💜",
       "support.perk1t": "Fait avec passion",
@@ -116,7 +117,9 @@ const I18N = {
       "settings.notes": `<strong>Astuces :</strong> glisse le <strong>curseur</strong> d'une ligne (ou <strong>double-clique</strong> la valeur pour la saisir au clavier),
             maintiens <strong>−</strong> ou <strong>+</strong> pour faire varier la valeur en continu, les boutons
             <em>Basses / Mids / Aigus / Full / Voix</em> appliquent toutes les valeurs du preset au pet en cours, et
-            <strong>Reset all</strong> restaure les réglages par défaut (sprites conservés).`,
+            <strong>Reset all</strong> restaure les réglages par défaut (sprites conservés).
+            Le bouton <strong>Effets</strong> coupe l'égaliseur, les ondes et les particules (les « zzz » du dodo restent) ; les raccourcis de la Scène
+            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Espace</kbd>, <kbd>G</kbd>) sont aussi actifs ici.`,
       "settings.globalTitle": "Réglages globaux (carte du haut)",
       "settings.buttonsTitle": "Boutons &amp; commandes de la carte pet",
       "settings.perPetTitle": "Les 16 paramètres par pet (dans l'ordre de l'écran Réglages)",
@@ -126,7 +129,7 @@ const I18N = {
       "controls.title": "Contrôles & Raccourcis",
       "controls.sub": "Pensé pour être piloté rapidement sans gêner tes applications ouvertes.",
       "controls.desktopTitle": "Mode Bureau (Overlays indépendants)",
-      "controls.sceneTitle": "Raccourcis Clavier (Mode Scène)",
+      "controls.sceneTitle": "Raccourcis Clavier (Scène & Réglages)",
       "footer.left": `<strong>MusicPet</strong> — Open Source • Python + Pygame + PyAudioWPatch + Win32 DWM`,
       "footer.kofi": "☕ Soutenir sur Ko-fi",
       "lang.label": "Langue",
@@ -187,6 +190,7 @@ const I18N = {
       [`<code>Topmost</code>`, `ON / OFF`, `Garde la fenêtre MusicPet au-dessus des autres applications (<kbd>P</kbd>).`],
       [`<code>Bureau OBS</code>`, `ON / OFF`, `Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS.`],
       [`<code>Auto Bureau</code>`, `ON / OFF`, `Lance MusicPet directement en Mode Bureau transparent au prochain démarrage.`],
+      [`<code>Effets</code>`, `ON / OFF`, `Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés. Raccourci <kbd>V</kbd>.`],
       [`<code>MAJ</code>`, `bouton`, `Vérifie et installe les mises à jour depuis GitHub Releases.`],
       [`<code>♥ Soutenir</code>`, `bouton`, `Ouvre ko-fi.com/kynothan dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.`],
     ],
@@ -216,7 +220,7 @@ const I18N = {
       [`<kbd>G</kbd>`, `Ouvrir / fermer la <strong>Galerie (31 mascottes)</strong> (Scène ou Réglages)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Sélectionner le Pet 1 à 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Faire défiler les mascottes du pet sélectionné`],
-      [`<kbd>R</kbd>`, `Tirer un groupe <strong>Aléatoire</strong>`],
+      [`<kbd>R</kbd>`, `Tirer un groupe <strong>Aléatoire</strong> (vue Scène uniquement)`],
       [`<kbd>F</kbd>`, `Retourner horizontalement (<strong>Miroir</strong>) le sprite du pet sélectionné`],
       [`<kbd>O</kbd> / <kbd>B</kbd>`, `<strong>Mode OBS</strong> (sans UI, fond vert/bleu/magenta/sombre)`],
       [`<kbd>P</kbd> / <kbd>C</kbd> / <kbd>T</kbd>`, `Épinglé / Click-Through / Mode Bureau`],
@@ -278,7 +282,8 @@ const I18N = {
       "features.f5t": "Spring Physics, Pro DSP & Live Preview",
       "features.f5p": `Full per-pet tuning (Sensitivity, Threshold, Attack/Release, Squash %, Spring, Dance speed, Peak, Timing offset…).
               A <strong>live preview</strong> shows the pet being configured reacting to the music, and each preset
-              (Bass, Mids, Highs, Full, Voice) applies every value of the pet in one click.`,
+              (Bass, Mids, Highs, Full, Voice) applies every value of the pet in one click.
+              The <strong>Effects</strong> button (or <kbd>V</kbd>) turns off the equalizer, floor rings and particles — sleepy “zzz” stay visible.`,
       "features.f6t": "Custom PNG & Animated GIF Sprites",
       "features.f6p": `Drag and drop any <code>.png</code>, animated <code>.gif</code>, <code>.webp</code> or spritesheet
               directly onto a pet (in Stage or Desktop mode) to animate it to the beat of your music.`,
@@ -304,11 +309,11 @@ const I18N = {
       "screens.tab2": "Gallery (31 Mascots)",
       "screens.tab3": "Settings Page",
       "screens.cap1": "Stage mode: 3 mascots synchronized on Bass / Mids / Highs with 24-band equalizer and individual VU meters.",
-      "screens.cap2": "Visual gallery: all 31 pixel-art mascots in a scrolling 5×5 grid + custom sprite import.",
+      "screens.cap2": "Visual gallery: all 31 pixel-art mascots in a scrolling 5×5 grid, close it with the × cross in the top-right corner (or G / Esc) + custom sprite import.",
       "screens.cap3": "Settings page: FR / EN language, number of pets (1–6), Frame rate, Reset all, the 16 per-pet parameters with sliders, the interactive 72-band EQ and the live preview showing the pet reacting to music.",
       "support.badge": "100% free — no ads, no subscription",
       "support.title": "100% free: if the mascots make you smile, say it with a coffee ☕",
-      "support.text": `No ads, no subscription, no “Pro” tier: every mascot, every effect and every update is yours, forever. MusicPet is a passion project, built by a small team in our spare time and shared for free. If the mascots bring a little joy to your day, a coffee on Ko-fi is a simple way to say thanks and support a free, independent tool.`,
+      "support.text": `No ads, no subscription, no “Pro” tier: every mascot, every effect and every update is yours, forever. MusicPet is a passion project, built by a small team in our spare time and shared for free. If the mascots bring a little joy to your day, a coffee on Ko-fi is a simple way to say thanks and support a free, independent tool. The <strong>♥ Support</strong> button in the app's Settings also opens the Ko-fi page directly.`,
       "support.btn": "Buy us a coffee",
       "support.note": "100% optional — even sharing the project helps a lot 💜",
       "support.perk1t": "Made with passion",
@@ -341,7 +346,9 @@ const I18N = {
       "settings.notes": `<strong>Tips:</strong> drag a row's <strong>slider</strong> (or <strong>double-click</strong> the value to type it),
             press and hold <strong>−</strong> or <strong>+</strong> to change the value continuously, the
             <em>Bass / Mids / Highs / Full / Voice</em> preset buttons apply all preset values to the current pet, and
-            <strong>Reset all</strong> restores the default settings (sprites are kept).`,
+            <strong>Reset all</strong> restores the default settings (sprites are kept).
+            The <strong>Effects</strong> button turns off the equalizer, rings and particles (sleepy “zzz” stay); the Stage shortcuts
+            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Space</kbd>, <kbd>G</kbd>) work here too.`,
       "settings.globalTitle": "Global settings (top card)",
       "settings.buttonsTitle": "Pet card buttons &amp; controls",
       "settings.perPetTitle": "The 16 per-pet parameters (in Settings screen order)",
@@ -351,7 +358,7 @@ const I18N = {
       "controls.title": "Controls & Shortcuts",
       "controls.sub": "Designed to be driven quickly without getting in the way of your open apps.",
       "controls.desktopTitle": "Desktop Mode (Independent Overlays)",
-      "controls.sceneTitle": "Keyboard Shortcuts (Stage Mode)",
+      "controls.sceneTitle": "Keyboard Shortcuts (Stage & Settings)",
       "footer.left": `<strong>MusicPet</strong> — Open Source • Python + Pygame + PyAudioWPatch + Win32 DWM`,
       "footer.kofi": "☕ Support on Ko-fi",
       "lang.label": "Language",
@@ -412,6 +419,7 @@ const I18N = {
       [`<code>Topmost</code>`, `ON / OFF`, `Keeps the MusicPet window above other applications (<kbd>P</kbd>).`],
       [`<code>OBS Desktop</code>`, `ON / OFF`, `Makes each pet window visible in OBS Window Capture.`],
       [`<code>Start Desktop</code>`, `ON / OFF`, `Starts MusicPet directly in transparent Desktop mode on next launch.`],
+      [`<code>Effects</code>`, `ON / OFF`, `Turns visual effects on / off: equalizer, floor rings and particles (notes, hearts, stars, confetti) — sleepy “zzz” stay visible. Shortcut <kbd>V</kbd>.`],
       [`<code>Updates</code>`, `button`, `Checks for and installs updates from GitHub Releases.`],
       [`<code>♥ Support</code>`, `button`, `Opens ko-fi.com/kynothan in your browser — MusicPet is 100% free, a coffee supports the team.`],
     ],
@@ -441,7 +449,7 @@ const I18N = {
       [`<kbd>G</kbd>`, `Open / close the <strong>Gallery (31 mascots)</strong> (Stage or Settings)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Select Pet 1 to 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Cycle mascots for the selected pet`],
-      [`<kbd>R</kbd>`, `Pick a <strong>Random</strong> group`],
+      [`<kbd>R</kbd>`, `Pick a <strong>Random</strong> group (Stage view only)`],
       [`<kbd>F</kbd>`, `Flip horizontally (<strong>Mirror</strong>) the selected pet's sprite`],
       [`<kbd>O</kbd> / <kbd>B</kbd>`, `<strong>OBS mode</strong> (no UI, green/blue/magenta/dark background)`],
       [`<kbd>P</kbd> / <kbd>C</kbd> / <kbd>T</kbd>`, `Pinned / Click-Through / Desktop mode`],

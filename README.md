@@ -54,10 +54,11 @@
 - **Conçu pour fonctionner avec OBS Studio** : chaque pet est une fenêtre transparente indépendante (vrai alpha par pixel) capturable directement en **Capture de fenêtre** OBS — méthode recommandée — avec en bonus un **Mode OBS** dédié sur fond uni pour la Clé chromatique.
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
 - **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
-- **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes.
-- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes de silence.
+- **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes — croix **×** en haut à droite (ou `G` / `Échap`) pour refermer, et `G` l'ouvre aussi depuis les Réglages.
+- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes de silence. Le bouton **Effets** des Réglages (ou `V`) coupe l'égaliseur, les ondes au sol et les particules — les `z Z z` du dodo restent affichés.
 - **Vitesse de danse de 0.3× à 1.5× par pet** : règle l'énergie globale de chaque mascotte (`0.5×` = chill, `1.0×` = équilibré, `1.5×` = nerveux), avec boutons **Miroir** (`F`) pour retourner le sprite et **Salto** (saltos 360° ON/OFF) par pet.
 - **Aperçu en direct dans les Réglages** : le pet en cours de configuration s'affiche dans un panneau live et réagit à la musique (danse, squash, notes, sommeil) pendant que tu ajustes ses paramètres.
+- **Raccourcis clavier partagés Scène ↔ Réglages** : `1`–`6` (choisir un pet), `←`/`→` (mascotte), `F` (Miroir), `O`/`B` (Mode OBS), `P` (Épinglé), `C` (Click-Through), `T` (Mode Bureau), `D` (Démo), `V` (Effets), `Espace` (saut) et `G` (Galerie) fonctionnent aussi dans la page Réglages — seul `R` (groupe aléatoire) reste réservé à la Scène.
 - **Interface bilingue Français / Anglais** : sélecteur `FR / EN` dans les Réglages ; tous les textes de l'application proviennent de fichiers de langue (`assets/i18n/fr.json`, `assets/i18n/en.json`), le choix est sauvegardé dans `settings.json`.
 - **Sprites 2D personnalisés** : importe n'importe quel `.png`, `.gif` (même animé !), `.webp`, `.jpg` ou spritesheet horizontal par bouton ou par **glisser-déposer**.
 - **Mode Bureau natif Windows (vrai alpha par pixel)** : chaque pet possède sa propre fenêtre transparente indépendante (`UpdateLayeredWindow` + `AC_SRC_ALPHA` pré-multiplié) — **zéro contour rose**, placement libre sur tout le bureau (même multi-écrans), toujours au premier plan (*Always on Top*) et option **Click-Through**.
@@ -166,7 +167,7 @@ MusicPet est **conçu pour fonctionner avec OBS Studio**. Deux méthodes au choi
 
 ### Les 31 mascottes pixel-art (`assets/sprites/`)
 
-Ouvre la **Galerie visuelle** (bouton **`Galerie`** ou touche `G`) pour toutes les voir : grille **5×5 défilante** (5 mascottes par ligne, vignettes agrandies, molette pour descendre). Survole une tuile pour prévisualiser sa pose *hype* :
+Ouvre la **Galerie visuelle** (bouton **`Galerie`** ou touche `G`, depuis la Scène comme depuis les Réglages) pour toutes les voir : grille **5×5 défilante** (5 mascottes par ligne, vignettes agrandies, molette pour descendre). Une croix **×** en haut à droite la referme (comme `G` ou `Échap`). Survole une tuile pour prévisualiser sa pose *hype* :
 
 | # | Nom | Style | # | Nom | Style |
 |---|---|---|---|---|---|
@@ -202,23 +203,24 @@ Formats acceptés : **`.png`**, **`.gif`** (animés ou fixes), **`.webp`**, **`.
 
 ## Guide complet des Réglages
 
-Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète.
+Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète. Les raccourcis de la Scène (`1`–`6`, `←`/`→`, `F`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs dans cette page (sauf `R`, réservé à la Scène), et le bouton **♥ Soutenir** ouvre directement [ko-fi.com/kynothan](https://ko-fi.com/kynothan).
 
-### Réglages globaux
+### Réglages globaux (dans l'ordre de la carte du haut)
 
 | Paramètre | Description |
 |---|---|
-| **Langue (`FR` / `EN`)** | Bascule instantanément toute l'interface entre français et anglais (choix sauvegardé dans `settings.json`). |
+| **Langue (`FR` / `EN`)** | En-tête : bascule instantanément toute l'interface entre français et anglais (choix sauvegardé dans `settings.json`). |
 | **Nombre de pets (`1` à `6`)** | Choisit combien de mascottes dansent en simultané (répartition automatique des bandes de fréquences par défaut). |
 | **Frame rate** | Fréquence de rafraîchissement : `30`, `60`, `90`, `120`, `144` ou `240 fps`. |
-| **Presets (`1` à `4`)** | 4 emplacements (dans la Galerie) pour sauvegarder/restaurer ta configuration complète : nombre de pets, mascottes/sprites et tous les réglages audio, physique et position de chaque pet. |
-| **Auto Bureau (`ON`/`OFF`)** | Lance directement MusicPet en Mode Bureau transparent au prochain démarrage. |
 | **Reset all** | Restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés). |
 | **Click-Through (`ON`/`OFF`)** | Laisse passer les clics à travers les pets en Mode Bureau (`Ctrl + Alt + C`). |
 | **Topmost (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
 | **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
-| **Mise à jour** | Vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
+| **Auto Bureau (`ON`/`OFF`)** | Lance directement MusicPet en Mode Bureau transparent au prochain démarrage. |
+| **Effets (`ON`/`OFF`)** | Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés (`V`). |
+| **Mise à jour** | En-tête : vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
 | **♥ Soutenir** | Ouvre `ko-fi.com/kynothan` dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. |
+| **Presets (`1` à `4`)** *(dans la Galerie)* | 4 emplacements pour sauvegarder/restaurer ta configuration complète : nombre de pets, mascottes/sprites et tous les réglages audio, physique et position de chaque pet. |
 
 ### Réglages par pet
 
@@ -271,6 +273,8 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 
 ### Clavier
 
+> Ces raccourcis fonctionnent en **vue Scène** et dans la page **Réglages** (sauf `R`, réservé à la Scène) ; dans les Réglages ils sont ignorés pendant la saisie d'un champ numérique.
+
 | Raccourci | Action |
 |---|---|
 | `S` | Ouvrir / fermer la page **Réglages** |
@@ -281,7 +285,7 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 | `F` | Retourner horizontalement (**Miroir**) le sprite du pet sélectionné |
 | `Espace` | Faire sauter tous les pets |
 | `P` | Activer / désactiver **Always on Top** (*Épinglé*) |
-| `V` | Afficher / masquer l'égaliseur et les particules |
+| `V` | Afficher / masquer les effets visuels (égaliseur, ondes au sol, particules — les « zzz » du dodo restent) |
 | `D` | Activer / désactiver le **Mode Démo (124 BPM)** |
 | `C` | Activer / désactiver **Click-Through** |
 | `O` | Activer / quitter le **Mode OBS** (fond vert sans interface ; `B` change la couleur du fond) |
