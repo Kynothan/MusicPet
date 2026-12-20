@@ -6,6 +6,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+## [1.0.15] - 2026-12-20
+
 ### Added
 - **Modale "Nouveautés / What's New"** (`src/whats_new.py`) affichant automatiquement le `CHANGELOG.md` (scrollable, multi-versions manquées, traductions FR/EN) après chaque mise à jour de MusicPet, et ré-ouvrable à tout moment en cliquant sur le badge de version dans les Réglages.
 - Packaging de `CHANGELOG.md` dans `build/musicpet.spec` + `get_changelog_path()` (`src/paths.py`) et persistance `last_seen_version` dans `settings.json`.
@@ -114,7 +116,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 - Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
 
-[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...HEAD
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.15...HEAD
+[1.0.15]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/Kynothan/MusicPet/compare/v1.0.12...v1.0.13
 [1.0.12]: https://github.com/Kynothan/MusicPet/compare/v1.0.11...v1.0.12

@@ -6,7 +6,7 @@ import re
 from typing import Tuple
 
 APP_NAME = "MusicPet"
-APP_VERSION = "1.0.14"
+APP_VERSION = "1.0.15"
 GITHUB_REPO = "Kynothan/MusicPet"
 APP_MUTEX_NAME = "MusicPet_SingleInstance_Mutex"
 APP_USER_MODEL_ID = "Kynothan.MusicPet"
