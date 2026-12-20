@@ -12,6 +12,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Socle qualité & outillage dev (`pyproject.toml` avec Ruff + Mypy + Pytest, `.gitattributes`, `.pre-commit-config.yaml`, `requirements-dev.txt`), déduplication des helpers mutex dans `src/win_overlay.py`, et mise au vert complète `ruff check` / `ruff format` / `mypy` sur les 21 modules Python.
 - Logging rotatif structuré (`src/logging_setup.py`, `%LOCALAPPDATA%\MusicPet\logs\musicpet.log`, support `--debug` / `MUSICPET_DEBUG=1`, hooks `sys.excepthook` / `threading.excepthook`) remplaçant les `except Exception: pass` silencieux dans les modules cœur.
 - Suite de tests unitaires headless `pytest` (`tests/`, 49 tests couvrant `version`, `settings`, `i18n` clés+placeholders, `updater` SHA-256, `win_ipc` stdlib-only, `pet_animator` 30–240 fps, `audio_engine` DSP/FFT, `logging_setup` et `check_changelog`).
+- Verrouillage reproductible des dépendances (`requirements-lock.txt` + markers `sys_platform == "win32"` dans `requirements.txt`) et configuration `.github/dependabot.yml` (mises à jour hebdomadaires groupées `pip` & `github-actions`).
+
+### Security & CI/CD
+- **Durcissement `AutoUpdater` (`src/updater.py`)** : vérification SHA-256 obligatoire en mode fail-closed (rejet si `SHA256SUMS.txt` ou l'entrée est absente) + allowlist stricte des domaines HTTPS GitHub (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), y compris après redirection.
+- **Industrialisation CI/CD (`.github/workflows/ci.yml`, `release.yml`, `build/build.ps1`)** : migration sur actions Node 24 (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `action-gh-release@v3`), pipeline hybride Ubuntu (Ruff, Mypy, Pytest + coverage, Changelog, Conventional Commits PR, `pip-audit`) + job `windows-smoke` sur PR vers `main`, et quality gates complets avant chaque build PyInstaller / release.
 
 ## [1.0.13] - 2026-12-20
 

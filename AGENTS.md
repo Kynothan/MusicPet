@@ -15,7 +15,8 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 ├── main.py                      # Point d'entrée, fast-path IPC mono-instance, boucle principale MusicPetApp
 ├── CHANGELOG.md                 # Historique des changements (Keep a Changelog) — à mettre à jour à chaque feature
 ├── pyproject.toml               # Config centralisée Ruff (lint/format), Mypy et Pytest
-├── requirements.txt             # Dépendances runtime (garder minimal)
+├── requirements.txt             # Dépendances runtime (garder minimal, markers win32 pour WASAPI/COM)
+├── requirements-lock.txt        # Versions exactes verrouillées pour builds .exe et CI reproductibles
 ├── requirements-dev.txt         # Outils dev/CI (ruff, mypy, pytest, pip-audit, pre-commit)
 ├── assets/
 │   ├── i18n/{fr,en}.json        # Traductions UI (clés strictement identiques FR/EN)
@@ -50,10 +51,12 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   └── make_version_info.py     # Génère build/version_info.txt
 ├── tests/                       # Suite pytest headless (DSP, physique, settings, updater, i18n, IPC, logging)
 ├── docs/                        # Site GitHub Pages + ARCHITECTURE.md + SETTINGS_GUIDE.md + screenshots
-└── .github/workflows/
-    ├── ci.yml                   # Checks rapides (CHANGELOG.md à jour + parité i18n FR/EN) sur push/PR
-    ├── release.yml              # Validation CHANGELOG + Build Windows + smoke-test + Inno Setup + Release sur tag v*
-    └── pages.yml                # Déploiement automatique de docs/ sur GitHub Pages à chaque push main
+└── .github/
+    ├── dependabot.yml           # PRs hebdomadaires groupées (pip & github-actions)
+    └── workflows/
+        ├── ci.yml               # Checks Ubuntu (ruff, mypy, pytest, changelog, pip-audit, PR title) + Windows smoke sur PR
+        ├── release.yml          # Validation CHANGELOG + quality gates + lockfile build + Inno Setup + Release (Node 24)
+        └── pages.yml            # Déploiement automatique de docs/ sur GitHub Pages à chaque push main
 ```
 
 ## 3. Commandes essentielles
@@ -70,11 +73,12 @@ python -c "import json; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8
 # Vérifier que CHANGELOG.md est valide et à jour
 python build/check_changelog.py --release-version 1.0.13
 
-# Lint, format, types et tests unitaires
+# Lint, format, types, tests unitaires et audit CVE
 ruff check .
 ruff format --check .
 mypy main.py src build/check_changelog.py tests
 python -m pytest --cov=src --cov-report=term-missing
+python -m pip_audit -r requirements-lock.txt
 
 # Build local PyInstaller uniquement (sans Inno Setup)
 .\build\build.ps1 -SkipInstaller

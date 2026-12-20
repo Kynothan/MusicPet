@@ -10,16 +10,42 @@ import sys
 import tempfile
 import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import FrozenSet, Optional
 
 from .logging_setup import get_logger
 from .version import APP_NAME, APP_VERSION, GITHUB_REPO, is_newer_version
 
 logger = get_logger("updater")
+
+TRUSTED_UPDATE_HOSTS: FrozenSet[str] = frozenset(
+    {
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    }
+)
+
+
+def is_trusted_update_url(url: str, *, allow_localhost: bool = False) -> bool:
+    """Validate that an update URL uses HTTPS on an official GitHub release host."""
+    if not url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(url.strip())
+    except ValueError:
+        return False
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return False
+    if allow_localhost and parsed.scheme in ("http", "https") and host in ("127.0.0.1", "localhost"):
+        return True
+    return parsed.scheme == "https" and host in TRUSTED_UPDATE_HOSTS
 
 
 @dataclass
@@ -71,10 +97,13 @@ class AutoUpdater:
         current_version: str = APP_VERSION,
         repo: str = GITHUB_REPO,
         api_url: Optional[str] = None,
+        *,
+        allow_insecure_localhost: bool = False,
     ) -> None:
         self.current_version = current_version
         self.repo = repo
         self.api_url = api_url or f"https://api.github.com/repos/{repo}/releases/latest"
+        self._allow_localhost = bool(allow_insecure_localhost)
 
         self._lock = threading.Lock()
         # state: "idle" | "checking" | "up_to_date" | "available" | "downloading" | "verifying" | "ready" | "error"
@@ -146,9 +175,13 @@ class AutoUpdater:
 
     def _check_worker(self, manual: bool) -> None:
         try:
+            if not is_trusted_update_url(self.api_url, allow_localhost=self._allow_localhost):
+                raise ValueError(f"Untrusted update API URL: {self.api_url}")
             req = self._make_request(self.api_url)
             ctx = self._ssl_context()
             with urllib.request.urlopen(req, timeout=8.0, context=ctx) as resp:
+                if not is_trusted_update_url(resp.geturl(), allow_localhost=self._allow_localhost):
+                    raise ValueError(f"Untrusted redirect target: {resp.geturl()}")
                 data = json.loads(resp.read().decode("utf-8"))
 
             tag = str(data.get("tag_name") or "").strip()
@@ -234,9 +267,18 @@ class AutoUpdater:
         final_path = update_dir / safe_name
 
         try:
+            if not is_trusted_update_url(info.download_url, allow_localhost=self._allow_localhost):
+                raise ValueError("Untrusted installer download URL")
+            if not info.checksum_url:
+                raise ValueError("Missing SHA-256 checksum asset (SHA256SUMS.txt)")
+            if not is_trusted_update_url(info.checksum_url, allow_localhost=self._allow_localhost):
+                raise ValueError("Untrusted SHA-256 checksum URL")
+
             ctx = self._ssl_context()
             req = self._make_request(info.download_url, accept="application/octet-stream")
             with urllib.request.urlopen(req, timeout=30.0, context=ctx) as resp:
+                if not is_trusted_update_url(resp.geturl(), allow_localhost=self._allow_localhost):
+                    raise ValueError("Untrusted installer redirect target")
                 total_hdr = resp.headers.get("Content-Length")
                 total_bytes = int(total_hdr) if total_hdr and total_hdr.isdigit() else 0
                 downloaded = 0
@@ -252,29 +294,41 @@ class AutoUpdater:
                             with self._lock:
                                 self._progress = min(0.99, downloaded / float(total_bytes))
 
-            # Optional SHA-256 integrity check when release provides SHA256SUMS.txt
-            if info.checksum_url:
+            # Mandatory SHA-256 integrity verification (fail-closed)
+            with self._lock:
+                self._state = "verifying"
+            c_req = self._make_request(info.checksum_url, accept="text/plain")
+            with urllib.request.urlopen(c_req, timeout=10.0, context=ctx) as c_resp:
+                if not is_trusted_update_url(c_resp.geturl(), allow_localhost=self._allow_localhost):
+                    raise ValueError("Untrusted checksum redirect target")
+                sums_text = c_resp.read().decode("utf-8", errors="replace")
+            expected = parse_sha256sums(sums_text, safe_name)
+            if not expected:
+                logger.warning("SHA-256 entry missing for %s in SHA256SUMS.txt", safe_name)
+                try:
+                    part_path.unlink(missing_ok=True)
+                except OSError:
+                    logger.debug("Failed to remove unverified temp installer %s", part_path, exc_info=True)
                 with self._lock:
-                    self._state = "verifying"
-                c_req = self._make_request(info.checksum_url, accept="text/plain")
-                with urllib.request.urlopen(c_req, timeout=10.0, context=ctx) as c_resp:
-                    sums_text = c_resp.read().decode("utf-8", errors="replace")
-                expected = parse_sha256sums(sums_text, safe_name)
-                if expected:
-                    actual = compute_sha256(part_path)
-                    if actual != expected:
-                        logger.warning(
-                            "Installer SHA-256 mismatch for %s (expected=%s, actual=%s)", safe_name, expected, actual
-                        )
-                        try:
-                            part_path.unlink(missing_ok=True)
-                        except OSError:
-                            logger.debug("Failed to remove mismatched temp installer %s", part_path, exc_info=True)
-                        with self._lock:
-                            self._state = "error"
-                            self._error = "SHA-256 mismatch"
-                            self._pending_notice = ("error", self._error)
-                        return
+                    self._state = "error"
+                    self._error = "Missing SHA-256 entry for installer"
+                    self._pending_notice = ("error", self._error)
+                return
+
+            actual = compute_sha256(part_path)
+            if actual != expected:
+                logger.warning(
+                    "Installer SHA-256 mismatch for %s (expected=%s, actual=%s)", safe_name, expected, actual
+                )
+                try:
+                    part_path.unlink(missing_ok=True)
+                except OSError:
+                    logger.debug("Failed to remove mismatched temp installer %s", part_path, exc_info=True)
+                with self._lock:
+                    self._state = "error"
+                    self._error = "SHA-256 mismatch"
+                    self._pending_notice = ("error", self._error)
+                return
 
             if final_path.exists():
                 try:

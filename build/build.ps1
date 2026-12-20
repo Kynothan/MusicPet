@@ -36,9 +36,10 @@ if (-not (Test-Path $VenvPy)) {
     python -m venv $VenvDir
 }
 
-Write-Host "[2/5] Installing runtime & PyInstaller dependencies into .venv-build..." -ForegroundColor Yellow
+Write-Host "[2/5] Installing pinned runtime & PyInstaller dependencies into .venv-build..." -ForegroundColor Yellow
+$ReqFile = if (Test-Path "requirements-lock.txt") { "requirements-lock.txt" } else { "requirements.txt" }
 & $VenvPy -m pip install --upgrade pip --quiet
-& $VenvPy -m pip install -r requirements.txt pyinstaller --quiet
+& $VenvPy -m pip install -r $ReqFile pyinstaller --quiet
 
 # 3. Generate .ico and Windows version resource
 Write-Host "[3/5] Generating icon and Windows version metadata..." -ForegroundColor Yellow

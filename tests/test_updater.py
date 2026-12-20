@@ -9,7 +9,27 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from src.updater import AutoUpdater, compute_sha256, parse_sha256sums
+import pytest
+
+from src.updater import AutoUpdater, compute_sha256, is_trusted_update_url, parse_sha256sums
+
+
+@pytest.mark.parametrize(
+    ("url", "allow_local", "expected"),
+    [
+        ("https://api.github.com/repos/Kynothan/MusicPet/releases/latest", False, True),
+        ("https://github.com/Kynothan/MusicPet/releases/download/v1.0.13/MusicPet-Setup-1.0.13.exe", False, True),
+        ("https://objects.githubusercontent.com/github-production-release-asset/123", False, True),
+        ("https://release-assets.githubusercontent.com/asset/123", False, True),
+        ("http://github.com/Kynothan/MusicPet/releases/download/v1.0.13/setup.exe", False, False),
+        ("https://github.com.evil.example/setup.exe", False, False),
+        ("file:///C:/Windows/System32/calc.exe", False, False),
+        ("http://127.0.0.1:8080/release", False, False),
+        ("http://127.0.0.1:8080/release", True, True),
+    ],
+)
+def test_is_trusted_update_url(url: str, allow_local: bool, expected: bool) -> None:
+    assert is_trusted_update_url(url, allow_localhost=allow_local) is expected
 
 
 def test_parse_sha256sums_various_formats() -> None:
@@ -79,7 +99,7 @@ def test_updater_check_and_download_verified_against_local_http(tmp_path: Path) 
     t_srv.start()
     try:
         api_url = f"http://127.0.0.1:{server.server_port}/release"
-        updater = AutoUpdater(current_version="1.0.13", api_url=api_url)
+        updater = AutoUpdater(current_version="1.0.13", api_url=api_url, allow_insecure_localhost=True)
         updater.check_async(manual=True)
 
         deadline = time.monotonic() + 5.0
@@ -141,7 +161,63 @@ def test_updater_rejects_sha256_mismatch() -> None:
     t_srv = threading.Thread(target=server.serve_forever, daemon=True)
     t_srv.start()
     try:
-        updater = AutoUpdater(current_version="1.0.13", api_url=f"http://127.0.0.1:{server.server_port}/release")
+        updater = AutoUpdater(
+            current_version="1.0.13",
+            api_url=f"http://127.0.0.1:{server.server_port}/release",
+            allow_insecure_localhost=True,
+        )
+        updater.check_async(manual=True)
+        deadline = time.monotonic() + 5.0
+        while updater.state == "checking" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert updater.state == "available"
+
+        assert updater.start_download() is True
+        deadline = time.monotonic() + 5.0
+        while updater.state in ("downloading", "verifying") and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert updater.state == "error"
+        assert "SHA-256" in updater.error_message
+        assert updater.downloaded_path is None
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_updater_fails_closed_when_checksum_missing() -> None:
+    class _Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+        def do_GET(self) -> None:
+            assert isinstance(self.server, HTTPServer)
+            host = f"http://127.0.0.1:{self.server.server_port}"
+            if self.path == "/release":
+                body = json.dumps(
+                    {
+                        "tag_name": "v9.9.7",
+                        "assets": [
+                            {"name": "MusicPet-Setup-9.9.7.exe", "browser_download_url": f"{host}/setup.exe"},
+                        ],
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"UNVERIFIED-BINARY")
+
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    t_srv = threading.Thread(target=server.serve_forever, daemon=True)
+    t_srv.start()
+    try:
+        updater = AutoUpdater(
+            current_version="1.0.13",
+            api_url=f"http://127.0.0.1:{server.server_port}/release",
+            allow_insecure_localhost=True,
+        )
         updater.check_async(manual=True)
         deadline = time.monotonic() + 5.0
         while updater.state == "checking" and time.monotonic() < deadline:
