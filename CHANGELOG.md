@@ -1,0 +1,106 @@
+# Changelog
+
+Toutes les modifications notables de **MusicPet** sont documentées dans ce fichier.
+
+Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Fichier `AGENTS.md` (conventions projet, Conventional Commits, rebase obligatoire avant push sur `main`, règles de release) et `CHANGELOG.md`.
+
+## [1.0.13] - 2026-12-20
+
+### Added
+- **Windows Jump List** (`ICustomDestinationList`) au clic droit sur la tuile MusicPet (barre des tâches & menu Démarrer) avec icônes dédiées : Afficher la Scène, Réglages, Mode Bureau, Click-Through, Mode OBS, Mode Démo, Recentrer les pets, Mises à jour et Quitter.
+- IPC mono-instance rapide (`WM_COPYDATA`, 100 % stdlib dans `src/win_ipc.py`) pour relayer instantanément les actions Jump List vers l'instance active ou démarrer directement dans le mode demandé.
+- `AppUserModelID` explicite (`Kynothan.MusicPet`) sur le processus, la fenêtre et les raccourcis Inno Setup.
+- Ajout de **Réglages** et **Mode OBS** dans le menu de la zone de notification (`tray_icon.py`).
+
+## [1.0.12] - 2026-12-20
+
+### Fixed
+- Les nouveaux pets ajoutés en mode Source/Pet se branchent automatiquement sur la sortie audio par défaut.
+
+## [1.0.11] - 2026-12-20
+
+### Fixed
+- Ciblage des sources audio par pet et corrections d'animation de sommeil.
+
+## [1.0.10] - 2026-12-20
+
+### Added
+- Overlay d'aide `?` dans les Réglages listant tous les raccourcis clavier, globaux, souris et astuces.
+- Sélecteur `Source : ...` par pet (raccourci `A`) directement accessible depuis la page Réglages.
+
+### Fixed
+- `Reset pet` et `Reset all` réinitialisent également la source audio vers la source globale.
+- L'aperçu en direct des Réglages respecte le toggle Effets (en conservant les « zzz » du sommeil).
+- Le premier clic sur la fenêtre inactive n'est plus ignoré (`SDL_MOUSE_FOCUS_CLICKTHROUGH`).
+
+## [1.0.9] - 2026-12-20
+
+### Added
+- Raccourcis de la Scène utilisables directement dans la page Réglages (`1-6`, flèches, `F`, `O`, `P`, `C`, `T`, `D`, `V`, `Espace`, `G`).
+- Toggle **Effets** (`V`) dans la carte globale des Réglages.
+
+## [1.0.8] - 2026-12-20
+
+### Added
+- Bouton de fermeture `×` sur la Galerie et bascule `G` fonctionnelle depuis la Scène, les Réglages et la Galerie.
+
+## [1.0.7] - 2026-12-20
+
+### Added
+- Bouton `♥ Soutenir` (Ko-fi) dans la page Réglages.
+
+## [1.0.6] - 2026-12-20
+
+### Fixed
+- Restauration fiable (`SW_RESTORE`) de la fenêtre Scène depuis le Mode Bureau via `Ctrl+Alt+T`.
+
+## [1.0.5] - 2026-12-19
+
+### Added
+- Animation de petite marche gauche/droite au repos avant que le pet ne s'endorme.
+
+## [1.0.4] - 2026-12-19
+
+### Fixed
+- Sauvegarde complète des presets de pets, écriture atomique de `settings.json` et mise à l'échelle des particules notes/`zZz`.
+
+## [1.0.3] - 2026-12-19
+
+### Added
+- Égaliseur interactif 72 bandes dans les Réglages, sliders de paramètres, vitesse de danse, toggle Salto 360° et bornage multi-écran.
+
+## [1.0.2] - 2026-12-19
+
+### Added
+- Chorégraphies multi-mouvements, saltos 360°, mode Fever et nouvelles particules.
+
+## [1.0.1] - 2026-12-19
+
+### Changed
+- Physique de danse plus réactive, latence audio réduite et groove synchronisé au BPM.
+
+## [1.0.0] - 2026-12-19
+
+### Added
+- Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
+
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...HEAD
+[1.0.13]: https://github.com/Kynothan/MusicPet/compare/v1.0.12...v1.0.13
+[1.0.12]: https://github.com/Kynothan/MusicPet/compare/v1.0.11...v1.0.12
+[1.0.11]: https://github.com/Kynothan/MusicPet/compare/v1.0.10...v1.0.11
+[1.0.10]: https://github.com/Kynothan/MusicPet/compare/v1.0.9...v1.0.10
+[1.0.9]: https://github.com/Kynothan/MusicPet/compare/v1.0.8...v1.0.9
+[1.0.8]: https://github.com/Kynothan/MusicPet/compare/v1.0.7...v1.0.8
+[1.0.7]: https://github.com/Kynothan/MusicPet/compare/v1.0.6...v1.0.7
+[1.0.6]: https://github.com/Kynothan/MusicPet/compare/v1.0.5...v1.0.6
+[1.0.5]: https://github.com/Kynothan/MusicPet/compare/v1.0.4...v1.0.5
+[1.0.4]: https://github.com/Kynothan/MusicPet/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/Kynothan/MusicPet/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/Kynothan/MusicPet/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Kynothan/MusicPet/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/Kynothan/MusicPet/releases/tag/v1.0.0
