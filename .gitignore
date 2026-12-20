@@ -6,6 +6,11 @@ __pycache__/
 .venv-build/
 venv/
 env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Build & Packaging outputs
 dist/

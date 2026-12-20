@@ -16,8 +16,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from .i18n import t
+from .logging_setup import get_logger
 from .process_loopback import ProcessLoopbackCapture, WindowAudioTarget, list_audio_windows
 from .settings import PetConfig
+
+logger = get_logger("audio")
 
 try:
     import pyaudiowpatch as pyaudio
@@ -185,7 +188,7 @@ class _DeviceStreamCapture:
                     self._stream.stop_stream()
                 self._stream.close()
             except Exception:
-                pass
+                logger.debug("Error stopping PyAudio stream", exc_info=True)
             self._stream = None
         self.started = False
 
@@ -761,7 +764,7 @@ class AudioEngine:
             try:
                 self._pa.terminate()
             except Exception:
-                pass
+                logger.debug("Error terminating PyAudio", exc_info=True)
             self._pa = None
 
     def _compute_pet_signal(

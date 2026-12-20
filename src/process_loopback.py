@@ -19,8 +19,10 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 
 from .i18n import t
+from .logging_setup import get_logger
 
 IS_WIN32 = sys.platform == "win32"
+logger = get_logger("process_loopback")
 
 psutil: Any = None
 try:
@@ -121,7 +123,7 @@ def _active_audio_root_pids() -> Dict[int, str]:
             except Exception:
                 continue
     except Exception:
-        pass
+        logger.debug("Failed to enumerate active audio session PIDs", exc_info=True)
     return found
 
 
@@ -540,10 +542,10 @@ class ProcessLoopbackCapture:
                 try:
                     audio_client.Stop()
                 except Exception:
-                    pass
+                    logger.debug("Error stopping WASAPI process loopback client", exc_info=True)
             if co_inited:
                 try:
                     ole32.CoUninitialize()
                 except Exception:
-                    pass
+                    logger.debug("Error uninitializing COM in process loopback thread", exc_info=True)
             self.started = False

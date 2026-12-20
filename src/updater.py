@@ -16,7 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from .logging_setup import get_logger
 from .version import APP_NAME, APP_VERSION, GITHUB_REPO, is_newer_version
+
+logger = get_logger("updater")
 
 
 @dataclass
@@ -260,10 +263,13 @@ class AutoUpdater:
                 if expected:
                     actual = compute_sha256(part_path)
                     if actual != expected:
+                        logger.warning(
+                            "Installer SHA-256 mismatch for %s (expected=%s, actual=%s)", safe_name, expected, actual
+                        )
                         try:
                             part_path.unlink(missing_ok=True)
-                        except Exception:
-                            pass
+                        except OSError:
+                            logger.debug("Failed to remove mismatched temp installer %s", part_path, exc_info=True)
                         with self._lock:
                             self._state = "error"
                             self._error = "SHA-256 mismatch"
@@ -273,8 +279,8 @@ class AutoUpdater:
             if final_path.exists():
                 try:
                     final_path.unlink()
-                except Exception:
-                    pass
+                except OSError:
+                    logger.debug("Could not unlink previous installer %s before replace", final_path, exc_info=True)
             part_path.replace(final_path)
 
             with self._lock:
@@ -284,10 +290,11 @@ class AutoUpdater:
                 self._pending_notice = ("ready", info.version)
 
         except Exception as exc:
+            logger.warning("Update download failed: %s", exc, exc_info=True)
             try:
                 part_path.unlink(missing_ok=True)
-            except Exception:
-                pass
+            except OSError:
+                logger.debug("Failed to clean up partial update %s", part_path, exc_info=True)
             with self._lock:
                 self._state = "error"
                 self._error = str(exc)
@@ -299,7 +306,7 @@ class AutoUpdater:
         try:
             webbrowser.open(url)
         except Exception:
-            pass
+            logger.warning("Failed to open release URL %s", url, exc_info=True)
 
     def launch_installer(self) -> bool:
         """Spawn the downloaded Inno Setup installer in silent auto-update mode."""

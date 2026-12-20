@@ -9,6 +9,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .i18n import t as _tr
+from .logging_setup import get_logger
+
+logger = get_logger("settings")
 
 FRAME_RATE_OPTIONS: Tuple[int, ...] = (30, 60, 90, 120, 144, 240)
 
@@ -354,7 +357,7 @@ class AppSettings:
             tmp_path.write_text(payload, encoding="utf-8")
             os.replace(tmp_path, path)
         except Exception:
-            pass
+            logger.warning("Failed to save settings to %s", path, exc_info=True)
 
     @classmethod
     def load(cls, path: Path) -> AppSettings:
@@ -420,4 +423,5 @@ class AppSettings:
             settings.sanitize()
             return settings
         except Exception:
+            logger.warning("Failed to load settings from %s; falling back to defaults", path, exc_info=True)
             return cls()

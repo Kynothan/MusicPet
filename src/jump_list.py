@@ -20,10 +20,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .i18n import get_language, t
+from .logging_setup import get_logger
 from .paths import get_assets_dir, is_frozen
 from .version import APP_NAME, APP_USER_MODEL_ID, APP_VERSION
 
 IS_WIN32 = sys.platform == "win32"
+logger = get_logger("jump_list")
 
 SW_SHOWMINNOACTIVE = 7
 VT_BOOL = 11
@@ -412,7 +414,7 @@ def _ensure_action_icons() -> Dict[str, str]:
         try:
             icons[key] = _save_icon(key, fn)
         except Exception:
-            pass
+            logger.debug("Failed to generate jump list icon %s", key, exc_info=True)
     return icons
 
 
@@ -441,7 +443,7 @@ def apply_window_taskbar_properties(hwnd: int) -> bool:
     try:
         comtypes.CoInitialize()
     except Exception:
-        pass
+        logger.debug("COM already initialized on thread when applying taskbar properties")
     try:
         store_ptr = ctypes.POINTER(IPropertyStore)()
         hr = _shell32.SHGetPropertyStoreForWindow(
@@ -579,11 +581,12 @@ def commit_jump_list(
         began = False
         return True
     except Exception:
+        logger.warning("Failed to commit Windows Jump List", exc_info=True)
         if cdl is not None and began:
             try:
                 cdl.AbortList()
             except Exception:
-                pass
+                logger.debug("AbortList failed during Jump List rollback", exc_info=True)
         return False
 
 
@@ -650,7 +653,7 @@ class TaskbarJumpList:
             try:
                 comtypes.CoUninitialize()
             except Exception:
-                pass
+                logger.debug("COM uninitialize warning in Jump List worker", exc_info=True)
 
     def destroy(self) -> None:
         """Reset Jump List to neutral offline state (no checkmarks / no Quit) and stop worker."""

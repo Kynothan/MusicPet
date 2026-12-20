@@ -9,12 +9,15 @@ from typing import List, Optional, Tuple
 
 import pygame
 
+from .logging_setup import get_logger
 from .win_ipc import (
     acquire_single_instance_mutex as acquire_single_instance_mutex,
 )
 from .win_ipc import (
     release_single_instance_mutex as release_single_instance_mutex,
 )
+
+logger = get_logger("win_overlay")
 
 # Chroma key color (never used in sprite pixels)
 TRANSPARENT_KEY: Tuple[int, int, int] = (255, 0, 255)
@@ -144,7 +147,7 @@ def get_monitors_info() -> List[Tuple[Tuple[int, int, int, int], Tuple[int, int,
         cb_ref = _MONITORENUMPROC(_cb)
         _user32.EnumDisplayMonitors(None, None, cb_ref, 0)
     except Exception:
-        pass
+        logger.debug("EnumDisplayMonitors failed; using primary screen fallback", exc_info=True)
 
     if not monitors:
         w, h = get_screen_size()
@@ -235,7 +238,7 @@ def bring_stage_to_front() -> None:
             _user32.ShowWindow(h, SW_SHOW)
         _user32.SetForegroundWindow(h)
     except Exception:
-        pass
+        logger.debug("bring_stage_to_front failed", exc_info=True)
 
 
 def set_stage_window_visible(visible: bool) -> None:
@@ -252,7 +255,7 @@ def set_stage_window_visible(visible: bool) -> None:
             else:
                 _user32.ShowWindow(h, SW_SHOW if visible else SW_HIDE)
     except Exception:
-        pass
+        logger.debug("set_stage_window_visible(%s) failed", visible, exc_info=True)
 
 
 def is_stage_window_shown() -> bool:
@@ -282,7 +285,7 @@ def force_show_stage_window() -> None:
         _user32.ShowWindow(h, SW_RESTORE)
         _user32.SetForegroundWindow(h)
     except Exception:
-        pass
+        logger.debug("force_show_stage_window failed", exc_info=True)
 
 
 def _get_hwnd() -> int:
@@ -410,7 +413,7 @@ def update_overlay_opacity(opacity_pct: float, colorkey: Tuple[int, int, int] = 
         flags = LWA_COLORKEY | LWA_ALPHA if alpha_byte < 255 else LWA_COLORKEY
         _user32.SetLayeredWindowAttributes(wintypes.HWND(hwnd), _rgb_to_colorref(colorkey), alpha_byte, flags)
     except Exception:
-        pass
+        logger.debug("update_overlay_opacity failed", exc_info=True)
 
 
 class GlobalHotkeyPoller:

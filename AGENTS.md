@@ -22,6 +22,7 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   ├── sprites/                 # 31 spritesheets mascottes intégrées
 │   └── musicpet.ico             # Icône Windows générée par build/make_icon.py
 ├── src/
+│   ├── logging_setup.py         # Logging rotatif (%LOCALAPPDATA%\MusicPet\logs\musicpet.log) + hooks d'exceptions
 │   ├── audio_engine.py          # Capture WASAPI Loopback/Entrée + FFT + DSP par pet
 │   ├── process_loopback.py      # Capture audio par processus/fenêtre Windows (WASAPI Process Loopback)
 │   ├── pet_animator.py          # Physique ressort harmonique, squash/stretch, particules
@@ -47,6 +48,7 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   ├── MusicPet.iss             # Script Inno Setup 6 (per-user, AppMutex, AppUserModelID)
 │   ├── make_icon.py             # Génère assets/musicpet.ico
 │   └── make_version_info.py     # Génère build/version_info.txt
+├── tests/                       # Suite pytest headless (DSP, physique, settings, updater, i18n, IPC, logging)
 ├── docs/                        # Site GitHub Pages + ARCHITECTURE.md + SETTINGS_GUIDE.md + screenshots
 └── .github/workflows/
     ├── ci.yml                   # Checks rapides (CHANGELOG.md à jour + parité i18n FR/EN) sur push/PR
@@ -68,10 +70,11 @@ python -c "import json; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8
 # Vérifier que CHANGELOG.md est valide et à jour
 python build/check_changelog.py --release-version 1.0.13
 
-# Lint, format et vérification de types (Phase 1)
+# Lint, format, types et tests unitaires
 ruff check .
 ruff format --check .
-mypy main.py src build/check_changelog.py
+mypy main.py src build/check_changelog.py tests
+python -m pytest --cov=src --cov-report=term-missing
 
 # Build local PyInstaller uniquement (sans Inno Setup)
 .\build\build.ps1 -SkipInstaller
@@ -130,8 +133,8 @@ mypy main.py src build/check_changelog.py
   5. Vérifier le workflow GitHub Actions `.github/workflows/release.yml` (`gh run list --workflow=release.yml` / `gh run watch <id>`), qui compile `MusicPet.exe`, passe le smoke-test, génère `MusicPet-Setup-X.Y.Z.exe` + `SHA256SUMS.txt` et publie la GitHub Release.
 
 ## 7. Checklist avant de conclure une tâche
-- [ ] `ruff check .`, `ruff format --check .` et `mypy main.py src build/check_changelog.py` passent sans erreur
-- [ ] `python main.py --smoke-test` passe (code de sortie 0)
+- [ ] `ruff check .`, `ruff format --check .` et `mypy main.py src build/check_changelog.py tests` passent sans erreur
+- [ ] `python -m pytest` et `python main.py --smoke-test` passent (code de sortie 0)
 - [ ] Parité FR/EN vérifiée dans `assets/i18n/fr.json` et `assets/i18n/en.json`
 - [ ] `CHANGELOG.md` mis à jour sous `## [Unreleased]` (ou section de version si release) pour toute feature / fix notable
 - [ ] Nouvelle fonctionnalité / raccourci documenté si pertinent (`README.md`, `docs/`)

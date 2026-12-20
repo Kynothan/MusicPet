@@ -53,10 +53,12 @@ if __name__ == "__main__" and "--smoke-test" not in sys.argv:
 os.environ.setdefault("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1")
 
 import pygame
+
 from src.audio_engine import AudioDevice, AudioEngine, AudioFrame, PetAudioSignal
 from src.desktop_pets import DesktopPetManager
 from src.i18n import set_language, t
 from src.jump_list import TaskbarJumpList, apply_window_taskbar_properties
+from src.logging_setup import configure_logging, get_logger
 from src.paths import get_assets_dir, get_settings_path, is_frozen
 from src.pet_animator import PetAnimator
 from src.process_loopback import WindowAudioTarget
@@ -99,6 +101,8 @@ MIN_STAGE_SIZE = (680, 620)
 BASE_SPRITE_LOAD_SIZE = 192
 
 SUPPORTED_IMAGE_EXTS = {".png", ".gif", ".webp", ".jpg", ".jpeg", ".bmp"}
+
+logger = get_logger("app")
 
 
 def open_sprite_file_dialog(pet_label: str) -> Optional[str]:
@@ -166,7 +170,7 @@ class MusicPetApp:
         try:
             apply_window_taskbar_properties(int(pygame.display.get_wm_info().get("window", 0)))
         except Exception:
-            pass
+            logger.debug("Failed to apply taskbar window properties", exc_info=True)
         if self.settings.stage_x is not None and self.settings.stage_y is not None:
             sx, sy = clamp_rect_to_monitors(
                 self.settings.stage_x, self.settings.stage_y, self.stage_size[0], self.stage_size[1]
@@ -316,7 +320,7 @@ class MusicPetApp:
                     try:
                         self._custom_cache[key] = load_custom_sprite(p, target_size=BASE_SPRITE_LOAD_SIZE)
                     except Exception:
-                        pass
+                        logger.warning("Failed to load cached custom sprite %s", p, exc_info=True)
                 if key in self._custom_cache:
                     return self._custom_cache[key]
         return self.builtin_by_key.get(cfg.mascot_key, self.builtin_characters[0])
@@ -1020,7 +1024,7 @@ class MusicPetApp:
         try:
             webbrowser.open(APP_KOFI_URL)
         except Exception:
-            pass
+            logger.warning("Failed to open support URL %s", APP_KOFI_URL, exc_info=True)
         self._notify(t("notif_support_opened"), 2.8)
 
     def _on_settings_changed(self) -> None:
@@ -1877,10 +1881,13 @@ def main() -> None:
             release_single_instance_mutex(mutex_handle)
             return
         set_process_app_user_model_id(APP_USER_MODEL_ID)
+    configure_logging()
+    logger.info("Starting MusicPet (frozen=%s, startup_action=%s)", is_frozen(), startup_action)
     try:
         app = MusicPetApp(startup_action=startup_action)
         app.run()
     finally:
+        logger.info("Shutting down MusicPet")
         release_single_instance_mutex(mutex_handle)
 
 
