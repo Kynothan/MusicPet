@@ -203,7 +203,7 @@ Formats acceptés : **`.png`**, **`.gif`** (animés ou fixes), **`.webp`**, **`.
 
 ## Guide complet des Réglages
 
-Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète. Les raccourcis de la Scène (`1`–`6`, `←`/`→`, `F`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs dans cette page (sauf `R`, réservé à la Scène), et le bouton **♥ Soutenir** ouvre directement [ko-fi.com/kynothan](https://ko-fi.com/kynothan).
+Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète. Le bouton **`?`** de l'en-tête ouvre l'**aide** : raccourcis clavier (Scène & Réglages), raccourcis globaux, souris et astuces (fermeture par `×`, `Échap` ou clic à l'extérieur). Les raccourcis de la Scène (`1`–`6`, `←`/`→`, `F`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs dans cette page (sauf `R`, réservé à la Scène), et le bouton **♥ Soutenir** ouvre directement [ko-fi.com/kynothan](https://ko-fi.com/kynothan).
 
 ### Réglages globaux (dans l'ordre de la carte du haut)
 
@@ -212,14 +212,14 @@ Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration 
 | **Langue (`FR` / `EN`)** | En-tête : bascule instantanément toute l'interface entre français et anglais (choix sauvegardé dans `settings.json`). |
 | **Nombre de pets (`1` à `6`)** | Choisit combien de mascottes dansent en simultané (répartition automatique des bandes de fréquences par défaut). |
 | **Frame rate** | Fréquence de rafraîchissement : `30`, `60`, `90`, `120`, `144` ou `240 fps`. |
-| **Reset all** | Restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés). |
+| **Reset all** | Restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés) — chaque pet revient sur la source audio globale. |
 | **Click-Through (`ON`/`OFF`)** | Laisse passer les clics à travers les pets en Mode Bureau (`Ctrl + Alt + C`). |
 | **Topmost (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
 | **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
 | **Auto Bureau (`ON`/`OFF`)** | Lance directement MusicPet en Mode Bureau transparent au prochain démarrage. |
 | **Effets (`ON`/`OFF`)** | Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés (`V`). |
 | **Mise à jour** | En-tête : vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
-| **♥ Soutenir** | Ouvre `ko-fi.com/kynothan` dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. |
+| **♥ Soutenir** *(en-tête)* | Bouton corail à côté du numéro de version : ouvre `ko-fi.com/kynothan` dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. |
 | **Presets (`1` à `4`)** *(dans la Galerie)* | 4 emplacements pour sauvegarder/restaurer ta configuration complète : nombre de pets, mascottes/sprites et tous les réglages audio, physique et position de chaque pet. |
 
 ### Réglages par pet
@@ -233,7 +233,7 @@ Sélectionne un onglet (`Pet 1`, `Pet 2`, ...) puis ajuste chaque valeur :
 
 Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux repères verticaux : **or** = `Threshold`, **cyan** = `Peak threshold`.
 
-Les 5 presets **`Basses`**, **`Mids`**, **`Aigus`**, **`Full`** et **`Voix`** (micro / VTubing) appliquent **toutes les valeurs audio & physique** du pet en cours (fréquences, sensitivity, threshold, attack, release, peak, min. peak gap, squash, horizontal link, spring freq/damping, vitesse danse, timing offset) avec un réglage cohérent par bande (la taille d'image, l'opacité et la position sont conservées). Les boutons **`Miroir`** (raccourci `F`) et **`Salto`** activent/désactivent le retournement horizontal et les saltos 360° du pet en cours.
+Les 5 presets **`Basses`**, **`Mids`**, **`Aigus`**, **`Full`** et **`Voix`** (micro / VTubing) appliquent **toutes les valeurs audio & physique** du pet en cours (fréquences, sensitivity, threshold, attack, release, peak, min. peak gap, squash, horizontal link, spring freq/damping, vitesse danse, timing offset) avec un réglage cohérent par bande (la taille d'image, l'opacité et la position sont conservées). Les boutons **`Miroir`** (raccourci `F`) et **`Salto`** activent/désactivent le retournement horizontal et les saltos 360° du pet en cours. Le bouton **`Source : …`** (raccourci `A`) ouvre le sélecteur **Source Audio** — onglets *Mode Global* (1 source pour tous) et *Mode Source / Pet* (fenêtre d'appli, périphérique/micro ou démo pour ce pet) — avec une croix **×** en haut à droite pour le fermer. L'import de sprite perso se fait depuis la Scène (`+ Sprite Perso`) ou la Galerie (tuile `+ Perso`). **`Reset pet`** restaure les réglages audio & physique du pet et remet sa source sur la source globale (sprite et position conservés).
 
 Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélectionné en train de réagir à la musique** (même animator, mêmes effets que sur la Scène) avec un badge **Réaction** : *Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*.
 
@@ -279,6 +279,7 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 |---|---|
 | `S` | Ouvrir / fermer la page **Réglages** |
 | `G` | Ouvrir / fermer la **Galerie visuelle (31 mascottes)** |
+| `A` | Ouvrir / fermer le sélecteur **Source audio** (Mode Global ou Source / Pet) |
 | `1` à `6` | Sélectionner rapidement le Pet 1 à 6 |
 | `←` / `→` | Changer de mascotte pour le pet sélectionné |
 | `R` | Tirer un groupe **Aléatoire** parmi les 31 mascottes |

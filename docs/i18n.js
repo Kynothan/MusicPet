@@ -81,7 +81,7 @@ const I18N = {
       "screens.tab3": "Page Réglages",
       "screens.cap1": "Mode Scène : 3 mascottes synchronisées sur Basses / Mids / Aigus avec égaliseur 24 bandes et VU-mètres individuels.",
       "screens.cap2": "Galerie visuelle : toutes les 31 mascottes pixel-art en grille 5×5 défilante, croix × en haut à droite (ou G / Échap) pour la refermer + import de sprites personnalisés.",
-      "screens.cap3": "Page Réglages : langue FR / EN, nombre de pets (1–6), Frame rate, Reset all, les 16 paramètres par pet avec curseurs, l'égaliseur interactif 72 bandes et l'aperçu en direct qui montre le pet réagir à la musique.",
+      "screens.cap3": "Page Réglages : langue FR / EN, bouton ? (aide & raccourcis), nombre de pets (1–6), Frame rate, Reset all, boutons Source audio / Effets / ♥ Soutenir, les 16 paramètres par pet avec curseurs, l'égaliseur interactif 72 bandes et l'aperçu en direct qui montre le pet réagir à la musique.",
       "support.badge": "100 % gratuit — sans pub ni abonnement",
       "support.title": "100 % gratuit : si les mascottes te plaisent, dis-le avec un café ☕",
       "support.text": `Pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours. MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes mettent un peu de joie dans tes journées, un café sur Ko-fi est une façon simple de dire merci et de soutenir un outil gratuit et indépendant. Le bouton <strong>♥ Soutenir</strong> dans les Réglages de l'app ouvre aussi directement la page Ko-fi.`,
@@ -119,7 +119,8 @@ const I18N = {
             <em>Basses / Mids / Aigus / Full / Voix</em> appliquent toutes les valeurs du preset au pet en cours, et
             <strong>Reset all</strong> restaure les réglages par défaut (sprites conservés).
             Le bouton <strong>Effets</strong> coupe l'égaliseur, les ondes et les particules (les « zzz » du dodo restent) ; les raccourcis de la Scène
-            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Espace</kbd>, <kbd>G</kbd>) sont aussi actifs ici.`,
+            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Espace</kbd>, <kbd>G</kbd>) sont aussi actifs ici.
+            Le bouton <strong>?</strong> en en-tête ouvre l'aide complète : raccourcis clavier, raccourcis globaux, souris et astuces.`,
       "settings.globalTitle": "Réglages globaux (carte du haut)",
       "settings.buttonsTitle": "Boutons &amp; commandes de la carte pet",
       "settings.perPetTitle": "Les 16 paramètres par pet (dans l'ordre de l'écran Réglages)",
@@ -185,23 +186,24 @@ const I18N = {
     globalRows: [
       [`<code>Nombre de pets</code>`, `1 ~ 6`, `Combien de mascottes dansent en même temps — chaque pet a son propre onglet et sa propre bande de fréquences.`],
       [`<code>Frame rate</code>`, `30 ~ 240 fps`, `Fréquence d'images globale (30 / 60 / 90 / 120 / 144 / 240 fps).`],
-      [`<code>Reset all</code>`, `bouton`, `Restaure tous les réglages par défaut pour le nombre de pets actuel (les sprites choisis sont conservés).`],
+      [`<code>Reset all</code>`, `bouton`, `Restaure tous les réglages par défaut pour le nombre de pets actuel (les sprites choisis sont conservés) — chaque pet revient sur la source globale.`],
       [`<code>Click-Through</code>`, `ON / OFF`, `Laisse passer les clics à travers les pets en Mode Bureau (<code>Ctrl+Alt+C</code>).`],
       [`<code>Topmost</code>`, `ON / OFF`, `Garde la fenêtre MusicPet au-dessus des autres applications (<kbd>P</kbd>).`],
       [`<code>Bureau OBS</code>`, `ON / OFF`, `Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS.`],
       [`<code>Auto Bureau</code>`, `ON / OFF`, `Lance MusicPet directement en Mode Bureau transparent au prochain démarrage.`],
       [`<code>Effets</code>`, `ON / OFF`, `Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés. Raccourci <kbd>V</kbd>.`],
       [`<code>MAJ</code>`, `bouton`, `Vérifie et installe les mises à jour depuis GitHub Releases.`],
-      [`<code>♥ Soutenir</code>`, `bouton`, `Ouvre ko-fi.com/kynothan dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.`],
+      [`<code>♥ Soutenir (en-tête)</code>`, `bouton`, `Ouvre ko-fi.com/kynothan dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. Placé à côté du numéro de version.`],
     ],
     buttonRows: [
       [`<code>Mascotte : …</code>`, `clic`, `Ouvre la Galerie pour choisir une autre mascotte pour ce pet.`],
-      [`<code>+ Perso</code>`, `clic`, `Importe un sprite personnalisé (<code>.png</code>, <code>.gif</code> animé, <code>.webp</code>, spritesheet) pour ce pet.`],
+      [`<code>Source : …</code>`, `bouton`, `Ouvre le sélecteur <strong>Source Audio</strong> (Mode Global ou Mode Source / Pet) pour choisir la source de ce pet. Raccourci <kbd>A</kbd>.`],
       [`<code>Miroir : ON/OFF</code>`, `ON / OFF · <kbd>F</kbd>`, `Retourne horizontalement le sprite de ce pet — pratique pour orienter un personnage ou varier les poses. Raccourci <kbd>F</kbd> sur la Scène.`],
       [`<code>Salto : ON/OFF</code>`, `ON / OFF`, `Active ou désactive les saltos 360° sur les gros drops et au clic pour ce pet.`],
-      [`<code>Reset pet</code>`, `clic`, `Restaure uniquement les réglages audio & physique de ce pet (son sprite est conservé).`],
+      [`<code>Reset pet</code>`, `clic`, `Restaure les réglages audio & physique de ce pet et remet sa source audio sur la source globale (sprite et position conservés).`],
       [`<code>Presets Basses / Mids / Aigus / Full</code>`, `clic`, `Appliquent en un clic toutes les valeurs audio & physique du preset au pet en cours (taille, opacité et position conservées).`],
       [`<code>Preset Voix</code>`, `clic`, `Réglage prêt pour le micro / VTubing : 85–4000 Hz, sensitivity 1.3, threshold 0.14, attack 18 ms, release 140 ms, spring 4.6 Hz.`],
+      [`<code>? (en-tête)</code>`, `bouton`, `Ouvre l'aide : raccourcis clavier (Scène &amp; Réglages), raccourcis globaux, souris et astuces. Se ferme avec ×, Échap ou un clic à l'extérieur.`],
       [`<code>Curseur d'un paramètre</code>`, `glisser`, `Règle directement la valeur de la ligne ; le champ accepte aussi la saisie clavier (double-clic) et les boutons <code>−</code> / <code>+</code> l'ajustent pas à pas.`],
       [`<code>Jauge de bande</code>`, `glisser`, `Les repères or (Threshold) et cyan (Peak threshold) se déplacent à la souris directement sur la jauge.`],
       [`<code>Égaliseur EQ (72 bandes)</code>`, `glisser`, `Déplace les curseurs gauche/droite (Freq min / Freq max) ou la bande colorée pour changer la plage de fréquences du pet.`],
@@ -218,6 +220,7 @@ const I18N = {
     sceneRows: [
       [`<kbd>S</kbd>`, `Ouvrir / fermer la page <strong>Réglages</strong>`],
       [`<kbd>G</kbd>`, `Ouvrir / fermer la <strong>Galerie (31 mascottes)</strong> (Scène ou Réglages)`],
+[`<kbd>A</kbd>`, `Ouvrir / fermer le <strong>sélecteur Source Audio</strong>`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Sélectionner le Pet 1 à 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Faire défiler les mascottes du pet sélectionné`],
       [`<kbd>R</kbd>`, `Tirer un groupe <strong>Aléatoire</strong> (vue Scène uniquement)`],
@@ -310,7 +313,7 @@ const I18N = {
       "screens.tab3": "Settings Page",
       "screens.cap1": "Stage mode: 3 mascots synchronized on Bass / Mids / Highs with 24-band equalizer and individual VU meters.",
       "screens.cap2": "Visual gallery: all 31 pixel-art mascots in a scrolling 5×5 grid, close it with the × cross in the top-right corner (or G / Esc) + custom sprite import.",
-      "screens.cap3": "Settings page: FR / EN language, number of pets (1–6), Frame rate, Reset all, the 16 per-pet parameters with sliders, the interactive 72-band EQ and the live preview showing the pet reacting to music.",
+      "screens.cap3": "Settings page: FR / EN language, ? button (help & shortcuts), number of pets (1–6), Frame rate, Reset all, Audio source / Effects / ♥ Support buttons, the 16 per-pet parameters with sliders, the interactive 72-band EQ and the live preview showing the pet reacting to music.",
       "support.badge": "100% free — no ads, no subscription",
       "support.title": "100% free: if the mascots make you smile, say it with a coffee ☕",
       "support.text": `No ads, no subscription, no “Pro” tier: every mascot, every effect and every update is yours, forever. MusicPet is a passion project, built by a small team in our spare time and shared for free. If the mascots bring a little joy to your day, a coffee on Ko-fi is a simple way to say thanks and support a free, independent tool. The <strong>♥ Support</strong> button in the app's Settings also opens the Ko-fi page directly.`,
@@ -348,7 +351,8 @@ const I18N = {
             <em>Bass / Mids / Highs / Full / Voice</em> preset buttons apply all preset values to the current pet, and
             <strong>Reset all</strong> restores the default settings (sprites are kept).
             The <strong>Effects</strong> button turns off the equalizer, rings and particles (sleepy “zzz” stay); the Stage shortcuts
-            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Space</kbd>, <kbd>G</kbd>) work here too.`,
+            (<kbd>1</kbd>–<kbd>6</kbd>, <kbd>←</kbd>/<kbd>→</kbd>, <kbd>F</kbd>, <kbd>V</kbd>, <kbd>P</kbd>, <kbd>C</kbd>, <kbd>D</kbd>, <kbd>T</kbd>, <kbd>O</kbd>, <kbd>Space</kbd>, <kbd>G</kbd>) work here too.
+            The <strong>?</strong> button in the header opens the full help: keyboard shortcuts, global hotkeys, mouse and tips.`,
       "settings.globalTitle": "Global settings (top card)",
       "settings.buttonsTitle": "Pet card buttons &amp; controls",
       "settings.perPetTitle": "The 16 per-pet parameters (in Settings screen order)",
@@ -414,23 +418,24 @@ const I18N = {
     globalRows: [
       [`<code>Number of pets</code>`, `1 ~ 6`, `How many mascots dance at once — each pet gets its own tab and frequency band.`],
       [`<code>Frame rate</code>`, `30 ~ 240 fps`, `Global frame rate (30 / 60 / 90 / 120 / 144 / 240 fps).`],
-      [`<code>Reset all</code>`, `button`, `Restores all default settings for the current number of pets (chosen sprites are kept).`],
+      [`<code>Reset all</code>`, `button`, `Restores all default settings for the current number of pets (chosen sprites are kept) — every pet goes back to the global source.`],
       [`<code>Click-Through</code>`, `ON / OFF`, `Lets clicks pass through the pets in Desktop mode (<code>Ctrl+Alt+C</code>).`],
       [`<code>Topmost</code>`, `ON / OFF`, `Keeps the MusicPet window above other applications (<kbd>P</kbd>).`],
       [`<code>OBS Desktop</code>`, `ON / OFF`, `Makes each pet window visible in OBS Window Capture.`],
       [`<code>Start Desktop</code>`, `ON / OFF`, `Starts MusicPet directly in transparent Desktop mode on next launch.`],
       [`<code>Effects</code>`, `ON / OFF`, `Turns visual effects on / off: equalizer, floor rings and particles (notes, hearts, stars, confetti) — sleepy “zzz” stay visible. Shortcut <kbd>V</kbd>.`],
       [`<code>Updates</code>`, `button`, `Checks for and installs updates from GitHub Releases.`],
-      [`<code>♥ Support</code>`, `button`, `Opens ko-fi.com/kynothan in your browser — MusicPet is 100% free, a coffee supports the team.`],
+      [`<code>♥ Support (header)</code>`, `button`, `Opens ko-fi.com/kynothan in your browser — MusicPet is 100% free, a coffee supports the team. Placed next to the version number.`],
     ],
     buttonRows: [
       [`<code>Mascot: …</code>`, `click`, `Opens the Gallery to pick another mascot for this pet.`],
-      [`<code>+ Custom</code>`, `click`, `Imports a custom sprite (<code>.png</code>, animated <code>.gif</code>, <code>.webp</code>, spritesheet) for this pet.`],
+      [`<code>Source: …</code>`, `button`, `Opens the <strong>Audio Source</strong> picker (Global or Source / Pet mode) to choose this pet's source. Shortcut <kbd>A</kbd>.`],
       [`<code>Flip: ON/OFF</code>`, `ON / OFF · <kbd>F</kbd>`, `Flips this pet's sprite horizontally — handy to orient a character or vary poses. <kbd>F</kbd> shortcut on Stage.`],
       [`<code>Spin: ON/OFF</code>`, `ON / OFF`, `Enables or disables 360° spin-jumps on big drops and clicks for this pet.`],
-      [`<code>Reset pet</code>`, `click`, `Restores only this pet's audio & physics settings (its sprite is kept).`],
+      [`<code>Reset pet</code>`, `click`, `Restores this pet's audio & physics settings and resets its audio source back to global (sprite and position kept).`],
       [`<code>Bass / Mids / Highs / Full presets</code>`, `click`, `Apply every audio & physics value of the preset to the current pet in one click (size, opacity and position are kept).`],
       [`<code>Voice preset</code>`, `click`, `Ready-made mic / VTubing tuning: 85–4000 Hz, sensitivity 1.3, threshold 0.14, attack 18 ms, release 140 ms, spring 4.6 Hz.`],
+      [`<code>? (header)</code>`, `button`, `Opens the help: keyboard shortcuts (Stage &amp; Settings), global hotkeys, mouse &amp; tips. Close with ×, Esc or a click outside.`],
       [`<code>Parameter slider</code>`, `drag`, `Sets that row's value directly; the field also accepts keyboard entry (double-click) and <code>−</code> / <code>+</code> step the value.`],
       [`<code>Band meter</code>`, `drag`, `Drag the gold (Threshold) and cyan (Peak threshold) markers directly on the meter.`],
       [`<code>EQ visualizer (72 bands)</code>`, `drag`, `Drag the left/right cursors (Freq min / Freq max) or the coloured band to move the pet's frequency range.`],
@@ -447,6 +452,7 @@ const I18N = {
     sceneRows: [
       [`<kbd>S</kbd>`, `Open / close the <strong>Settings</strong> page`],
       [`<kbd>G</kbd>`, `Open / close the <strong>Gallery (31 mascots)</strong> (Stage or Settings)`],
+[`<kbd>A</kbd>`, `Open / close the <strong>Audio Source picker</strong>`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Select Pet 1 to 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Cycle mascots for the selected pet`],
       [`<kbd>R</kbd>`, `Pick a <strong>Random</strong> group (Stage view only)`],

@@ -13,12 +13,17 @@ Features:
 from __future__ import annotations
 
 import math
+import os
 import random
 import sys
 import time
 import webbrowser
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+# SDL swallows the click that merely focuses an inactive window (so the first click in MusicPet was
+# lost and you had to click twice). Passing this hint through makes the very first click count.
+os.environ.setdefault("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1")
 
 import pygame
 
@@ -588,20 +593,19 @@ class MusicPetApp:
         cur = self.settings.pets[pet_idx]
         defaults = make_default_pets(len(self.settings.pets))
         fresh = defaults[pet_idx]
-        # Preserve sprite, visibility, source binding, and placement
+        # Preserve sprite, visibility, mirror & placement — the audio source goes back to the global default
         fresh.mascot_key = cur.mascot_key
         fresh.custom_sprite_path = cur.custom_sprite_path
         fresh.visible = cur.visible
         fresh.flip_x = cur.flip_x
-        fresh.source_kind = cur.source_kind
-        fresh.source_id = cur.source_id
-        fresh.source_label = cur.source_label
         fresh.pos_x_rel = cur.pos_x_rel
         fresh.pos_y_rel = cur.pos_y_rel
         fresh.bureau_x = cur.bureau_x
         fresh.bureau_y = cur.bureau_y
         self.settings.pets[pet_idx] = fresh
         self._sync_animators_from_settings()
+        if self.settings.audio_mode == "per_pet":
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
         self._layout_stage_buttons()
         self._save_settings()
         self._notify(t("notif_pet_reset", n=pet_idx + 1, name=fresh.name), 2.0)
@@ -686,6 +690,9 @@ class MusicPetApp:
                 p.mascot_key, p.custom_sprite_path, p.visible = old_sprites[i]
         self.settings.frame_rate = 60
         self._sync_animators_from_settings()
+        if self.settings.audio_mode == "per_pet":
+            # Every pet is back on its default "global" source — re-apply it to the audio streams
+            self.audio.sync_per_pet_sources_from_configs(self.settings.pets)
         self._layout_stage_buttons()
         self._save_settings()
         self._notify(t("notif_defaults_restored"), 2.2)
@@ -880,7 +887,7 @@ class MusicPetApp:
             "on_open_support": self._open_support_page,
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
-            "on_pick_custom": lambda: self._assign_mascot_to_pet(self.selected_pet_idx, "custom"),
+            "on_open_source": self._open_source_picker,
             "on_set_language": self._set_language,
             "on_settings_changed": self._on_settings_changed,
         }
@@ -900,6 +907,7 @@ class MusicPetApp:
 
     def _close_settings_page(self) -> None:
         self.settings_page.clear_focus(self.settings.pets[self.selected_pet_idx])
+        self.settings_page.info_open = False
         self.in_settings_page = False
         self._save_settings()
 
@@ -964,6 +972,12 @@ class MusicPetApp:
                 self.running = False
                 break
 
+    def _open_source_picker(self) -> None:
+        """Refresh audio sources and open the Audio Source picker modal (Stage & Settings)."""
+        self.audio.refresh_devices()
+        self.audio.refresh_windows()
+        self.dropdown.open()
+
     def _handle_view_shortcut(self, event: pygame.event.Event, allow_randomize: bool = False) -> bool:
         """Apply a Stage-style keyboard shortcut (pet select, mascot cycle, toggles...).
 
@@ -998,6 +1012,8 @@ class MusicPetApp:
         elif key == pygame.K_g and not self.transparent_mode:
             self.dropdown.close()
             self.gallery.open()
+        elif key == pygame.K_a and not self.transparent_mode:
+            self._open_source_picker()
         elif key == pygame.K_LEFT:
             self._cycle_mascot(self.selected_pet_idx, -1)
         elif key == pygame.K_RIGHT:
@@ -1084,11 +1100,28 @@ class MusicPetApp:
                     )
                 continue
 
+            # Audio source picker modal (works over Stage and Settings alike)
+            if self.dropdown.is_open:
+                if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_a):
+                    self.dropdown.close()
+                elif event.type == pygame.MOUSEWHEEL:
+                    self.dropdown.handle_scroll(event.y)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    self.dropdown.handle_click(
+                        event.pos,
+                        on_set_mode=self._set_audio_mode,
+                        on_select_pet=self._select_pet,
+                        on_select_source=self._on_dropdown_select_source,
+                        on_refresh=self._refresh_all_audio_sources,
+                    )
+                continue
+
             # Settings page mode (same view shortcuts as Stage — R stays Stage-only)
             if self.in_settings_page and not self.transparent_mode:
                 if (
                     event.type == pygame.KEYDOWN
                     and self.settings_page.focused_attr is None
+                    and not self.settings_page.info_open
                     and event.key not in (pygame.K_ESCAPE, pygame.K_s)
                     and self._handle_view_shortcut(event, allow_randomize=False)
                 ):
@@ -1115,19 +1148,6 @@ class MusicPetApp:
                 continue
 
             # ---- Stage Mode ----
-            if self.dropdown.is_open:
-                if event.type == pygame.MOUSEWHEEL:
-                    self.dropdown.handle_scroll(event.y)
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.dropdown.handle_click(
-                        event.pos,
-                        on_set_mode=self._set_audio_mode,
-                        on_select_pet=self._select_pet,
-                        on_select_source=self._on_dropdown_select_source,
-                        on_refresh=self._refresh_all_audio_sources,
-                    )
-                continue
-
             # Right-click exits Mode OBS cleanly back to Stage
             if self.obs_mode and event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
                 self.toggle_obs_mode()
@@ -1194,9 +1214,7 @@ class MusicPetApp:
                 elif self.btn_bureau.hit(pos):
                     self.toggle_transparent_mode()
                 elif self.btn_source.hit(pos):
-                    self.audio.refresh_devices()
-                    self.audio.refresh_windows()
-                    self.dropdown.open()
+                    self._open_source_picker()
                 elif self.btn_refresh.hit(pos):
                     self._refresh_all_audio_sources()
                 elif self.btn_prev_mascot.hit(pos):
@@ -1491,6 +1509,12 @@ class MusicPetApp:
             self.screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 56)))
 
         # Modals
+        self._draw_dropdown_if_open(mouse_pos)
+        self._draw_gallery_if_open(mouse_pos)
+
+    def _draw_dropdown_if_open(self, mouse_pos: Tuple[int, int]) -> None:
+        if not self.dropdown.is_open:
+            return
         self.dropdown.draw(
             self.screen,
             self.settings.audio_mode,
@@ -1505,7 +1529,6 @@ class MusicPetApp:
             self.fonts["small"],
             mouse_pos,
         )
-        self._draw_gallery_if_open(mouse_pos)
 
     def _draw_gallery_if_open(self, mouse_pos: Tuple[int, int]) -> None:
         if not self.gallery.is_open:
@@ -1640,6 +1663,7 @@ class MusicPetApp:
                         updater=self.updater,
                         spectrum=audio_frame.eq_spectrum,
                     )
+                    self._draw_dropdown_if_open(pygame.mouse.get_pos())
                     self._draw_gallery_if_open(pygame.mouse.get_pos())
                     pygame.display.flip()
                 else:

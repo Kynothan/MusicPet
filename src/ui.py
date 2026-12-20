@@ -55,6 +55,25 @@ def truncate_text(font: pygame.font.Font, text: str, max_width: int) -> str:
     return text[:lo] + ellipsis
 
 
+def draw_close_cross(surface: pygame.Surface, rect: pygame.Rect, hovered: bool = False) -> None:
+    """Small rounded close button with a pixel-perfect centred × (used by the Gallery / Source / Help modals)."""
+    pygame.draw.rect(surface, (96, 42, 62) if hovered else (38, 40, 68), rect, border_radius=8)
+    pygame.draw.rect(
+        surface, (255, 128, 152) if hovered else PANEL_BORDER, rect, width=1, border_radius=8
+    )
+    col = (255, 205, 216) if hovered else TEXT_MAIN
+    # Pixel-art × built from 2x2 blocks anchored on the true rect centre: pygame.draw.line rasterises
+    # diagonals off-centre by (+0.5, +1) px, while this mask is exactly symmetric around the centre.
+    size = max(8, rect.width - 18)
+    thick = 2 if size >= 10 else 1
+    x0 = rect.centerx - size // 2
+    y0 = rect.centery - size // 2
+    x1 = x0 + size - 1
+    for i in range(size - thick + 1):
+        pygame.draw.rect(surface, col, (x0 + i, y0 + i, thick, thick))
+        pygame.draw.rect(surface, col, (x1 - i - thick + 1, y0 + i, thick, thick))
+
+
 @dataclass
 class Button:
     rect: pygame.Rect
@@ -225,6 +244,7 @@ class DeviceDropdown:
         self._btn_mode_per_pet = Button(pygame.Rect(0, 0, 10, 10), t("dd_mode_per_pet_init"))
         self._btn_refresh = Button(pygame.Rect(0, 0, 10, 10), t("btn_refresh"))
         self._pet_btns: List[Tuple[int, Button]] = []
+        self._close_rect = pygame.Rect(0, 0, 0, 0)
         # Each entry: (rect, payload_tuple) where payload is ("device", dev) | ("window", win) | ("demo", None) | ("global", None)
         self.item_rects: List[Tuple[pygame.Rect, Tuple[str, object]]] = []
 
@@ -274,10 +294,15 @@ class DeviceDropdown:
         hdr = title_font.render(t("src_title"), True, TEXT_MAIN)
         surface.blit(hdr, (px, py))
 
-        self._btn_refresh = Button(pygame.Rect(self.panel_rect.right - 208, py - 2, 90, 28), t("btn_refresh"))
+        # Close cross (top-right of the panel) — hover highlight, perfectly centred ×
+        self._close_rect = pygame.Rect(self.panel_rect.right - 42, py - 2, 28, 28)
+        draw_close_cross(surface, self._close_rect, self._close_rect.collidepoint(mouse_pos))
+
+        # Refresh button + hint, same vertical alignment as the close cross (top = py - 2, height 28)
+        self._btn_refresh = Button(pygame.Rect(self._close_rect.left - 10 - 96, py - 2, 96, 28), t("btn_refresh"))
         self._btn_refresh.draw(surface, small_font, mouse_pos)
         hint = small_font.render(t("dd_hint_close"), True, TEXT_MUTED)
-        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, py + 5))
+        surface.blit(hint, (self._btn_refresh.rect.left - 12 - hint.get_width(), py + 2))
 
         # 2-Tab Mode Switcher: Global vs Source par Pet
         tab_y = py + 36
@@ -414,6 +439,9 @@ class DeviceDropdown:
     ) -> bool:
         if not self.is_open:
             return False
+        if self._close_rect.collidepoint(pos):
+            self.close()
+            return True
         if self._btn_refresh.hit(pos):
             on_refresh()
             return True
@@ -511,21 +539,9 @@ class MascotGallery:
         pygame.draw.rect(surface, (24, 25, 46), self.panel_rect, border_radius=16)
         pygame.draw.rect(surface, band_color, self.panel_rect, width=2, border_radius=16)
 
-        # Close cross (top-right of the panel)
+        # Close cross (top-right of the panel) — hover highlight, perfectly centred ×
         self._close_rect = pygame.Rect(self.panel_rect.right - 40, self.panel_rect.top + 10, 28, 28)
-        close_hover = self._close_rect.collidepoint(mouse_pos)
-        pygame.draw.rect(
-            surface, (96, 42, 62) if close_hover else (38, 40, 68), self._close_rect, border_radius=8
-        )
-        pygame.draw.rect(
-            surface,
-            (255, 128, 152) if close_hover else PANEL_BORDER,
-            self._close_rect,
-            width=1,
-            border_radius=8,
-        )
-        x_glyph = font_title.render("×", True, (255, 205, 216) if close_hover else TEXT_MAIN)
-        surface.blit(x_glyph, x_glyph.get_rect(center=self._close_rect.center))
+        draw_close_cross(surface, self._close_rect, self._close_rect.collidepoint(mouse_pos))
 
         total_count = len(characters) + len(custom_characters)
         hdr = font_title.render(t("gallery_hdr", count=total_count, band=band_label), True, TEXT_MAIN)

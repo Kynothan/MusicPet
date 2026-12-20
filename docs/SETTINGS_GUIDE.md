@@ -6,8 +6,9 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 
 ## Réglages globaux
 
+- **Bouton `?` (en-tête)** : ouvre l'**aide** — raccourcis clavier (Scène & Réglages), raccourcis globaux (`Ctrl+Alt+C` / `Ctrl+Alt+T`), souris & fichiers, astuces. Fermeture par `×`, `Échap` ou clic à l'extérieur.
 - **Langue (`FR` / `EN`)** : sélecteur dans l'en-tête (à gauche de « Retour Scène »). Bascule instantanément toute l'interface entre français et anglais ; le choix est mémorisé dans `settings.json`. Tous les textes proviennent de `assets/i18n/fr.json` et `assets/i18n/en.json`.
-- **Reset all** (à droite du Frame rate) : restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés).
+- **Reset all** (à droite du Frame rate) : restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés) — chaque pet revient sur la source audio globale (les flux Source / Pet sont resynchronisés).
 - **Nombre de pets (`1` à `6`)** : ajoute ou retire des compagnons. MusicPet crée automatiquement des bandes de fréquences équilibrées :
   - `1 pet` : Full (`20 – 16 000 Hz`)
   - `2 pets` : Basses (`20 – 220 Hz`) + Mids/Aigus (`220 – 14 000 Hz`)
@@ -20,7 +21,7 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Auto Bureau** : lance directement MusicPet en Mode Bureau transparent au prochain démarrage.
 - **Effets (`ON`/`OFF`, touche `V`)** : active ou désactive les effets visuels — égaliseur de la Scène, ondes au sol et particules autour des pets (notes, cœurs, étoiles, confettis). Les **« zzz » du dodo** restent affichés même effets coupés.
 - **MAJ** : vérifie et installe les mises à jour depuis GitHub Releases.
-- **♥ Soutenir** : ouvre [ko-fi.com/kynothan](https://ko-fi.com/kynothan) dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.
+- **♥ Soutenir** (bouton corail dans l'en-tête, à côté du numéro de version) : ouvre [ko-fi.com/kynothan](https://ko-fi.com/kynothan) dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.
 
 ## Manipuler les valeurs
 
@@ -29,7 +30,8 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Boutons `-` / `+`** : un clic ajuste d'un pas ; **appui maintenu** = variation continue (délai d'environ 0,4 s puis répétition rapide).
 - **Molette** sur une ligne : ajuste la valeur.
 - **Presets `Basses` / `Mids` / `Aigus` / `Full` / `Voix`** : appliquent un jeu complet de valeurs audio & physique au pet en cours (fréquences, enveloppe, peak, squash, horizontal link, spring frequence/damping, timing offset) ; la taille d'image, l'opacité et la position sont conservées. Le preset **Voix** cible le micro / VTubing (`85–4000 Hz`).
-- **Boutons `Miroir` / `Salto` / `Reset pet`** : retournent horizontalement le sprite (`F`), activent ou désactivent les saltos 360° sur les gros drops et au clic, ou restaurent uniquement les réglages audio & physique de ce pet (sprite conservé).
+- **Boutons `Miroir` / `Salto` / `Reset pet`** : retournent horizontalement le sprite (`F`), activent ou désactivent les saltos 360° sur les gros drops et au clic, ou restaurent les réglages audio & physique de ce pet et remettent sa source audio sur la source globale (sprite et position conservés).
+- **Bouton `Source : …`** (raccourci `A`) : ouvre le sélecteur **Source Audio** (onglet *Mode Global* ou *Mode Source / Pet* — fenêtre d'appli, périphérique/micro ou démo pour ce pet), avec une croix **×** en haut à droite pour le fermer.
 - **Aperçu en direct** : panneau en bas de la carte montrant le pet sélectionné réagir à la musique avec un badge d'état (*Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*).
 
 ---

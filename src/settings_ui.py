@@ -23,6 +23,7 @@ from .ui import (
     BG_BOTTOM,
     BG_TOP,
     BTN_ACTIVE,
+    BTN_ACTIVE_BORDER,
     BTN_BG,
     BTN_HOVER,
     PANEL_BG,
@@ -30,6 +31,7 @@ from .ui import (
     TEXT_MAIN,
     TEXT_MUTED,
     Button,
+    draw_close_cross,
     lerp_color,
     truncate_text,
 )
@@ -235,6 +237,10 @@ class SettingsPage:
         # Cached interactive rects rebuilt each draw so the page adapts seamlessly to any window size
         self._btn_back = Button(pygame.Rect(0, 0, 10, 10), t("btn_back_stage"), active=True)
         self._btn_update = Button(pygame.Rect(0, 0, 10, 10), t("btn_update_check"))
+        self._btn_help = Button(pygame.Rect(0, 0, 10, 10), "?")
+        self.info_open: bool = False
+        self._info_panel_rect = pygame.Rect(0, 0, 0, 0)
+        self._info_close_rect = pygame.Rect(0, 0, 0, 0)
         self._btn_reset = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_all"))
         self._count_btns: List[Tuple[int, Button]] = []
         self._btn_fps = Button(pygame.Rect(0, 0, 10, 10), "60 fps")
@@ -249,7 +255,7 @@ class SettingsPage:
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._lang_btns: List[Tuple[str, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
-        self._btn_custom = Button(pygame.Rect(0, 0, 10, 10), t("btn_custom_short"))
+        self._btn_source_pet = Button(pygame.Rect(0, 0, 10, 10), t("btn_source"))
         self._btn_mirror = Button(pygame.Rect(0, 0, 10, 10), t("btn_mirror"))
         self._btn_spin = Button(pygame.Rect(0, 0, 10, 10), t("btn_spin"))
         self._btn_reset_pet = Button(pygame.Rect(0, 0, 10, 10), t("btn_reset_pet"))
@@ -425,6 +431,15 @@ class SettingsPage:
         """Process input events on the Settings page. Returns True if event was consumed."""
         pet_cfg = settings.pets[selected_pet_idx]
 
+        # Help / shortcuts overlay is modal: it swallows every event until closed (×, Esc or click outside)
+        if self.info_open:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                self.info_open = False
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                if self._info_close_rect.collidepoint(event.pos) or not self._info_panel_rect.collidepoint(event.pos):
+                    self.info_open = False
+            return True
+
         # Keyboard typing into focused numeric field
         if event.type == pygame.KEYDOWN:
             if self.focused_attr is not None:
@@ -560,6 +575,10 @@ class SettingsPage:
                 callbacks["on_close"]()
                 return True
 
+            if self._btn_help.hit(pos):
+                self.info_open = True
+                return True
+
             if self._btn_update.hit(pos) and "on_update_action" in callbacks:
                 callbacks["on_update_action"]()
                 return True
@@ -625,8 +644,8 @@ class SettingsPage:
             if self._btn_gallery.hit(pos):
                 callbacks["on_open_gallery"]()
                 return True
-            if self._btn_custom.hit(pos):
-                callbacks["on_pick_custom"]()
+            if self._btn_source_pet.hit(pos) and "on_open_source" in callbacks:
+                callbacks["on_open_source"]()
                 return True
             if self._btn_mirror.hit(pos):
                 callbacks["on_toggle_mirror"]()
@@ -714,7 +733,8 @@ class SettingsPage:
         hdr = f_title.render(t("settings_title"), True, TEXT_MAIN)
         surface.blit(hdr, (24, 16))
         ver_surf = f_sm.render(f"v{APP_VERSION}", True, TEXT_MUTED)
-        surface.blit(ver_surf, (24 + hdr.get_width() + 8, 23))
+        ver_x = 24 + hdr.get_width() + 8
+        surface.blit(ver_surf, (ver_x, 23))
 
         self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), t("btn_back_stage"), active=True)
         self._btn_back.draw(surface, f_bold, mouse_pos)
@@ -762,6 +782,23 @@ class SettingsPage:
         )
         self._btn_update.draw(surface, f_sm_b, mouse_pos)
 
+        # Small help button ("?") left of the Update button — opens the shortcuts / info overlay
+        self._btn_help = Button(pygame.Rect(self._btn_update.rect.left - 8 - 34, 16, 34, 30), "?")
+        self._btn_help.draw(surface, f_bold, mouse_pos)
+
+        # Coral Ko-fi support button in the header, right after the version: inviting, always in sight.
+        # Hidden (disabled) only when the window is too narrow to hold it left of the "?" button.
+        sup_label = t("btn_support")
+        sup_w = f_sm_b.size(sup_label)[0] + 26
+        sup_x = ver_x + ver_surf.get_width() + 14
+        if sup_x + sup_w <= self._btn_help.rect.left - 8:
+            self._btn_support = Button(
+                pygame.Rect(sup_x, 16, sup_w, 30), sup_label, active=True, accent=(255, 94, 91)
+            )
+            self._btn_support.draw(surface, f_sm_b, mouse_pos)
+        else:
+            self._btn_support = Button(pygame.Rect(0, 0, 0, 0), sup_label, enabled=False)
+
         # ---- Global Settings Card ----
         g_card = pygame.Rect(20, 56, w - 40, 88)
         pygame.draw.rect(surface, PANEL_BG, g_card, border_radius=14)
@@ -787,7 +824,7 @@ class SettingsPage:
         self._btn_reset.draw(surface, f_bold, mouse_pos)
 
         # Row 2 inside global card: 5 toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau, Effects)
-        # + Ko-fi support button — widths follow the label sizes so everything fits on one row
+        # — widths follow the label sizes so everything fits on one row
         g_gap = 6
         g_inset = 16
         row2 = [
@@ -796,7 +833,6 @@ class SettingsPage:
             ("_btn_obs_bureau", f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}", settings.obs_visible_bureau, (34, 156, 84)),
             ("_btn_start_bureau", f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}", settings.start_in_bureau, (112, 82, 220)),
             ("_btn_effects", f"{t('label_effects')} : {t('on') if settings.show_visualizer else t('off')}", settings.show_visualizer, (52, 142, 190)),
-            ("_btn_support", t("btn_support"), True, (255, 94, 91)),
         ]
         g_need = [f_sm_b.size(lbl)[0] + 16 for _, lbl, _, _ in row2]
         g_avail = g_card.width - g_inset * 2 - g_gap * (len(row2) - 1)
@@ -839,19 +875,29 @@ class SettingsPage:
         pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
         pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
 
-        # Quick Row 1 inside pet card: Mascot, Custom, Mirror, Spin, Reset pet, Interactive Live Band Meter
+        # Quick Row 1 inside pet card: Mascot, Audio source, Mirror, Spin, Reset pet, Interactive Live Band Meter
         qy = p_card.top + 8
         compact_q = p_card.width < 700
         g_w = 132 if compact_q else 148
-        c_w = 64 if compact_q else 70
+        src_w = 122 if compact_q else 150
         m_w = 80 if compact_q else 86
         s_w = 76 if compact_q else 82
         r_w = 68 if compact_q else 74
         qx = 34
         self._btn_gallery = Button(pygame.Rect(qx, qy, g_w, 28), t("btn_mascot_fmt", name=mascot_name), active=True)
         qx += g_w + 5
-        self._btn_custom = Button(pygame.Rect(qx, qy, c_w, 28), t("btn_custom_short"))
-        qx += c_w + 5
+        # Audio source picker for this pet (same modal as the Stage 'Source audio...' button)
+        if pet_cfg.source_kind == "demo":
+            pet_src_text = t("demo_source_label")
+        elif pet_cfg.source_label:
+            pet_src_text = pet_cfg.source_label
+        else:
+            pet_src_text = t("source_global_audio_pc")
+        self._btn_source_pet = Button(
+            pygame.Rect(qx, qy, src_w, 28),
+            t("btn_source_fmt", src=pet_src_text),
+        )
+        qx += src_w + 5
         self._btn_mirror = Button(
             pygame.Rect(qx, qy, m_w, 28),
             f"{t('btn_mirror')} : {t('on') if pet_cfg.flip_x else t('off')}",
@@ -868,7 +914,7 @@ class SettingsPage:
         qx += s_w + 5
         self._btn_reset_pet = Button(pygame.Rect(qx, qy, r_w, 28), t("btn_reset_pet"))
         self._btn_gallery.draw(surface, f_sm_b, mouse_pos)
-        self._btn_custom.draw(surface, f_sm, mouse_pos)
+        self._btn_source_pet.draw(surface, f_sm, mouse_pos)
         self._btn_mirror.draw(surface, f_sm_b if pet_cfg.flip_x else f_sm, mouse_pos)
         self._btn_spin.draw(surface, f_sm_b if pet_cfg.allow_spin else f_sm, mouse_pos)
         self._btn_reset_pet.draw(surface, f_sm, mouse_pos)
@@ -962,6 +1008,8 @@ class SettingsPage:
         hovered_tip: Optional[str] = None
         if meter_hov:
             hovered_tip = t("tip_meter_drag")
+        elif self._btn_source_pet.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_source_pet")
         elif self._btn_mirror.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_mirror")
         elif self._btn_spin.rect.collidepoint(mouse_pos):
@@ -976,6 +1024,8 @@ class SettingsPage:
             hovered_tip = t("tip_support")
         elif self._btn_update.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_update_btn")
+        elif self._btn_help.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_help")
         else:
             for p_name_key, _, _, _, pb in self._preset_btns:
                 if p_name_key == "preset_voice" and pb.rect.collidepoint(mouse_pos):
@@ -1074,7 +1124,15 @@ class SettingsPage:
 
             if pet_animator is not None:
                 self._draw_pet_preview(
-                    surface, preview_rect, pet_animator, pet_cfg, pet_signal, selected_pet_idx, mascot_name, fonts
+                    surface,
+                    preview_rect,
+                    pet_animator,
+                    pet_cfg,
+                    pet_signal,
+                    selected_pet_idx,
+                    mascot_name,
+                    fonts,
+                    show_effects=settings.show_visualizer,
                 )
         else:
             self._eq_panel_rect = pygame.Rect(0, 0, 0, 0)
@@ -1085,6 +1143,110 @@ class SettingsPage:
         footer_col = ACCENT_CYAN if hovered_tip else TEXT_MUTED
         footer_surf = f_sm.render(truncate_text(f_sm, footer_text, p_card.width - 32), True, footer_col)
         surface.blit(footer_surf, (p_card.left + 16, p_card.bottom - 22))
+
+        # Help / shortcuts overlay (drawn last so it covers the whole page)
+        if self.info_open:
+            self._draw_info_panel(surface, fonts, mouse_pos)
+
+    def _draw_info_panel(
+        self, surface: pygame.Surface, fonts: dict[str, pygame.font.Font], mouse_pos: Tuple[int, int]
+    ) -> None:
+        """Modal help overlay: keyboard shortcuts (Stage & Settings), global hotkeys, mouse controls and tips."""
+        f_title = fonts["title"]
+        f_sm = fonts["small"]
+        f_sm_b = fonts["small_bold"]
+        w, h = surface.get_size()
+
+        dim = pygame.Surface((w, h), pygame.SRCALPHA)
+        dim.fill((6, 6, 14, 190))
+        surface.blit(dim, (0, 0))
+
+        panel = pygame.Rect(40, 40, w - 80, h - 80)
+        self._info_panel_rect = panel
+        pygame.draw.rect(surface, (24, 26, 48), panel, border_radius=16)
+        pygame.draw.rect(surface, BTN_ACTIVE_BORDER, panel, width=1, border_radius=16)
+
+        px = panel.left + 18
+        surface.blit(f_title.render(t("help_title"), True, TEXT_MAIN), (px, panel.top + 14))
+
+        # Close cross (top-right, same look as the Gallery / Source Audio modals)
+        self._info_close_rect = pygame.Rect(panel.right - 42, panel.top + 10, 28, 28)
+        draw_close_cross(surface, self._info_close_rect, self._info_close_rect.collidepoint(mouse_pos))
+
+        content_top = panel.top + 52
+        inner_w = panel.width - 36
+        gap = 22
+        left_w = int((inner_w - gap) * 0.54)
+        left_x = px
+        right_x = px + left_w + gap
+        right_w = inner_w - left_w - gap
+        row_h = 26
+        sec_gap = 12
+
+        def section_title(x: int, y: int, width: int, key: str) -> int:
+            surf = f_sm_b.render(truncate_text(f_sm_b, t(key), width), True, ACCENT_CYAN)
+            surface.blit(surf, (x, y))
+            return y + 21
+
+        def key_row(x: int, y: int, width: int, label: str, desc_key: str) -> int:
+            chip_w = f_sm_b.size(label)[0] + 12
+            chip = pygame.Rect(x, y + 2, chip_w, 20)
+            pygame.draw.rect(surface, (40, 43, 74), chip, border_radius=5)
+            pygame.draw.rect(surface, PANEL_BORDER, chip, width=1, border_radius=5)
+            ks = f_sm_b.render(label, True, ACCENT_CYAN)
+            surface.blit(ks, (chip.left + 6, chip.centery - ks.get_height() // 2))
+            tx = chip.right + 9
+            desc = truncate_text(f_sm, t(desc_key), max(30, x + width - tx))
+            surface.blit(f_sm.render(desc, True, TEXT_MAIN), (tx, y + 3))
+            return y + row_h
+
+        def dot_row(x: int, y: int, width: int, desc_key: str) -> int:
+            pygame.draw.circle(surface, ACCENT_CYAN, (x + 4, y + 11), 3)
+            desc = truncate_text(f_sm, t(desc_key), max(30, width - 14))
+            surface.blit(f_sm.render(desc, True, TEXT_MUTED), (x + 13, y + 3))
+            return y + row_h
+
+        # Left column: keyboard shortcuts (Scène & Réglages)
+        y = section_title(left_x, content_top, left_w, "help_sec_keys")
+        key_rows = [
+            ("S", "help_k_s"),
+            ("G", "help_k_g"),
+            ("A", "help_k_a"),
+            ("1–6", "help_k_pets"),
+            ("← / →", "help_k_arrows"),
+            ("F", "help_k_f"),
+            ("O / B", "help_k_o"),
+            ("P", "help_k_p"),
+            ("C", "help_k_c"),
+            ("T", "help_k_t"),
+            ("D", "help_k_d"),
+            ("V", "help_k_v"),
+            ("help_key_space", "help_k_space"),
+            ("R", "help_k_r"),
+            ("help_key_esc", "help_k_esc"),
+        ]
+        for chip, desc_key in key_rows:
+            label = t(chip) if chip.startswith("help_key_") else chip
+            y = key_row(left_x, y, left_w, label, desc_key)
+
+        # Right column: global hotkeys, mouse & files, tips
+        y = section_title(right_x, content_top, right_w, "help_sec_global")
+        y = key_row(right_x, y, right_w, "Ctrl+Alt+C", "help_g_c")
+        y = key_row(right_x, y, right_w, "Ctrl+Alt+T", "help_g_t")
+        y += sec_gap
+        y = section_title(right_x, y, right_w, "help_sec_mouse")
+        for dkey in ("help_m_click", "help_m_wheel", "help_m_ctrl_drag", "help_m_ctrl_wheel", "help_m_drop"):
+            y = dot_row(right_x, y, right_w, dkey)
+        y += sec_gap
+        y = section_title(right_x, y, right_w, "help_sec_tips")
+        for dkey in ("help_tip_dbl", "help_tip_hold", "help_tip_zzz", "help_tip_reset"):
+            y = dot_row(right_x, y, right_w, dkey)
+
+        # Bottom hint + very light version number (bottom-right)
+        hint = f_sm.render(t("dd_hint_close"), True, TEXT_MUTED)
+        surface.blit(hint, (px, panel.bottom - 24))
+        ver = f_sm.render(f"v{APP_VERSION}", True, (102, 106, 136))
+        surface.blit(ver, (panel.right - 18 - ver.get_width(), panel.bottom - 24))
 
     def _draw_eq_visualizer(
         self,
@@ -1248,6 +1410,7 @@ class SettingsPage:
         pet_idx: int,
         mascot_name: str,
         fonts: dict[str, pygame.font.Font],
+        show_effects: bool = True,
     ) -> None:
         """Mini live stage showing the pet currently being configured reacting to the audio."""
         f_sm = fonts["small"]
@@ -1274,7 +1437,7 @@ class SettingsPage:
         if cfg.visible:
             fit_size = max(32, rect.height - 30)
             preview_cfg = replace(cfg, image_size=min(int(cfg.image_size), fit_size))
-            animator.draw(surface, rect.centerx, ground_y, preview_cfg, sig, show_effects=True)
+            animator.draw(surface, rect.centerx, ground_y, preview_cfg, sig, show_effects=show_effects)
         else:
             hid = f_sm_b.render(t("preview_hidden"), True, TEXT_MUTED)
             surface.blit(hid, hid.get_rect(center=(rect.centerx, ground_y - 24)))
