@@ -6,6 +6,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-20
+
 ### Added
 - **8 thèmes graphiques** (`src/themes.py`) personnalisant toute l'interface (Scène avec décors dynamiques, Réglages, EQ, Galerie, Source Audio, Nouveautés, Aide) ainsi que les **effets visuels du Mode Bureau transparent** (auras réactives, ornements de sol thématiques, anneaux de beat et particules signatures : pétales Sakura, flocons Nord, feuilles Matcha, néons Cyberpunk, barres rétro Synthwave, ligne minimaliste Dark Minimaliste, socle 3D Windows 95 à LEDs) : **Midnight Lo-Fi**, **Cyberpunk Néon**, **Sakura Pastel**, **Sunset Synthwave**, **Forêt Matcha**, **Clair / Nord**, **Dark Minimaliste** et **Windows 95** (avec bordures 3D biseautées authentiques).
 - Sélecteur de thème avec pastilles bicolores dans les Réglages, sous-menu **Thème graphique** dans l'icône de la barre des tâches (changement en direct même en Mode Bureau), raccourci clavier `M` et persistance dans `settings.json`.
@@ -120,7 +122,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 - Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
 
-[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.15...HEAD
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.16...HEAD
+[1.0.16]: https://github.com/Kynothan/MusicPet/compare/v1.0.15...v1.0.16
 [1.0.15]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/Kynothan/MusicPet/compare/v1.0.12...v1.0.13
