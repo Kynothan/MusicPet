@@ -15,6 +15,8 @@ from __future__ import annotations
 import math
 import random
 import sys
+import tempfile
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -50,15 +52,27 @@ from src.win_overlay import (
     acquire_single_instance_mutex,
     bring_stage_to_front,
     clamp_rect_to_monitors,
+    force_show_stage_window,
     get_monitors_info,
     get_screen_size,
     get_window_pos,
+    is_stage_window_shown,
     move_window,
     open_image_file_dialog_win32,
     release_single_instance_mutex,
     set_always_on_top,
     set_stage_window_visible,
 )
+
+
+def _debug_log(message: str) -> None:
+    """Append a timestamped line to %TEMP%/musicpet-debug.log (diagnostics for hotkey / mode switches)."""
+    try:
+        log_path = Path(tempfile.gettempdir()) / "musicpet-debug.log"
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+    except Exception:
+        pass
 
 DEFAULT_STAGE_SIZE = (820, 668)
 MIN_STAGE_SIZE = (680, 620)
@@ -114,6 +128,7 @@ class MusicPetApp:
             int(clamp(self.settings.stage_height, MIN_STAGE_SIZE[1], max(MIN_STAGE_SIZE[1], scr_h))),
         )
         self.transparent_mode = False
+        self._last_bureau_toggle_ts: float = 0.0
         self.obs_mode = False
         self.obs_bg_index = 0
         self.obs_bg_options = [
@@ -772,6 +787,8 @@ class MusicPetApp:
         if not self.transparent_mode:
             self._capture_stage_geometry()
         self.transparent_mode = not self.transparent_mode
+        self._last_bureau_toggle_ts = time.monotonic()
+        _debug_log(f"toggle_transparent_mode -> {self.transparent_mode}")
         self.obs_mode = False
         self.in_settings_page = False
         self.dropdown.close()
@@ -800,12 +817,17 @@ class MusicPetApp:
             if created_any:
                 set_stage_window_visible(False)
                 self._save_settings()
+                _debug_log(f"bureau mode on: {len(self.desktop_pets.windows)} pet window(s), stage shown={is_stage_window_shown()}")
             else:
                 self.transparent_mode = False
                 self._notify(t("notif_bureau_unavailable"))
         else:
             self.desktop_pets.close_all()
             set_stage_window_visible(True)
+            bring_stage_to_front()
+            if not is_stage_window_shown():
+                force_show_stage_window()
+            _debug_log(f"bureau mode off: stage shown={is_stage_window_shown()}")
             pygame.display.set_caption(t("app_caption"))
             set_always_on_top(self.settings.always_on_top)
             self._layout_stage_buttons()
@@ -919,6 +941,7 @@ class MusicPetApp:
 
     def _handle_tray_events(self) -> None:
         for action in self.tray.pump_events():
+            _debug_log(f"tray action: {action}")
             if action == "show_stage":
                 if self.transparent_mode:
                     self.toggle_transparent_mode()
@@ -946,6 +969,7 @@ class MusicPetApp:
 
         # Check Windows global hotkeys (works even when Click-Through is ON and unfocused!)
         for hk in self.hotkeys.poll():
+            _debug_log(f"hotkey: {hk}")
             if hk == "toggle_click_through":
                 self.toggle_click_through()
             elif hk == "toggle_bureau":
@@ -1032,7 +1056,13 @@ class MusicPetApp:
                     bg_key, _ = self.obs_bg_options[self.obs_bg_index]
                     self._notify(t("notif_obs_bg", bg=t(bg_key)), 1.5)
                 elif event.key == pygame.K_t:
-                    self.toggle_transparent_mode()
+                    # Right after a Ctrl+Alt+T hotkey toggle the Stage window regains focus while T is
+                    # still held: its repeated KEYDOWN would toggle straight back to Bureau mode (the
+                    # window "blinks" open then closes again). Ignore T for a short grace period.
+                    if time.monotonic() - self._last_bureau_toggle_ts < 0.6:
+                        _debug_log("pygame K_t keydown ignored (hotkey just toggled)")
+                    else:
+                        self.toggle_transparent_mode()
                 elif event.key == pygame.K_s and not self.transparent_mode:
                     self.dropdown.close()
                     self.in_settings_page = True
@@ -1538,6 +1568,7 @@ class MusicPetApp:
             win.present()
 
     def run(self) -> None:
+        _debug_log(f"--- MusicPet run: exe={sys.executable} cwd={Path.cwd()} frozen={is_frozen()}")
         try:
             while self.running:
                 dt = self.clock.tick(self.settings.frame_rate) / 1000.0

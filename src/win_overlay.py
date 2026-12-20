@@ -73,11 +73,18 @@ if sys.platform == "win32":
 
     _user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     _user32.ShowWindow.restype = wintypes.BOOL
+
+    _user32.IsIconic.argtypes = [wintypes.HWND]
+    _user32.IsIconic.restype = wintypes.BOOL
+
+    _user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _user32.IsWindowVisible.restype = wintypes.BOOL
 else:
     _user32 = None
 
 
 SW_HIDE = 0
+SW_SHOWNORMAL = 1
 SW_SHOW = 5
 SW_RESTORE = 9
 
@@ -231,7 +238,42 @@ def set_stage_window_visible(visible: bool) -> None:
     try:
         hwnd = _get_hwnd()
         if hwnd:
-            _user32.ShowWindow(wintypes.HWND(hwnd), SW_SHOW if visible else SW_HIDE)
+            h = wintypes.HWND(hwnd)
+            if visible and _user32.IsIconic(h):
+                # A minimized window stays iconic with SW_SHOW alone — restore it to get it back on screen
+                _user32.ShowWindow(h, SW_RESTORE)
+            else:
+                _user32.ShowWindow(h, SW_SHOW if visible else SW_HIDE)
+    except Exception:
+        pass
+
+
+def is_stage_window_shown() -> bool:
+    """Return True when the Stage window exists, is visible and not minimized."""
+    if _user32 is None:
+        return False
+    try:
+        hwnd = _get_hwnd()
+        if not hwnd:
+            return False
+        h = wintypes.HWND(hwnd)
+        return bool(_user32.IsWindowVisible(h)) and not bool(_user32.IsIconic(h))
+    except Exception:
+        return False
+
+
+def force_show_stage_window() -> None:
+    """Force the Stage window back on screen (fallback when a plain show did not bring it back)."""
+    if _user32 is None:
+        return
+    try:
+        hwnd = _get_hwnd()
+        if not hwnd:
+            return
+        h = wintypes.HWND(hwnd)
+        _user32.ShowWindow(h, SW_SHOWNORMAL)
+        _user32.ShowWindow(h, SW_RESTORE)
+        _user32.SetForegroundWindow(h)
     except Exception:
         pass
 
