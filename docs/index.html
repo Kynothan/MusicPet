@@ -21,6 +21,7 @@
           <a href="#screenshots" data-i18n="nav.screens">Aperçu</a>
           <a href="#settings" data-i18n="nav.settings">Réglages</a>
           <a href="#controls" data-i18n="nav.controls">Raccourcis</a>
+          <a href="#support" class="nav-kofi" data-i18n="nav.support">☕ Soutenir</a>
           <a href="#install" class="btn btn-sm btn-primary" data-i18n="nav.install">Installer</a>
         </nav>
         <div class="lang-switch" role="group" aria-label="Langue / Language">
@@ -37,6 +38,7 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="badge-row">
+            <span class="pill pill-free" data-i18n="hero.pillFree">100 % gratuit</span>
             <span class="pill pill-pink">Windows 10 / 11</span>
             <span class="pill pill-cyan">WASAPI Loopback</span>
             <span class="pill pill-mint" data-i18n="hero.pill3">31 Mascottes Pixel-Art</span>
@@ -62,6 +64,10 @@
             </a>
             <a class="btn btn-secondary" href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener" data-i18n="hero.github">
               Voir sur GitHub
+            </a>
+            <a class="btn btn-kofi" href="https://ko-fi.com/kynothan" target="_blank" rel="noopener">
+              <span class="kofi-cup" aria-hidden="true">☕</span>
+              <span data-i18n="hero.kofi">Soutenir sur Ko-fi</span>
             </a>
             <button class="btn btn-ghost" id="toggleBeatBtn" type="button">
               Pause Beat (124 BPM)
@@ -206,6 +212,61 @@
       </div>
     </section>
 
+    <!-- SUPPORT / KO-FI -->
+    <section id="support" class="section support-section">
+      <div class="container">
+        <div class="support-card">
+          <div class="support-copy">
+            <span class="pill pill-mint" data-i18n="support.badge">100 % gratuit — sans pub ni abonnement</span>
+            <h2 data-i18n="support.title">100 % gratuit : si les mascottes te plaisent, dis-le avec un café ☕</h2>
+            <p data-i18n="support.text">
+              Pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours. MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes mettent un peu de joie dans tes journées, un café sur Ko-fi est une façon simple de dire merci et de soutenir un outil gratuit et indépendant.
+            </p>
+            <div class="support-actions">
+              <a class="btn btn-kofi btn-lg" href="https://ko-fi.com/kynothan" target="_blank" rel="noopener">
+                <span class="kofi-cup" aria-hidden="true">☕</span>
+                <span data-i18n="support.btn">Nous offrir un café</span>
+              </a>
+              <span class="support-note" data-i18n="support.note">100 % facultatif — même partager le projet aide énormément 💜</span>
+            </div>
+          </div>
+          <div class="support-perks">
+            <div class="perk">
+              <span class="perk-icon" aria-hidden="true">🎨</span>
+              <div>
+                <strong data-i18n="support.perk1t">Fait avec passion</strong>
+                <span class="perk-desc" data-i18n="support.perk1p">Un projet mené à plusieurs, développé sur notre temps libre et partagé gratuitement.</span>
+              </div>
+            </div>
+            <div class="perk">
+              <span class="perk-icon" aria-hidden="true">💜</span>
+              <div>
+                <strong data-i18n="support.perk2t">Un vrai merci</strong>
+                <span class="perk-desc" data-i18n="support.perk2p">Ton café dit simplement : « cet outil me plaît, continuez ! »</span>
+              </div>
+            </div>
+            <div class="perk">
+              <span class="perk-icon" aria-hidden="true">☕</span>
+              <div>
+                <strong data-i18n="support.perk3t">Sans engagement</strong>
+                <span class="perk-desc" data-i18n="support.perk3p">Un café une fois ou rien du tout : aucune obligation, jamais.</span>
+              </div>
+            </div>
+            <div class="perk">
+              <span class="perk-icon" aria-hidden="true">🎁</span>
+              <div>
+                <strong data-i18n="support.perk4t">Gratuit pour tous</strong>
+                <span class="perk-desc" data-i18n="support.perk4p">Les 31 mascottes, les sprites perso et tous les modes restent accessibles à tout le monde.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="support-kofi-url">
+          <a href="https://ko-fi.com/kynothan" target="_blank" rel="noopener">ko-fi.com/kynothan</a>
+        </p>
+      </div>
+    </section>
+
     <!-- SCREENSHOTS -->
     <section id="screenshots" class="section">
       <div class="container">
@@ -264,6 +325,7 @@
                 <span class="dl-dot"></span>
                 <span id="installDownloadCountText">...</span>
               </span>
+              <span class="pill pill-free" data-i18n="install.freeBadge">Gratuit • sans compte</span>
               <a class="install-releases-link" href="https://github.com/Kynothan/MusicPet/releases" target="_blank" rel="noopener" data-i18n="install.allReleases">
                 Toutes les releases →
               </a>
@@ -298,7 +360,7 @@ cd MusicPet</code></pre>
     <section id="settings" class="section">
       <div class="container">
         <div class="section-header">
-          <h2 data-i18n="settings.title">Documentation des Réglages par Pet</h2>
+          <h2 data-i18n="settings.title">Documentation des Réglages</h2>
           <p data-i18n="settings.sub">
             Accessibles via <strong>Réglages</strong> (<code>S</code>), bilingues français / anglais, et sauvegardés automatiquement dans <code>settings.json</code>.
             Consulte aussi les guides détaillés :
@@ -308,22 +370,51 @@ cd MusicPet</code></pre>
           </p>
         </div>
         <p class="section-note" data-i18n="settings.notes">
-          <strong>Astuces :</strong> <strong>double-clique</strong> sur une valeur pour la remplacer directement,
+          <strong>Astuces :</strong> glisse le <strong>curseur</strong> d'une ligne (ou <strong>double-clique</strong> la valeur pour la saisir au clavier),
           maintiens <strong>−</strong> ou <strong>+</strong> pour faire varier la valeur en continu, les boutons
-          <em>Basses / Mids / Aigus / Full</em> appliquent toutes les valeurs du preset au pet en cours, et
+          <em>Basses / Mids / Aigus / Full / Voix</em> appliquent toutes les valeurs du preset au pet en cours, et
           <strong>Reset all</strong> restaure les réglages par défaut (sprites conservés).
         </p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th data-i18n="settings.thParam">Paramètre</th>
-                <th data-i18n="settings.thRange">Plage</th>
-                <th data-i18n="settings.thRole">Rôle</th>
-              </tr>
-            </thead>
-            <tbody id="settingsTableBody"></tbody>
-          </table>
+        <div class="settings-groups">
+          <div class="table-wrap">
+            <h3 class="sub-heading" data-i18n="settings.globalTitle">Réglages globaux (carte du haut)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="settings.thParam">Paramètre</th>
+                  <th data-i18n="settings.thRange">Plage</th>
+                  <th data-i18n="settings.thRole">Rôle</th>
+                </tr>
+              </thead>
+              <tbody id="globalSettingsBody"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <h3 class="sub-heading" data-i18n="settings.buttonsTitle">Boutons &amp; commandes de la carte pet</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="settings.thParam">Paramètre</th>
+                  <th data-i18n="settings.thRange">Plage</th>
+                  <th data-i18n="settings.thRole">Rôle</th>
+                </tr>
+              </thead>
+              <tbody id="buttonTableBody"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <h3 class="sub-heading" data-i18n="settings.perPetTitle">Les 16 paramètres par pet (dans l'ordre de l'écran Réglages)</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th data-i18n="settings.thParam">Paramètre</th>
+                  <th data-i18n="settings.thRange">Plage</th>
+                  <th data-i18n="settings.thRole">Rôle</th>
+                </tr>
+              </thead>
+              <tbody id="settingsTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -356,7 +447,10 @@ cd MusicPet</code></pre>
   <footer class="footer">
     <div class="container footer-inner">
       <span data-i18n="footer.left"><strong>MusicPet</strong> — Open Source • Python + Pygame + PyAudioWPatch + Win32 DWM</span>
-      <a href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener">github.com/Kynothan/MusicPet</a>
+      <div class="footer-links">
+        <a class="footer-kofi" href="https://ko-fi.com/kynothan" target="_blank" rel="noopener" data-i18n="footer.kofi">☕ Soutenir sur Ko-fi</a>
+        <a href="https://github.com/Kynothan/MusicPet" target="_blank" rel="noopener">github.com/Kynothan/MusicPet</a>
+      </div>
     </div>
   </footer>
 

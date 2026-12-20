@@ -110,6 +110,8 @@ function buildTableBody(tbodyId, rows) {
 function renderLocalizedTables() {
   const lang = siteLang();
   const data = I18N[lang] || I18N.fr;
+  buildTableBody("globalSettingsBody", data.globalRows || []);
+  buildTableBody("buttonTableBody", data.buttonRows || []);
   buildTableBody("settingsTableBody", data.settingsRows);
   buildTableBody("desktopShortcutBody", data.desktopRows);
   buildTableBody("sceneShortcutBody", data.sceneRows);
