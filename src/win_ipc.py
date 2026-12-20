@@ -41,7 +41,11 @@ SMTO_ABORTIFHUNG = 0x0002
 ERROR_ALREADY_EXISTS = 183
 
 LRESULT = ctypes.c_ssize_t
-WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+WNDPROC = (
+    ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+    if IS_WIN32
+    else ctypes.CFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+)
 
 
 class _COPYDATASTRUCT(ctypes.Structure):

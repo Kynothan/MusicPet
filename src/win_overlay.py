@@ -108,8 +108,12 @@ class _MONITORINFO(ctypes.Structure):
     ]
 
 
-_MONITORENUMPROC = ctypes.WINFUNCTYPE(
-    wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+_MONITORENUMPROC = (
+    ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+    if sys.platform == "win32"
+    else ctypes.CFUNCTYPE(
+        wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM
+    )
 )
 
 if _user32 is not None:
