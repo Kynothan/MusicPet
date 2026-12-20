@@ -889,9 +889,10 @@ class SettingsPage:
         # Audio source picker for this pet (same modal as the Stage 'Source audio...' button)
         if pet_cfg.source_kind == "demo":
             pet_src_text = t("demo_source_label")
-        elif pet_cfg.source_label:
+        elif pet_cfg.source_kind in ("window", "device") and pet_cfg.source_label:
             pet_src_text = pet_cfg.source_label
         else:
+            # "global" (or any stale label on a non per-pet kind) always reads as the global source
             pet_src_text = t("source_global_audio_pc")
         self._btn_source_pet = Button(
             pygame.Rect(qx, qy, src_w, 28),

@@ -501,8 +501,19 @@ class MusicPetApp:
             self._notify(t("notif_mode_per_pet"), 2.4)
         else:
             self.audio.stop_all_pet_streams()
+            # Global mode = every pet listens to the global source: drop per-pet overrides so the UI
+            # (pet cards, picker) never shows a stale per-pet source while everything runs on global.
+            self._clear_pet_sources()
             self._notify(t("notif_mode_global"), 2.2)
         self._save_settings()
+
+    def _clear_pet_sources(self) -> None:
+        """Put every pet back on the global source (and release their per-pet streams)."""
+        for idx, cfg in enumerate(self.settings.pets):
+            self.audio.set_pet_global_source(idx)
+            cfg.source_kind = "global"
+            cfg.source_id = ""
+            cfg.source_label = ""
 
     def _on_dropdown_select_source(self, kind: str, obj: object) -> None:
         if self.settings.audio_mode == "global":
@@ -513,7 +524,8 @@ class MusicPetApp:
             self.dropdown.close()
             return
 
-        # Mode Source / Pet: assign to selected_pet_idx (keep modal open so user can quickly configure all pets!)
+        # Mode Source / Pet: assign to selected_pet_idx then close the modal (same as the Gallery picker).
+        # On failure (capture refused) the modal stays open so another source can be picked.
         idx = self.selected_pet_idx
         cfg = self.settings.pets[idx]
         if kind == "window":
@@ -522,8 +534,10 @@ class MusicPetApp:
                 cfg.source_kind = "window"
                 cfg.source_id = obj.exe_name
                 cfg.source_label = obj.display_name
+                self._materialize_global_pets(keep_idx=idx)
                 self._save_settings()
                 self._notify(t("notif_pet_source", n=idx + 1, src=obj.display_name), 2.2)
+                self.dropdown.close()
             else:
                 self._notify(self.audio.error_message or t("notif_pet_window_err"), 3.2)
         elif kind == "device" and isinstance(obj, AudioDevice):
@@ -532,8 +546,10 @@ class MusicPetApp:
                 cfg.source_kind = "device"
                 cfg.source_id = obj.name
                 cfg.source_label = obj.display_name
+                self._materialize_global_pets(keep_idx=idx)
                 self._save_settings()
                 self._notify(t("notif_pet_source", n=idx + 1, src=obj.display_name), 2.2)
+                self.dropdown.close()
             else:
                 self._notify(self.audio.error_message or t("notif_pet_device_err"), 3.2)
         elif kind == "demo":
@@ -541,15 +557,27 @@ class MusicPetApp:
             cfg.source_kind = "demo"
             cfg.source_id = "demo"
             cfg.source_label = t("demo_source_label")
+            self._materialize_global_pets(keep_idx=idx)
             self._save_settings()
             self._notify(t("notif_pet_demo", n=idx + 1), 2.0)
-        elif kind == "global":
-            self.audio.set_pet_global_source(idx)
-            cfg.source_kind = "global"
-            cfg.source_id = ""
-            cfg.source_label = ""
-            self._save_settings()
-            self._notify(t("notif_pet_global", n=idx + 1), 2.0)
+            self.dropdown.close()
+
+    def _materialize_global_pets(self, keep_idx: int = -1) -> None:
+        """Once a pet gets its own target source, pin every still-'global' pet to the current global
+        source as its own device source (spill-over to Source/Pet mode: no half-global pets left)."""
+        dev = self.audio.current_device
+        for i, pcfg in enumerate(self.settings.pets):
+            if i == keep_idx or pcfg.source_kind != "global":
+                continue
+            if self.audio.demo_mode:
+                self.audio.set_pet_demo_source(i)
+                pcfg.source_kind = "demo"
+                pcfg.source_id = "demo"
+                pcfg.source_label = t("demo_source_label")
+            elif dev is not None and self.audio.set_pet_device_source(i, dev):
+                pcfg.source_kind = "device"
+                pcfg.source_id = dev.name
+                pcfg.source_label = dev.display_name
 
     def _refresh_all_audio_sources(self) -> None:
         self.audio.refresh_devices()
@@ -887,7 +915,7 @@ class MusicPetApp:
             "on_open_support": self._open_support_page,
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
-            "on_open_source": self._open_source_picker,
+            "on_open_source": lambda: self._open_source_picker(self.selected_pet_idx),
             "on_set_language": self._set_language,
             "on_settings_changed": self._on_settings_changed,
         }
@@ -972,10 +1000,29 @@ class MusicPetApp:
                 self.running = False
                 break
 
-    def _open_source_picker(self) -> None:
-        """Refresh audio sources and open the Audio Source picker modal (Stage & Settings)."""
+    def _open_source_picker(self, pet_idx: Optional[int] = None) -> None:
+        """Refresh audio sources and open the Audio Source picker modal (Stage & Settings).
+
+        When opened from a pet (Settings pet card / A shortcut in Settings) and the app is in Global
+        mode, switch to Source/Pet mode straight away: picking e.g. the mic then targets ONLY that
+        pet, and the other pets are pinned to the source that used to be global (now a targeted
+        source on its own).
+        """
         self.audio.refresh_devices()
         self.audio.refresh_windows()
+        if pet_idx is not None and 0 <= pet_idx < len(self.settings.pets):
+            self.selected_pet_idx = pet_idx
+            if self.settings.audio_mode == "global":
+                was_demo = self.audio.demo_mode
+                self._set_audio_mode("per_pet")
+                if was_demo:
+                    # Global source was the 124 BPM demo: keep every pet on demo as a targeted source
+                    for i, pcfg in enumerate(self.settings.pets):
+                        self.audio.set_pet_demo_source(i)
+                        pcfg.source_kind = "demo"
+                        pcfg.source_id = "demo"
+                        pcfg.source_label = t("demo_source_label")
+                    self._save_settings()
         self.dropdown.open()
 
     def _handle_view_shortcut(self, event: pygame.event.Event, allow_randomize: bool = False) -> bool:
@@ -1013,7 +1060,8 @@ class MusicPetApp:
             self.dropdown.close()
             self.gallery.open()
         elif key == pygame.K_a and not self.transparent_mode:
-            self._open_source_picker()
+            # In Settings, A opens the picker for the selected pet (switching out of Global mode if needed)
+            self._open_source_picker(self.selected_pet_idx if self.in_settings_page else None)
         elif key == pygame.K_LEFT:
             self._cycle_mascot(self.selected_pet_idx, -1)
         elif key == pygame.K_RIGHT:
@@ -1636,7 +1684,7 @@ class MusicPetApp:
                 audio_frame = self.audio.analyze(dt, self.settings.pets, focus_pet_idx=self.selected_pet_idx)
                 for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets)):
                     sig = audio_frame.pet_signals[i] if i < len(audio_frame.pet_signals) else PetAudioSignal()
-                    anim.update(dt, cfg, sig, audio_frame.active, bpm=audio_frame.bpm)
+                    anim.update(dt, cfg, sig, sig.source_active, bpm=audio_frame.bpm)
 
                 if self.transparent_mode:
                     self._draw_transparent_pets(audio_frame)

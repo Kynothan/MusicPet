@@ -376,10 +376,7 @@ class DeviceDropdown:
                 suffix = t("dd_default_suffix") if dev.is_default else ""
                 entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
 
-            entries.append((True, t("dd_header_other"), ("none", None), False, ACCENT_GOLD))
-            is_glob = sel_pet is not None and sel_pet.source_kind == "global"
-            glob_name = current_device.display_name if current_device else t("dd_audio_pc_default")
-            entries.append((False, t("dd_use_global_fmt", name=glob_name), ("global", None), is_glob, ACCENT_GOLD))
+            entries.append((True, t("dd_header_test"), ("none", None), False, ACCENT_PINK))
             is_demo = sel_pet is not None and sel_pet.source_kind == "demo"
             entries.append((False, t("dd_demo_item"), ("demo", None), is_demo, ACCENT_PINK))
 

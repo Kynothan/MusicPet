@@ -66,6 +66,9 @@ class PetAudioSignal:
     peak_hit: bool = False
     peak_strength: float = 0.0
     active: bool = False
+    # True when THIS pet's own audio source is producing sound (whole band, before freq gating).
+    # Lets a pet on a silent source fall asleep while another pet/source keeps playing.
+    source_active: bool = False
 
 
 STAGE_BANDS = 24
@@ -760,6 +763,7 @@ class AudioEngine:
     ) -> PetAudioSignal:
         state = self._pet_states.setdefault(pet_idx, _PetBandState())
         snap = analyzer.snapshot_for_offset(now, cfg.timing_offset_ms)
+        src_active = bool(analyzer.last_active)
 
         if snap is None or not snap.audible:
             rel_tau = max(0.001, cfg.release_ms / 1000.0)
@@ -772,6 +776,7 @@ class AudioEngine:
                 peak_hit=False,
                 peak_strength=0.0,
                 active=state.envelope > 0.035,
+                source_active=src_active,
             )
 
         freqs = snap.freqs
@@ -820,6 +825,7 @@ class AudioEngine:
             peak_hit=peak_hit,
             peak_strength=peak_strength,
             active=(gated > 0.02) or (state.envelope > 0.035) or peak_hit,
+            source_active=src_active,
         )
 
     def _update_demo_analyzer(self, dt: float, now: float) -> None:

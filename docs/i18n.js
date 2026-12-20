@@ -197,7 +197,7 @@ const I18N = {
     ],
     buttonRows: [
       [`<code>Mascotte : …</code>`, `clic`, `Ouvre la Galerie pour choisir une autre mascotte pour ce pet.`],
-      [`<code>Source : …</code>`, `bouton`, `Ouvre le sélecteur <strong>Source Audio</strong> (Mode Global ou Mode Source / Pet) pour choisir la source de ce pet. Raccourci <kbd>A</kbd>.`],
+      [`<code>Source : …</code>`, `bouton`, `Ouvre le sélecteur <strong>Source Audio</strong> (Mode Global ou Mode Source / Pet) pour choisir la source de ce pet. Raccourci <kbd>A</kbd>. En Mode Source / Pet, le sélecteur ne liste que des sources ciblées ; l'onglet Mode Global en haut du sélecteur remet tous les pets sur la source globale. Dès qu'un pet reçoit une source ciblée, les pets encore sur la source globale basculent aussi en ciblé (épinglés sur la source globale courante). Depuis le Mode Global, ouvrir ce sélecteur depuis la carte d'un pet (<code>Source : …</code> ou <kbd>A</kbd> dans les Réglages) cible ce pet : l'app passe en Mode Source / Pet et les autres pets gardent l'ancienne source globale en ciblé. Un clic sur une source l'applique et referme le sélecteur (comme dans la Galerie).`],
       [`<code>Miroir : ON/OFF</code>`, `ON / OFF · <kbd>F</kbd>`, `Retourne horizontalement le sprite de ce pet — pratique pour orienter un personnage ou varier les poses. Raccourci <kbd>F</kbd> sur la Scène.`],
       [`<code>Salto : ON/OFF</code>`, `ON / OFF`, `Active ou désactive les saltos 360° sur les gros drops et au clic pour ce pet.`],
       [`<code>Reset pet</code>`, `clic`, `Restaure les réglages audio & physique de ce pet et remet sa source audio sur la source globale (sprite et position conservés).`],
@@ -429,7 +429,7 @@ const I18N = {
     ],
     buttonRows: [
       [`<code>Mascot: …</code>`, `click`, `Opens the Gallery to pick another mascot for this pet.`],
-      [`<code>Source: …</code>`, `button`, `Opens the <strong>Audio Source</strong> picker (Global or Source / Pet mode) to choose this pet's source. Shortcut <kbd>A</kbd>.`],
+      [`<code>Source: …</code>`, `button`, `Opens the <strong>Audio Source</strong> picker (Global or Source / Pet mode) to choose this pet's source. Shortcut <kbd>A</kbd>. In Source / Pet mode the picker only lists targeted sources; the Global mode tab at the top of the picker puts every pet back on the global source. As soon as one pet gets a targeted source, pets still on the global source switch to targeted too (pinned to the current global source). From Global mode, opening this picker from a pet card (<code>Source: …</code> or <kbd>A</kbd> in Settings) targets that pet: the app switches to Source/Pet mode and the other pets keep the former global source as a targeted source. Clicking a source applies it and closes the picker (like the Gallery).`],
       [`<code>Flip: ON/OFF</code>`, `ON / OFF · <kbd>F</kbd>`, `Flips this pet's sprite horizontally — handy to orient a character or vary poses. <kbd>F</kbd> shortcut on Stage.`],
       [`<code>Spin: ON/OFF</code>`, `ON / OFF`, `Enables or disables 360° spin-jumps on big drops and clicks for this pet.`],
       [`<code>Reset pet</code>`, `click`, `Restores this pet's audio & physics settings and resets its audio source back to global (sprite and position kept).`],

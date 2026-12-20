@@ -272,7 +272,7 @@ class PetAnimator:
         dt: float,
         cfg: PetConfig,
         sig: PetAudioSignal,
-        global_active: bool,
+        source_active: bool,
         bpm: float = 0.0,
     ) -> None:
         if self.character is None or not cfg.visible:
@@ -288,10 +288,11 @@ class PetAnimator:
 
         if band_active:
             self.silence_timer = 0.0
-        elif not global_active:
-            self.silence_timer += dt
         else:
-            self.silence_timer = min(self.silence_timer + dt * 0.4, 2.2)
+            # Nothing moves in THIS pet's own frequency band → it drifts off to sleep after 8 s even
+            # if its source (or another pet's source) keeps playing. (source_active stays in the
+            # signature for callers, but a silent band is what matters for dozing off.)
+            self.silence_timer += dt
 
         squash_max = max(0.0, min(0.60, cfg.squash_amount / 100.0))
         horiz_link = max(0.0, min(1.50, cfg.horizontal_link / 100.0))

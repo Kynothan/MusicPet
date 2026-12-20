@@ -53,9 +53,9 @@
 - **Mode Voix & VTubing (micro / amis)** : branche ton micro comme source pour un pet qui réagit quand tu parles, ou capture la fenêtre d'un appel (`Discord`, `Teams`, `Chrome`…) pour qu'il s'anime avec la voix de tes amis — comme un avatar VTuber, sans câble virtuel.
 - **Conçu pour fonctionner avec OBS Studio** : chaque pet est une fenêtre transparente indépendante (vrai alpha par pixel) capturable directement en **Capture de fenêtre** OBS — méthode recommandée — avec en bonus un **Mode OBS** dédié sur fond uni pour la Clé chromatique.
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
-- **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
+- **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes sans mouvement dans la bande de fréquences du pet), `groove_left`, `groove_right` et `hype` sur les beats.
 - **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes — croix **×** en haut à droite (ou `G` / `Échap`) pour refermer, et `G` l'ouvre aussi depuis les Réglages.
-- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes de silence. Le bouton **Effets** des Réglages (ou `V`) coupe l'égaliseur, les ondes au sol et les particules — les `z Z z` du dodo restent affichés.
+- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes sans mouvement dans sa propre bande de fréquences — chaque pet s'endort indépendamment, même si la musique continue ou si un autre pet danse. Le bouton **Effets** des Réglages (ou `V`) coupe l'égaliseur, les ondes au sol et les particules — les `z Z z` du dodo restent affichés.
 - **Vitesse de danse de 0.3× à 1.5× par pet** : règle l'énergie globale de chaque mascotte (`0.5×` = chill, `1.0×` = équilibré, `1.5×` = nerveux), avec boutons **Miroir** (`F`) pour retourner le sprite et **Salto** (saltos 360° ON/OFF) par pet.
 - **Aperçu en direct dans les Réglages** : le pet en cours de configuration s'affiche dans un panneau live et réagit à la musique (danse, squash, notes, sommeil) pendant que tu ajustes ses paramètres.
 - **Raccourcis clavier partagés Scène ↔ Réglages** : `1`–`6` (choisir un pet), `←`/`→` (mascotte), `F` (Miroir), `O`/`B` (Mode OBS), `P` (Épinglé), `C` (Click-Through), `T` (Mode Bureau), `D` (Démo), `V` (Effets), `Espace` (saut) et `G` (Galerie) fonctionnent aussi dans la page Réglages — seul `R` (groupe aléatoire) reste réservé à la Scène.
@@ -101,14 +101,16 @@ python main.py
 Clique sur la barre **Source** (en bas du mode Scène) pour choisir entre **2 modes** :
 
 ### 1. Mode Global (1 source pour tous les pets)
+Le Mode Global s'applique à **tous** les pets : y revenir efface les sources individuelles définies en Mode Source / Pet. Pour donner une source à **un seul pet** depuis le Mode Global, clique sur **`Source : …`** dans sa carte des Réglages (ou `A`) : l'app bascule en Mode Source / Pet, ce pet prend la nouvelle source et les autres conservent l'ancienne source globale (désormais en ciblé, ex. `[Audio PC] ...`) — la source globale elle-même n'est pas modifiée. Le bouton `Source audio...` de la Scène reste, lui, le réglage de la source globale.
 - **`[Audio PC] ...`** (*WASAPI Loopback*) : capture directement ce qui sort sur tes haut-parleurs, ton casque, ton écran ou ta carte son. Tous les pets partagent ce flux et réagissent chacun sur sa plage de fréquences (`Freq min / Freq max`).
 - **`[Entrée] ...`** : capture un microphone ou une entrée ligne / instrument.
 - **`[Démo] Groove synthétique 124 BPM`** (touche `D`) : rythme de test multi-bandes.
 
 ### 2. Mode Source / Pet (Fenêtres WASAPI Process Loopback)
-- Assigne une **source audio indépendante à chaque pet** directement depuis les onglets `Pet 1 .. Pet N` du menu Source :
+- Assigne une **source audio indépendante à chaque pet** directement depuis les onglets `Pet 1 .. Pet N` du menu Source (un clic sur une source l'applique et referme le sélecteur, comme dans la Galerie) :
   - **`[Fenêtre • Audio] ...` / `[Fenêtre] ...`** : capture le **vrai flux PCM isolé** d'une application Windows précise (**Spotify**, **Discord**, **Chrome**, un jeu...) via l'API native Windows 10/11 **WASAPI Process Loopback** (`VAD\Process_Loopback`) — avec **FFT complet** et sans câble virtuel !
   - **`[Audio PC]` / `[Entrée]`** : tu peux aussi combiner une fenêtre pour Pet 1, ton micro pour Pet 2, et le son global pour Pet 3 !
+  - Le sélecteur ne propose que des sources ciblées (fenêtres, périphériques, `[Démo]`) : pour revenir à une seule source pour **tous** les pets, utilise l'onglet **`Mode Global`** en haut du sélecteur (il efface les sources individuelles). Dès qu'un pet reçoit une source ciblée (fenêtre, périphérique ou démo), les pets encore sur la source globale basculent eux aussi en ciblé : ils sont épinglés sur la source globale courante (affichée `[Audio PC] ...`). Choisir le périphérique qui est déjà la source globale reste un choix de périphérique, le flux global est simplement réutilisé.
 
 Utilise le bouton **`Rafraîchir`** (ou `↻`) si tu ouvres une nouvelle fenêtre ou branches un périphérique audio après le lancement.
 
