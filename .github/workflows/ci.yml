@@ -1,0 +1,45 @@
+name: CI Checks
+
+on:
+  push:
+    branches: ["main", "feature/**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check CHANGELOG.md is up to date
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python build/check_changelog.py --base "$PR_BASE" --head "$PR_HEAD"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            python build/check_changelog.py --base "$PUSH_BEFORE" --head "$HEAD_SHA"
+          else
+            python build/check_changelog.py
+          fi
+
+      - name: Check FR/EN i18n parity
+        run: |
+          python -c "import json; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8')); en=json.load(open('assets/i18n/en.json', encoding='utf-8')); missing_en=set(fr)-set(en); missing_fr=set(en)-set(fr); assert not missing_en and not missing_fr, f'i18n mismatch: missing_en={missing_en}, missing_fr={missing_fr}'; print('i18n OK:', len(fr))"

@@ -40,13 +40,15 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   └── version.py               # APP_NAME, APP_VERSION, APP_MUTEX_NAME, APP_USER_MODEL_ID
 ├── build/
 │   ├── build.ps1                # Script de build local complet (.venv-build + PyInstaller + Inno Setup)
+│   ├── check_changelog.py       # Vérification CI de CHANGELOG.md (structure, diff PR/push, release)
 │   ├── musicpet.spec            # Spec PyInstaller onedir (`console=False`, exclut tkinter/etc.)
 │   ├── MusicPet.iss             # Script Inno Setup 6 (per-user, AppMutex, AppUserModelID)
 │   ├── make_icon.py             # Génère assets/musicpet.ico
 │   └── make_version_info.py     # Génère build/version_info.txt
 ├── docs/                        # Site GitHub Pages + ARCHITECTURE.md + SETTINGS_GUIDE.md + screenshots
 └── .github/workflows/
-    ├── release.yml              # Build Windows + smoke-test + Inno Setup + GitHub Release sur tag v*
+    ├── ci.yml                   # Checks rapides (CHANGELOG.md à jour + parité i18n FR/EN) sur push/PR
+    ├── release.yml              # Validation CHANGELOG + Build Windows + smoke-test + Inno Setup + Release sur tag v*
     └── pages.yml                # Déploiement automatique de docs/ sur GitHub Pages à chaque push main
 ```
 
@@ -60,6 +62,9 @@ python main.py --smoke-test
 
 # Vérifier la parité des clés i18n FR / EN
 python -c "import json; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8')); en=json.load(open('assets/i18n/en.json', encoding='utf-8')); assert set(fr)==set(en); print('i18n OK:', len(fr))"
+
+# Vérifier que CHANGELOG.md est valide et à jour
+python build/check_changelog.py --release-version 1.0.13
 
 # Build local PyInstaller uniquement (sans Inno Setup)
 .\build\build.ps1 -SkipInstaller

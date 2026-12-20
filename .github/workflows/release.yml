@@ -42,6 +42,11 @@ jobs:
           }
           Write-Host "Building MusicPet v$ver"
 
+      - name: Validate CHANGELOG.md for release
+        shell: pwsh
+        run: |
+          python build/check_changelog.py --release-version "${{ steps.version.outputs.version }}"
+
       - name: Install dependencies & PyInstaller
         shell: pwsh
         run: |
