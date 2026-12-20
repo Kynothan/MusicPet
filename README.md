@@ -3,10 +3,16 @@
 [![Page GitHub](https://img.shields.io/badge/Page_GitHub-kynothan.github.io%2FMusicPet-7c63f6?style=for-the-badge)](https://kynothan.github.io/MusicPet/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-4ceefa?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-ff62be?style=for-the-badge&logo=windows&logoColor=white)](#installation--lancement)
+[![Gratuit](https://img.shields.io/badge/100%25-gratuit%20%26%20open%20source-68f8ae?style=for-the-badge)](#soutenir-le-projet)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Soutenir%20MusicPet-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/kynothan)
 
 **MusicPet** est une application Windows en Python qui capture en temps réel l'audio de ton PC (**son système WASAPI Loopback** ou **microphone / entrée ligne**) et anime de **1 à 6 mascottes 2D** indépendantes au rythme de la musique, avec une fenêtre **Always on Top**, un **Mode Bureau transparent sans contour** (vrai alpha par pixel) et un mode **Click-Through**. L'interface est disponible en **français et anglais** (sélecteur FR / EN dans les Réglages).
 
+> **100 % gratuit et open source** — pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours.
+> **Tu aimes MusicPet ?** Un café sur [Ko-fi](https://ko-fi.com/kynothan) est une façon simple de dire merci et de soutenir un outil gratuit et sans pub — merci 💜
+
 > **Site & démo interactive :** [https://kynothan.github.io/MusicPet/](https://kynothan.github.io/MusicPet/) (bilingue FR / EN)
+> **Soutenir le projet :** [https://ko-fi.com/kynothan](https://ko-fi.com/kynothan) — facultatif, mais énormément apprécié !
 > **Guides détaillés :** [Guide des Réglages](docs/SETTINGS_GUIDE.md) • [Sprites Personnalisés](docs/CUSTOM_SPRITES.md) • [Architecture Technique](docs/ARCHITECTURE.md)
 
 <p align="center">
@@ -19,7 +25,7 @@
     <img src="docs/images/gallery_31.png" alt="Galerie des 31 mascottes pixel-art en grille 5×5" width="720" />
   </p>
   <p align="center">
-    <img src="docs/images/settings_page.png" alt="Page Réglages complète par pet avec aperçu en direct" width="720" />
+    <img src="docs/images/settings_page.png" alt="Page Réglages complète par pet avec curseurs, égaliseur interactif 72 bandes et aperçu en direct" width="720" />
   </p>
 </details>
 
@@ -35,7 +41,8 @@
 6. [Guide complet des Réglages](#guide-complet-des-réglages)
 7. [Contrôles souris & Raccourcis clavier](#contrôles-souris--raccourcis-clavier)
 8. [Architecture du projet](#architecture-du-projet)
-9. [Dépannage](#dépannage)
+9. [Soutenir le projet](#soutenir-le-projet)
+10. [Dépannage](#dépannage)
 
 ---
 
@@ -48,6 +55,8 @@
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
 - **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes de silence), `groove_left`, `groove_right` et `hype` sur les beats.
 - **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes.
+- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes de silence.
+- **Vitesse de danse de 0.3× à 1.5× par pet** : règle l'énergie globale de chaque mascotte (`0.5×` = chill, `1.0×` = équilibré, `1.5×` = nerveux), avec boutons **Miroir** (`F`) pour retourner le sprite et **Salto** (saltos 360° ON/OFF) par pet.
 - **Aperçu en direct dans les Réglages** : le pet en cours de configuration s'affiche dans un panneau live et réagit à la musique (danse, squash, notes, sommeil) pendant que tu ajustes ses paramètres.
 - **Interface bilingue Français / Anglais** : sélecteur `FR / EN` dans les Réglages ; tous les textes de l'application proviennent de fichiers de langue (`assets/i18n/fr.json`, `assets/i18n/en.json`), le choix est sauvegardé dans `settings.json`.
 - **Sprites 2D personnalisés** : importe n'importe quel `.png`, `.gif` (même animé !), `.webp`, `.jpg` ou spritesheet horizontal par bouton ou par **glisser-déposer**.
@@ -202,10 +211,13 @@ Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration 
 | **Langue (`FR` / `EN`)** | Bascule instantanément toute l'interface entre français et anglais (choix sauvegardé dans `settings.json`). |
 | **Nombre de pets (`1` à `6`)** | Choisit combien de mascottes dansent en simultané (répartition automatique des bandes de fréquences par défaut). |
 | **Frame rate** | Fréquence de rafraîchissement : `30`, `60`, `90`, `120`, `144` ou `240 fps`. |
+| **Presets (`1` à `4`)** | 4 emplacements (dans la Galerie) pour sauvegarder/restaurer ta configuration complète : nombre de pets, mascottes/sprites et tous les réglages audio, physique et position de chaque pet. |
+| **Auto Bureau (`ON`/`OFF`)** | Lance directement MusicPet en Mode Bureau transparent au prochain démarrage. |
 | **Reset all** | Restaure les valeurs par défaut pour le nombre de pets actuel (les sprites choisis sont conservés). |
 | **Click-Through (`ON`/`OFF`)** | Laisse passer les clics à travers les pets en Mode Bureau (`Ctrl + Alt + C`). |
 | **Topmost (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
 | **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
+| **Mise à jour** | Vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
 
 ### Réglages par pet
 
@@ -218,7 +230,7 @@ Sélectionne un onglet (`Pet 1`, `Pet 2`, ...) puis ajuste chaque valeur :
 
 Un **VU-mètre temps réel** affiche le niveau de la bande choisie avec deux repères verticaux : **or** = `Threshold`, **cyan** = `Peak threshold`.
 
-Les 4 presets **`Basses`**, **`Mids`**, **`Aigus`**, **`Full`** appliquent **toutes les valeurs audio & physique** du pet en cours (fréquences, sensitivity, threshold, attack, release, peak, min. peak gap, squash, horizontal link, spring freq/damping, timing offset) avec un réglage cohérent par bande (la taille d'image, l'opacité et la position sont conservées).
+Les 5 presets **`Basses`**, **`Mids`**, **`Aigus`**, **`Full`** et **`Voix`** (micro / VTubing) appliquent **toutes les valeurs audio & physique** du pet en cours (fréquences, sensitivity, threshold, attack, release, peak, min. peak gap, squash, horizontal link, spring freq/damping, vitesse danse, timing offset) avec un réglage cohérent par bande (la taille d'image, l'opacité et la position sont conservées). Les boutons **`Miroir`** (raccourci `F`) et **`Salto`** activent/désactivent le retournement horizontal et les saltos 360° du pet en cours.
 
 Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélectionné en train de réagir à la musique** (même animator, mêmes effets que sur la Scène) avec un badge **Réaction** : *Repos*, *Clignement*, *Endormi*, *Danse*, *Hype !*.
 
@@ -229,12 +241,13 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 | **Threshold** | `0` ~ `0.95` | Seuil minimal (noise gate) : tout signal en dessous est ignoré. |
 | **Attack (ms)** | `1` ~ `2000 ms` | Vitesse de montée de la réaction (plus petit = plus nerveux/instantané). |
 | **Release (ms)** | `1` ~ `5000 ms` | Vitesse de relâchement / retour au repos (plus grand = mouvement plus fluide). |
+| **Peak threshold** | `0` ~ `1` | Sensibilité de déclenchement des pics/beats (sauts, pose *hype*, notes de musique). |
+| **Min. peak gap (ms)** | `20` ~ `2000 ms` | Délai minimal entre deux pics consécutifs (évite les doubles déclenchements sur un même kick). |
 | **Squash amount (%)** | `0` ~ `60 %` | Amplitude de l'écrasement vertical sur les basses et les réceptions de saut. |
 | **Horizontal link (%)** | `0` ~ `150 %` | Couplage de l'élargissement horizontal quand le pet s'écrase (`100 %` = conservation du volume cartoon, `0 %` = aucun étirement horizontal). |
 | **Spring frequency (Hz)** | `1` ~ `12 Hz` | Fréquence propre du ressort physique (plus élevée = rebond plus rapide et nerveux). |
 | **Spring damping** | `1` ~ `40` | Amortissement du ressort (faible = très gélatineux/rebondissant, élevé = sec et contrôlé). |
-| **Peak threshold** | `0` ~ `1` | Sensibilité de déclenchement des pics/beats (sauts, pose *hype*, notes de musique). |
-| **Min. peak gap (ms)** | `20` ~ `2000 ms` | Délai minimal entre deux pics consécutifs (évite les doubles déclenchements sur un même kick). |
+| **Dance speed** | `0.3` ~ `1.5×` | Vitesse et énergie globale de la danse de ce pet (`0.5×` = doux/chill, `1.0×` = équilibré, `1.5×` = nerveux). |
 | **Image size (px)** | `64` ~ `1024 px` | Taille d'affichage du pet en pixels (aussi réglable à la molette). |
 | **Opacity (%)** | `6` ~ `100 %` | Transparence individuelle du pet (fonctionne en Scène **et** en Mode Bureau). |
 | **Timing offset (ms)** | `-500` ~ `+500 ms` | Décalage temporel audio (une valeur positive retarde la réaction du pet pour compenser une latence d'enceinte Bluetooth ou de sortie audio). |
@@ -264,6 +277,7 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 | `1` à `6` | Sélectionner rapidement le Pet 1 à 6 |
 | `←` / `→` | Changer de mascotte pour le pet sélectionné |
 | `R` | Tirer un groupe **Aléatoire** parmi les 31 mascottes |
+| `F` | Retourner horizontalement (**Miroir**) le sprite du pet sélectionné |
 | `Espace` | Faire sauter tous les pets |
 | `P` | Activer / désactiver **Always on Top** (*Épinglé*) |
 | `V` | Afficher / masquer l'égaliseur et les particules |
@@ -305,6 +319,26 @@ MusicPet\
     ├── ui.py                # Composants UI (boutons, égaliseur, sélecteur audio, Galerie 5×5 des 31 mascottes)
     └── win_overlay.py       # Helpers Win32 (Always on Top, raccourcis globaux, visibilité fenêtre)
 ```
+
+---
+
+## Soutenir le projet
+
+**MusicPet est 100 % gratuit et open source** : pas de publicité, pas d'abonnement, pas de version « Pro » limitée. Les 31 mascottes, les sprites personnalisés, les modes Bureau / OBS / VTubing et toutes les mises à jour sont accessibles à tout le monde, gratuitement.
+
+MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes t'accompagnent au quotidien, tu peux soutenir le projet sur Ko-fi : chaque café est un encouragement concret à poursuivre cet outil gratuit, indépendant et sans publicité. Un petit geste, jamais une obligation — et partager MusicPet autour de toi aide tout autant 💜
+
+<p align="center">
+  <a href="https://ko-fi.com/kynothan" target="_blank" rel="noopener">
+    <img src="https://img.shields.io/badge/%E2%98%95_Offrir_un_caf%C3%A9_%C3%A0_Kynothan-ko--fi.com%2Fkynothan-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white" alt="Soutenir MusicPet sur Ko-fi" />
+  </a>
+</p>
+
+- **Gratuit, sans piège** : aucune inscription, aucune limite de fonctionnalités, aucun filigrane.
+- **Soutien 100 % facultatif** : un café, un abonnement mensuel ou simplement partager le projet autour de toi — chaque geste compte 💜
+- **Idées & retours** : ouvre une [issue sur GitHub](https://github.com/Kynothan/MusicPet/issues) ou propose ta propre mascotte !
+
+Merci d'utiliser MusicPet — et fais bien danser tes compagnons ! 🎶
 
 ---
 
