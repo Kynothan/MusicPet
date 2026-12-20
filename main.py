@@ -19,7 +19,34 @@ import sys
 import time
 import webbrowser
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+
+from src.version import APP_KOFI_URL, APP_MUTEX_NAME, APP_USER_MODEL_ID
+from src.win_ipc import (
+    SingleInstanceIpcServer,
+    acquire_single_instance_mutex,
+    parse_cli_action,
+    release_single_instance_mutex,
+    send_action_to_running_instance,
+    set_process_app_user_model_id,
+)
+
+# Fast-path single-instance check BEFORE heavy imports (pygame/numpy/PIL/pycaw) so clicking a
+# Windows Taskbar Jump List task forwards `--action` to the running instance in a few milliseconds.
+_EARLY_MUTEX_HANDLE: int = 0
+_EARLY_CLI_ACTION: Optional[str] = None
+
+if __name__ == "__main__" and "--smoke-test" not in sys.argv:
+    _EARLY_CLI_ACTION = parse_cli_action(sys.argv)
+    _EARLY_MUTEX_HANDLE, _already_running = acquire_single_instance_mutex(APP_MUTEX_NAME)
+    if _already_running:
+        send_action_to_running_instance(_EARLY_CLI_ACTION or "show_stage")
+        release_single_instance_mutex(_EARLY_MUTEX_HANDLE)
+        sys.exit(0)
+    if _EARLY_CLI_ACTION == "quit":
+        release_single_instance_mutex(_EARLY_MUTEX_HANDLE)
+        sys.exit(0)
+    set_process_app_user_model_id(APP_USER_MODEL_ID)
 
 # SDL swallows the click that merely focuses an inactive window (so the first click in MusicPet was
 # lost and you had to click twice). Passing this hint through makes the very first click count.
@@ -30,6 +57,7 @@ import pygame
 from src.audio_engine import AudioDevice, AudioEngine, AudioFrame, PetAudioSignal
 from src.desktop_pets import DesktopPetManager
 from src.i18n import set_language, t
+from src.jump_list import TaskbarJumpList, apply_window_taskbar_properties
 from src.paths import get_assets_dir, get_settings_path, is_frozen
 from src.pet_animator import PetAnimator
 from src.settings import AppSettings, PetConfig, clamp, make_default_pets
@@ -37,7 +65,6 @@ from src.settings_ui import SettingsPage
 from src.sprite_loader import SpriteCharacter, load_all_builtin_characters, load_custom_sprite
 from src.tray_icon import SystemTrayIcon
 from src.updater import AutoUpdater
-from src.version import APP_KOFI_URL, APP_MUTEX_NAME
 from src.ui import (
     ACCENT_CYAN,
     ACCENT_PINK,
@@ -54,7 +81,6 @@ from src.ui import (
 )
 from src.win_overlay import (
     GlobalHotkeyPoller,
-    acquire_single_instance_mutex,
     bring_stage_to_front,
     clamp_rect_to_monitors,
     force_show_stage_window,
@@ -64,7 +90,6 @@ from src.win_overlay import (
     is_stage_window_shown,
     move_window,
     open_image_file_dialog_win32,
-    release_single_instance_mutex,
     set_always_on_top,
     set_stage_window_visible,
 )
@@ -106,8 +131,10 @@ def open_sprite_file_dialog(pet_label: str) -> Optional[str]:
 class MusicPetApp:
     """Main MusicPet application supporting 1-6 configurable pets, Settings page, drag/resize, and Click-Through."""
 
-    def __init__(self) -> None:
+    def __init__(self, startup_action: Optional[str] = None) -> None:
         pygame.init()
+        self.ipc = SingleInstanceIpcServer()
+        self.jump_list = TaskbarJumpList()
 
         self.sprites_dir = get_assets_dir() / "sprites"
         self.settings_path = get_settings_path()
@@ -136,6 +163,10 @@ class MusicPetApp:
         self.running = True
 
         self.screen = pygame.display.set_mode(self.stage_size, pygame.RESIZABLE)
+        try:
+            apply_window_taskbar_properties(int(pygame.display.get_wm_info().get("window", 0)))
+        except Exception:
+            pass
         if self.settings.stage_x is not None and self.settings.stage_y is not None:
             sx, sy = clamp_rect_to_monitors(
                 self.settings.stage_x, self.settings.stage_y, self.stage_size[0], self.stage_size[1]
@@ -157,16 +188,7 @@ class MusicPetApp:
         # Native Windows System Tray icon (quick access even in Bureau + Click-Through)
         self.tray = SystemTrayIcon(
             icon_surf,
-            state_provider=lambda: {
-                "transparent_mode": self.transparent_mode,
-                "click_through": self.settings.click_through,
-                "demo_mode": self.audio.demo_mode,
-                "update_version": (
-                    self.updater.available_update.version
-                    if self.updater.available_update is not None
-                    else ""
-                ),
-            },
+            state_provider=self._shell_menu_state,
         )
 
         # Custom sprite cache by path
@@ -249,9 +271,43 @@ class MusicPetApp:
         if self.settings.auto_check_updates:
             self.updater.check_async(manual=False)
 
-        # Optional direct launch into transparent Bureau mode
-        if self.settings.start_in_bureau:
-            self.toggle_transparent_mode()
+        # Apply startup Jump List action (or default start_in_bureau preference)
+        if startup_action == "show_stage":
+            bring_stage_to_front()
+        elif startup_action == "open_settings":
+            self.in_settings_page = True
+            bring_stage_to_front()
+        elif startup_action == "toggle_obs":
+            self.toggle_obs_mode()
+            bring_stage_to_front()
+        else:
+            if self.settings.start_in_bureau:
+                self.toggle_transparent_mode()
+            if startup_action == "toggle_bureau":
+                if not self.transparent_mode:
+                    self.toggle_transparent_mode()
+            elif startup_action:
+                self._execute_shell_action(startup_action)
+
+        # Populate Windows Taskbar / Start Menu Jump List with current state
+        self._sync_jump_list(force=True)
+
+    def _shell_menu_state(self) -> Dict[str, Any]:
+        audio = getattr(self, "audio", None)
+        return {
+            "transparent_mode": self.transparent_mode,
+            "click_through": self.settings.click_through,
+            "obs_mode": self.obs_mode,
+            "demo_mode": bool(audio and audio.demo_mode),
+            "update_version": (
+                self.updater.available_update.version
+                if self.updater.available_update is not None
+                else ""
+            ),
+        }
+
+    def _sync_jump_list(self, force: bool = False) -> None:
+        self.jump_list.refresh(self._shell_menu_state(), running=True, force=force)
 
     def _resolve_character(self, cfg: PetConfig) -> SpriteCharacter:
         if cfg.custom_sprite_path:
@@ -719,6 +775,7 @@ class MusicPetApp:
         kind, detail = notice
         if kind == "available":
             self._notify(t("notif_update_available", ver=detail), 4.0)
+            self._sync_jump_list()
         elif kind == "up_to_date":
             self._notify(t("notif_update_up_to_date", ver=detail), 2.2)
         elif kind == "ready":
@@ -947,6 +1004,7 @@ class MusicPetApp:
         self.settings.language = lang
         set_language(lang)
         self.tray.update_tooltip()
+        self._sync_jump_list()
         self._save_settings()
         self._layout_stage_buttons()
         self._notify(t("notif_language_changed", lang=t(f"lang_name_{lang}")), 2.0)
@@ -996,27 +1054,53 @@ class MusicPetApp:
                     self.toggle_transparent_mode()
                 break
 
+    def _execute_shell_action(self, action: str) -> None:
+        if action == "show_stage":
+            if self.transparent_mode:
+                self.toggle_transparent_mode()
+            elif self.obs_mode:
+                self.toggle_obs_mode()
+            self.in_settings_page = False
+            bring_stage_to_front()
+            if not is_stage_window_shown():
+                force_show_stage_window()
+        elif action == "open_settings":
+            if self.transparent_mode:
+                self.toggle_transparent_mode()
+            elif self.obs_mode:
+                self.toggle_obs_mode()
+            self.dropdown.close()
+            self.gallery.close()
+            self.in_settings_page = True
+            bring_stage_to_front()
+            if not is_stage_window_shown():
+                force_show_stage_window()
+        elif action == "toggle_bureau":
+            self.toggle_transparent_mode()
+        elif action == "toggle_click_through":
+            self.toggle_click_through()
+        elif action == "toggle_obs":
+            self.toggle_obs_mode()
+            if self.obs_mode:
+                bring_stage_to_front()
+        elif action == "toggle_demo":
+            self._toggle_demo()
+        elif action == "recenter":
+            self._recenter_pets()
+        elif action == "update_action":
+            self._trigger_update_action()
+        elif action == "quit":
+            self.running = False
+
     def _handle_tray_events(self) -> None:
         for action in self.tray.pump_events():
-            if action == "show_stage":
-                if self.transparent_mode:
-                    self.toggle_transparent_mode()
-                elif self.obs_mode:
-                    self.toggle_obs_mode()
-                bring_stage_to_front()
-            elif action == "toggle_bureau":
-                self.toggle_transparent_mode()
-            elif action == "toggle_click_through":
-                self.toggle_click_through()
-            elif action == "toggle_demo":
-                self._toggle_demo()
-            elif action == "recenter":
-                self._recenter_pets()
-            elif action == "update_action":
-                self._trigger_update_action()
-            elif action == "quit":
-                self.running = False
-                break
+            self._execute_shell_action(action)
+            if not self.running:
+                return
+        for action in self.ipc.pump_actions():
+            self._execute_shell_action(action)
+            if not self.running:
+                return
 
     def _open_source_picker(self, pet_idx: Optional[int] = None) -> None:
         """Refresh audio sources and open the Audio Source picker modal (Stage & Settings).
@@ -1687,6 +1771,7 @@ class MusicPetApp:
                 self._poll_updater_notices()
                 if not self.running:
                     break
+                self._sync_jump_list()
 
                 # Periodically auto-reattach per-pet window captures if a target app opens/restarts
                 if self.settings.audio_mode == "per_pet" and not self.audio.demo_mode:
@@ -1740,6 +1825,8 @@ class MusicPetApp:
                 self.settings_page.clear_focus(self.settings.pets[self.selected_pet_idx])
             self._capture_stage_geometry()
             self._save_settings()
+            self.jump_list.destroy()
+            self.ipc.destroy()
             self.tray.destroy()
             self.desktop_pets.close_all()
             set_stage_window_visible(True)
@@ -1760,12 +1847,21 @@ def main() -> None:
         print(f"MusicPet smoke-test OK ({len(chars)} mascots, frozen={is_frozen()})")
         return
 
-    mutex_handle, already_running = acquire_single_instance_mutex(APP_MUTEX_NAME)
-    if already_running:
-        release_single_instance_mutex(mutex_handle)
-        return
+    mutex_handle = _EARLY_MUTEX_HANDLE
+    startup_action = _EARLY_CLI_ACTION
+    if not mutex_handle:
+        startup_action = parse_cli_action(sys.argv)
+        mutex_handle, already_running = acquire_single_instance_mutex(APP_MUTEX_NAME)
+        if already_running:
+            send_action_to_running_instance(startup_action or "show_stage")
+            release_single_instance_mutex(mutex_handle)
+            return
+        if startup_action == "quit":
+            release_single_instance_mutex(mutex_handle)
+            return
+        set_process_app_user_model_id(APP_USER_MODEL_ID)
     try:
-        app = MusicPetApp()
+        app = MusicPetApp(startup_action=startup_action)
         app.run()
     finally:
         release_single_instance_mutex(mutex_handle)

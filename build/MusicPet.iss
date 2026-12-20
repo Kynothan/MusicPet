@@ -8,6 +8,7 @@
 #define MyAppURL "https://github.com/Kynothan/MusicPet"
 #define MyAppExeName "MusicPet.exe"
 #define MyAppMutex "MusicPet_SingleInstance_Mutex"
+#define MyAppUserModelId "Kynothan.MusicPet"
 
 [Setup]
 AppId={{8D6E4B1A-9C3E-4E21-B7F4-52A9F1C08D42}
@@ -56,8 +57,8 @@ Name: "startupicon"; Description: "{cm:LaunchAtStartup}"; GroupDescription: "{cm
 Source: "..\dist\MusicPet\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; AppUserModelID: "{#MyAppUserModelId}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; AppUserModelID: "{#MyAppUserModelId}"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#MyAppName}"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: startupicon

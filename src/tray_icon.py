@@ -55,6 +55,8 @@ CMD_TOGGLE_DEMO = 1004
 CMD_RECENTER = 1005
 CMD_QUIT = 1006
 CMD_UPDATE = 1007
+CMD_OPEN_SETTINGS = 1008
+CMD_TOGGLE_OBS = 1009
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
@@ -387,6 +389,7 @@ class SystemTrayIcon:
         st = self._state_provider()
         in_bureau = bool(st.get("transparent_mode", False))
         click_through = bool(st.get("click_through", False))
+        obs_mode = bool(st.get("obs_mode", False))
         demo_mode = bool(st.get("demo_mode", False))
         update_ver = str(st.get("update_version") or "")
 
@@ -395,6 +398,7 @@ class SystemTrayIcon:
             return
         try:
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_SHOW_STAGE, t("tray_show_stage"))
+            _user32.AppendMenuW(hmenu, MF_STRING, CMD_OPEN_SETTINGS, t("tray_settings"))
             _user32.AppendMenuW(
                 hmenu,
                 MF_STRING | (MF_CHECKED if in_bureau else MF_UNCHECKED),
@@ -406,6 +410,12 @@ class SystemTrayIcon:
                 MF_STRING | (MF_CHECKED if click_through else MF_UNCHECKED),
                 CMD_TOGGLE_CLICK_THROUGH,
                 t("tray_click_through"),
+            )
+            _user32.AppendMenuW(
+                hmenu,
+                MF_STRING | (MF_CHECKED if obs_mode else MF_UNCHECKED),
+                CMD_TOGGLE_OBS,
+                t("tray_obs"),
             )
             _user32.AppendMenuW(
                 hmenu,
@@ -442,8 +452,10 @@ class SystemTrayIcon:
 
             cmd_map = {
                 CMD_SHOW_STAGE: "show_stage",
+                CMD_OPEN_SETTINGS: "open_settings",
                 CMD_TOGGLE_BUREAU: "toggle_bureau",
                 CMD_TOGGLE_CLICK_THROUGH: "toggle_click_through",
+                CMD_TOGGLE_OBS: "toggle_obs",
                 CMD_TOGGLE_DEMO: "toggle_demo",
                 CMD_RECENTER: "recenter",
                 CMD_UPDATE: "update_action",
