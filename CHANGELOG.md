@@ -6,6 +6,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+## [1.0.14] - 2026-12-20
+
 ### Added
 - Fichier `AGENTS.md` (conventions projet, Conventional Commits, rebase obligatoire avant push sur `main`, règles de release) et `CHANGELOG.md`.
 - Check CI automatique (`build/check_changelog.py`, `.github/workflows/ci.yml` et `.github/workflows/release.yml`) vérifiant que `CHANGELOG.md` est bien mis à jour sur chaque feature/fix et finalisé pour chaque release.
@@ -108,7 +110,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 - Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
 
-[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...HEAD
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...HEAD
+[1.0.14]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...v1.0.14
 [1.0.13]: https://github.com/Kynothan/MusicPet/compare/v1.0.12...v1.0.13
 [1.0.12]: https://github.com/Kynothan/MusicPet/compare/v1.0.11...v1.0.12
 [1.0.11]: https://github.com/Kynothan/MusicPet/compare/v1.0.10...v1.0.11
