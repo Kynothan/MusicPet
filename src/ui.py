@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -58,9 +57,7 @@ def truncate_text(font: pygame.font.Font, text: str, max_width: int) -> str:
 def draw_close_cross(surface: pygame.Surface, rect: pygame.Rect, hovered: bool = False) -> None:
     """Small rounded close button with a pixel-perfect centred × (used by the Gallery / Source / Help modals)."""
     pygame.draw.rect(surface, (96, 42, 62) if hovered else (38, 40, 68), rect, border_radius=8)
-    pygame.draw.rect(
-        surface, (255, 128, 152) if hovered else PANEL_BORDER, rect, width=1, border_radius=8
-    )
+    pygame.draw.rect(surface, (255, 128, 152) if hovered else PANEL_BORDER, rect, width=1, border_radius=8)
     col = (255, 205, 216) if hovered else TEXT_MAIN
     # Pixel-art × built from 2x2 blocks anchored on the true rect centre: pygame.draw.line rasterises
     # diagonals off-centre by (+0.5, +1) px, while this mask is exactly symmetric around the centre.
@@ -392,7 +389,9 @@ class DeviceDropdown:
 
         self.item_rects = []
         y = list_top
-        for is_hdr, label, payload, selected, tag_col in entries[self.scroll_offset : self.scroll_offset + visible_rows]:
+        for is_hdr, label, payload, selected, tag_col in entries[
+            self.scroll_offset : self.scroll_offset + visible_rows
+        ]:
             if is_hdr:
                 h_txt = small_font.render(truncate_text(small_font, label, pw - 16), True, tag_col)
                 surface.blit(h_txt, (px + 4, y + 9))
@@ -480,7 +479,9 @@ class MascotGallery:
         self.tile_rects: List[Tuple[pygame.Rect, str]] = []
         self.delete_custom_rects: List[Tuple[pygame.Rect, str]] = []
         self.preset_rects: List[Tuple[pygame.Rect, int]] = []
-        self._btn_save_preset = Button(pygame.Rect(0, 0, 10, 10), t("gallery_btn_save"), active=True, accent=(44, 128, 152))
+        self._btn_save_preset = Button(
+            pygame.Rect(0, 0, 10, 10), t("gallery_btn_save"), active=True, accent=(44, 128, 152)
+        )
         self._thumb_cache: Dict[Tuple[str, str, int], pygame.Surface] = {}
         self._close_rect = pygame.Rect(0, 0, 0, 0)
 
@@ -582,9 +583,8 @@ class MascotGallery:
             ty = top_y + row * (tile_h + gap)
             rect = pygame.Rect(tx, ty, tile_w, tile_h)
             hovered = rect.collidepoint(mouse_pos)
-            selected = (
-                (custom_path is not None and custom_path == current_custom_path)
-                or (custom_path is None and not current_custom_path and key == current_key)
+            selected = (custom_path is not None and custom_path == current_custom_path) or (
+                custom_path is None and not current_custom_path and key == current_key
             )
 
             if selected:
@@ -669,8 +669,14 @@ class MascotGallery:
             pygame.draw.rect(surface, bg, sr, border_radius=7)
             pygame.draw.rect(surface, bd, sr, width=1, border_radius=7)
 
-            slbl = t("gallery_slot_filled", idx=idx + 1, name=pr.name) if has_data else t("gallery_slot_empty", idx=idx + 1)
-            stxt = font_small.render(truncate_text(font_small, slbl, sr.width - 10), True, TEXT_MAIN if has_data else TEXT_MUTED)
+            slbl = (
+                t("gallery_slot_filled", idx=idx + 1, name=pr.name)
+                if (pr is not None and has_data)
+                else t("gallery_slot_empty", idx=idx + 1)
+            )
+            stxt = font_small.render(
+                truncate_text(font_small, slbl, sr.width - 10), True, TEXT_MAIN if has_data else TEXT_MUTED
+            )
             surface.blit(stxt, stxt.get_rect(center=sr.center))
             self.preset_rects.append((sr, idx))
 

@@ -7,6 +7,7 @@ Each builder returns a 32x32 RGBA PIL Image for states:
 from __future__ import annotations
 
 from typing import Callable, Dict, Tuple
+
 from PIL import Image
 
 from .sprite_generator import PixelCanvas
@@ -255,7 +256,9 @@ def draw_axolotl_pop(state: str) -> Image.Image:
     # Frilly external gills (3 on each side — wiggle on groove/hype!)
     g_lift = -1 if state == "hype" else (1 if state == "sleep" else 0)
     for row_i, gy in enumerate((10, 13, 16)):
-        wiggle = -1 if (state == "groove_left" and row_i == 0) else (1 if (state == "groove_right" and row_i == 2) else 0)
+        wiggle = (
+            -1 if (state == "groove_left" and row_i == 0) else (1 if (state == "groove_right" and row_i == 2) else 0)
+        )
         c.rect(4 + dx, gy + dy + g_lift + wiggle, 4, 2, gill)
         c.dot(4 + dx, gy + dy + g_lift + wiggle, gill_hi)
         c.rect(24 + dx, gy + dy + g_lift - wiggle, 4, 2, gill)
@@ -530,7 +533,6 @@ def draw_fox_vinyl(state: str) -> Image.Image:
     c = PixelCanvas()
     dx, dy = _state_offsets(state)
     orange = (246, 124, 52, 255)
-    orange_sh = (198, 86, 34, 255)
     cream = (255, 246, 232, 255)
     dark_paw = (52, 36, 48, 255)
     gold = (255, 214, 78, 255)
@@ -599,7 +601,7 @@ def draw_octo_dub(state: str) -> Image.Image:
         "hype": [-4, -2, -1, -1, -2, -4],
     }[state]
     xs = (7, 10, 13, 17, 20, 23)
-    for tx, lift in zip(xs, wiggle_map):
+    for tx, lift in zip(xs, wiggle_map, strict=True):
         c.rect(tx + dx, 21 + dy + lift, 3, 6 - max(0, lift), coral)
         c.dot(tx + 1 + dx, 25 + dy + lift, sucker)
         c.dot(tx + dx, 22 + dy + lift, coral_sh)
@@ -1630,7 +1632,7 @@ def draw_floflo(state: str) -> Image.Image:
         (21.6, 18.2, 3.8, 3.0),
         (16.0, 20.4, 4.2, 2.6),
     )
-    for i, (px, py, rx, ry) in enumerate(petals):
+    for px, py, rx, ry in petals:
         c.ellipse(px + hx, py + hy + 0.7, rx + 0.9, ry + 0.6, orange)
     for i, (px, py, rx, ry) in enumerate(petals):
         c.ellipse(px + hx, py + hy, rx, ry, yellow)
@@ -1679,7 +1681,19 @@ def draw_floflo(state: str) -> Image.Image:
 
     # Cute "w" smile / expressions
     if state in ("idle", "blink"):
-        for px, py in ((11, 15), (16, 15), (21, 15), (12, 16), (15, 16), (17, 16), (20, 16), (13, 17), (14, 17), (18, 17), (19, 17)):
+        for px, py in (
+            (11, 15),
+            (16, 15),
+            (21, 15),
+            (12, 16),
+            (15, 16),
+            (17, 16),
+            (20, 16),
+            (13, 17),
+            (14, 17),
+            (18, 17),
+            (19, 17),
+        ):
             c.dot(px + hx, py + hy, mouth)
     elif state == "sleep":
         c.rect(15 + hx, 17 + hy, 3, 1, mouth)

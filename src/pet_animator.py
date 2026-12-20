@@ -98,7 +98,7 @@ class PetAnimator:
         self.vx: float = 0.0
         self.angle: float = 0.0
         self.v_angle: float = 0.0
-        self.squash: float = 0.0       # <0 = squashed vertically, >0 = stretched vertically
+        self.squash: float = 0.0  # <0 = squashed vertically, >0 = stretched vertically
         self.v_squash: float = 0.0
 
         # Effects
@@ -124,7 +124,7 @@ class PetAnimator:
             weights = [2, 3, 1, 4, 3]
         else:
             weights = [3, 3, 2, 3, 3]
-        candidates = [(m, w) for m, w in zip(moves, weights) if m != self.dance_move]
+        candidates = [(m, w) for m, w in zip(moves, weights, strict=True) if m != self.dance_move]
         total = sum(w for _, w in candidates)
         r = random.uniform(0.0, total)
         acc = 0.0
@@ -428,7 +428,12 @@ class PetAnimator:
                     # Occasional cheeky second mini-hop right after landing!
                     self.queued_hop_power = hop_power * 0.56
 
-            if not self.character.is_builtin and len(self.character.frames) == 1 and peak_strength > 0.50 and self.flip_cooldown <= 0.0:
+            if (
+                not self.character.is_builtin
+                and len(self.character.frames) == 1
+                and peak_strength > 0.50
+                and self.flip_cooldown <= 0.0
+            ):
                 self.custom_flip_x = not self.custom_flip_x
                 self.flip_cooldown = 1.1 / max(0.5, spd)
 
@@ -538,8 +543,7 @@ class PetAnimator:
             elif self.dance_move == "shimmy":
                 wiggle_w = 9.5 * spd
                 target_x = (
-                    self.groove_side * (6.0 + energy * 11.0)
-                    + math.sin(self.time * wiggle_w) * energy * 7.0
+                    self.groove_side * (6.0 + energy * 11.0) + math.sin(self.time * wiggle_w) * energy * 7.0
                 ) * (0.35 + 0.65 * horiz_link)
                 target_angle = math.sin(self.time * wiggle_w) * (4.0 + energy * 9.0)
             elif self.dance_move == "headbang":
@@ -744,7 +748,9 @@ class PetAnimator:
         elif p.kind == "note1":
             pygame.draw.ellipse(ps, rgba, (ox - s - 1, oy, s + 3, s + 1))
             pygame.draw.rect(ps, rgba, (ox + 1, oy - s * 3, 2, s * 3 + 2))
-            pygame.draw.polygon(ps, rgba, [(ox + 2, oy - s * 3), (ox + s * 2 + 2, oy - s * 2), (ox + 2, oy - s * 2 + 1)])
+            pygame.draw.polygon(
+                ps, rgba, [(ox + 2, oy - s * 3), (ox + s * 2 + 2, oy - s * 2), (ox + 2, oy - s * 2 + 1)]
+            )
         else:
             pygame.draw.ellipse(ps, rgba, (ox - s - 2, oy + 1, s + 2, s))
             pygame.draw.ellipse(ps, rgba, (ox + s, oy - 1, s + 2, s))
@@ -807,7 +813,10 @@ class PetAnimator:
                 pygame.draw.ellipse(shadow_surf, (8, 8, 18, shadow_alpha), (2, 2, shadow_w, shadow_h))
                 surface.blit(
                     shadow_surf,
-                    (int(anchor_x + self.x_offset + self.idle_walk_offset - shadow_w // 2 - 2), ground_y - shadow_h // 2),
+                    (
+                        int(anchor_x + self.x_offset + self.idle_walk_offset - shadow_w // 2 - 2),
+                        ground_y - shadow_h // 2,
+                    ),
                 )
 
         # Pick active sprite frame (honor per-pet horizontal flip_x, dance turns & custom beat flip)
@@ -900,9 +909,7 @@ class PetAnimator:
         surface.blit(transformed, rect)
 
         # Visual effects can be switched off, but the sleepy "zzz" particles always stay visible
-        effect_particles = (
-            self.particles if show_effects else [p for p in self.particles if p.kind == "zzz"]
-        )
+        effect_particles = self.particles if show_effects else [p for p in self.particles if p.kind == "zzz"]
         if effect_particles:
             # Anchor particles cleanly near the pet's head/top and scale proportionally with pet size!
             p_scale = max(0.55, min(2.2, target_h / 152.0))

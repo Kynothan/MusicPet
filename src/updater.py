@@ -162,9 +162,7 @@ class AutoUpdater:
                 low = name.lower()
                 if low == "sha256sums.txt":
                     checksum_url = dl
-                elif low.endswith(".exe") and "setup" in low:
-                    installer_asset = (name, dl)
-                elif installer_asset is None and low.endswith(".exe"):
+                elif (low.endswith(".exe") and "setup" in low) or (installer_asset is None and low.endswith(".exe")):
                     installer_asset = (name, dl)
 
             if tag and is_newer_version(version, self.current_version):

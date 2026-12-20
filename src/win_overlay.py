@@ -3,11 +3,18 @@
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import sys
+from ctypes import wintypes
 from typing import List, Optional, Tuple
 
 import pygame
+
+from .win_ipc import (
+    acquire_single_instance_mutex as acquire_single_instance_mutex,
+)
+from .win_ipc import (
+    release_single_instance_mutex as release_single_instance_mutex,
+)
 
 # Chroma key color (never used in sprite pixels)
 TRANSPARENT_KEY: Tuple[int, int, int] = (255, 0, 255)
@@ -465,7 +472,6 @@ def move_window(x: int, y: int) -> None:
         )
 
 
-ERROR_ALREADY_EXISTS = 183
 OFN_FILEMUSTEXIST = 0x00001000
 OFN_PATHMUSTEXIST = 0x00000800
 OFN_NOCHANGEDIR = 0x00000008
@@ -497,36 +503,6 @@ class _OPENFILENAMEW(ctypes.Structure):
         ("dwReserved", wintypes.DWORD),
         ("FlagsEx", wintypes.DWORD),
     ]
-
-
-def acquire_single_instance_mutex(name: str) -> Tuple[int, bool]:
-    """Create/open a named Win32 mutex for single-instance & Inno Setup AppMutex detection.
-
-    Returns `(handle, already_running)`.
-    """
-    if sys.platform != "win32":
-        return (0, False)
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
-        kernel32.CreateMutexW.restype = wintypes.HANDLE
-        handle = kernel32.CreateMutexW(None, False, name)
-        already_exists = ctypes.get_last_error() == ERROR_ALREADY_EXISTS
-        return (int(handle or 0), bool(handle and already_exists))
-    except Exception:
-        return (0, False)
-
-
-def release_single_instance_mutex(handle: int) -> None:
-    if sys.platform != "win32" or not handle:
-        return
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-        kernel32.CloseHandle.restype = wintypes.BOOL
-        kernel32.CloseHandle(wintypes.HANDLE(handle))
-    except Exception:
-        pass
 
 
 def open_image_file_dialog_win32(

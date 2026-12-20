@@ -1,7 +1,7 @@
 """Real-time Windows audio capture supporting:
-  1. Global Mode: 1 shared WASAPI Loopback / Input device split across pets by frequency
-  2. Source-per-Pet Mode: independent WASAPI Process Loopback (per-window PCM + full FFT)
-     or independent WASAPI audio device / Demo per pet!
+1. Global Mode: 1 shared WASAPI Loopback / Input device split across pets by frequency
+2. Source-per-Pet Mode: independent WASAPI Process Loopback (per-window PCM + full FFT)
+   or independent WASAPI audio device / Demo per pet!
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -131,7 +131,7 @@ class _DeviceStreamCapture:
         self._lock = threading.Lock()
         self._ring = np.zeros(fft_size, dtype=np.float32)
         self._last_packet_time: float = 0.0
-        self._stream = None
+        self._stream: Any = None
         self.started = False
         self.error_message = ""
 
@@ -243,9 +243,7 @@ class _StreamAnalyzer:
         # High-resolution 72-band Settings EQ spectrum (20 Hz .. 20 kHz)
         eq_edges = np.geomspace(SPECTRUM_MIN_HZ, SPECTRUM_MAX_HZ, self.NUM_EQ_BANDS + 1)
         self._eq_centers = np.sqrt(eq_edges[:-1] * eq_edges[1:]).astype(np.float32)
-        self._eq_boosts = (
-            1.9 + np.power(np.linspace(0.0, 1.0, self.NUM_EQ_BANDS), 1.15) * 11.5
-        ).astype(np.float32)
+        self._eq_boosts = (1.9 + np.power(np.linspace(0.0, 1.0, self.NUM_EQ_BANDS), 1.15) * 11.5).astype(np.float32)
         eq_bins: List[Tuple[int, int]] = []
         for i in range(self.NUM_EQ_BANDS):
             lo = int(np.searchsorted(self._freqs, eq_edges[i]))
@@ -271,9 +269,7 @@ class _StreamAnalyzer:
     def push_pcm(self, ring: np.ndarray, last_pkt: float, dt: float, now: float, global_sens: float) -> None:
         silent_timeout = (now - last_pkt) > 0.18 if last_pkt > 0 else True
         if silent_timeout:
-            self.history.append(
-                _SpectrumSnapshot(now, self._freqs, np.zeros_like(self._freqs), 1.0, False)
-            )
+            self.history.append(_SpectrumSnapshot(now, self._freqs, np.zeros_like(self._freqs), 1.0, False))
             decay = math.exp(-dt * 9.0)
             self.smooth_vol *= decay
             self.smooth_bass *= decay
@@ -309,7 +305,9 @@ class _StreamAnalyzer:
         self.history.append(_SpectrumSnapshot(now, self._freqs, mag, norm_scale, audible))
         self._update_summary(mag, norm_scale, rms, audible, dt, now, global_sens)
 
-    def push_demo(self, mag: np.ndarray, bpm: float, new_quarter: bool, dt: float, now: float, global_sens: float) -> None:
+    def push_demo(
+        self, mag: np.ndarray, bpm: float, new_quarter: bool, dt: float, now: float, global_sens: float
+    ) -> None:
         self.history.append(_SpectrumSnapshot(now, self._freqs, mag, 1.0, True))
         self.bpm = bpm
         self.last_beat = new_quarter
@@ -339,13 +337,12 @@ class _StreamAnalyzer:
 
         beat = False
         beat_str = 0.0
-        if audible and b_clamped > max(0.22, b_mean * 1.18) and b_delta > 0.07:
-            if (now - self._last_beat_time) >= 0.24:
-                beat = True
-                beat_str = float(np.clip(0.35 + 0.65 * b_clamped, 0.35, 1.0))
-                self._last_beat_time = now
-                self._beat_times.append(now)
-                self._update_bpm()
+        if audible and b_clamped > max(0.22, b_mean * 1.18) and b_delta > 0.07 and (now - self._last_beat_time) >= 0.24:
+            beat = True
+            beat_str = float(np.clip(0.35 + 0.65 * b_clamped, 0.35, 1.0))
+            self._last_beat_time = now
+            self._beat_times.append(now)
+            self._update_bpm()
 
         if now - self._last_beat_time > 3.5:
             self.bpm *= math.exp(-dt * 2.0)
@@ -398,9 +395,21 @@ class _StreamAnalyzer:
         bass_mask = (freqs >= 28.0) & (freqs < 165.0)
         mid_mask = (freqs >= 165.0) & (freqs < 2000.0)
         high_mask = (freqs >= 2000.0) & (freqs < 12000.0)
-        b_lvl = float(np.clip(np.sqrt(np.mean(mag[bass_mask] ** 2)) * norm_scale * 2.3, 0.0, 1.0)) if np.any(bass_mask) else 0.0
-        m_lvl = float(np.clip(np.sqrt(np.mean(mag[mid_mask] ** 2)) * norm_scale * 4.5, 0.0, 1.0)) if np.any(mid_mask) else 0.0
-        h_lvl = float(np.clip(np.sqrt(np.mean(mag[high_mask] ** 2)) * norm_scale * 11.0, 0.0, 1.0)) if np.any(high_mask) else 0.0
+        b_lvl = (
+            float(np.clip(np.sqrt(np.mean(mag[bass_mask] ** 2)) * norm_scale * 2.3, 0.0, 1.0))
+            if np.any(bass_mask)
+            else 0.0
+        )
+        m_lvl = (
+            float(np.clip(np.sqrt(np.mean(mag[mid_mask] ** 2)) * norm_scale * 4.5, 0.0, 1.0))
+            if np.any(mid_mask)
+            else 0.0
+        )
+        h_lvl = (
+            float(np.clip(np.sqrt(np.mean(mag[high_mask] ** 2)) * norm_scale * 11.0, 0.0, 1.0))
+            if np.any(high_mask)
+            else 0.0
+        )
 
         def _sm(prev: float, tgt: float, atk: float = 0.55, rel: float = 0.16) -> float:
             return prev + (tgt - prev) * (atk if tgt > prev else rel)
@@ -465,7 +474,7 @@ class AudioEngine:
         self.windows: List[WindowAudioTarget] = []
         self.current_device: Optional[AudioDevice] = None
 
-        self.audio_mode: str = "global"   # "global" | "per_pet"
+        self.audio_mode: str = "global"  # "global" | "per_pet"
         self.sensitivity: float = 1.0
         self.demo_mode: bool = False
         self.error_message: str = ""
@@ -476,8 +485,10 @@ class AudioEngine:
         self._demo_analyzer = _StreamAnalyzer(48000)
 
         # Shared pool of active per-pet captures keyed by ("window", pid) or ("device", dev_idx)
-        self._pet_streams: Dict[Tuple[str, int], Tuple[object, _StreamAnalyzer]] = {}
-        self._pet_source_keys: Dict[int, Optional[Tuple[str, int]]] = {}  # pet_idx -> pool key or ("demo", 0) or None (global)
+        self._pet_streams: Dict[Tuple[str, int], Tuple[Any, _StreamAnalyzer]] = {}
+        self._pet_source_keys: Dict[
+            int, Optional[Tuple[str, int]]
+        ] = {}  # pet_idx -> pool key or ("demo", 0) or None (global)
 
         # Per-pet DSP envelope & peak states
         self._pet_states: Dict[int, _PetBandState] = {}
@@ -788,7 +799,7 @@ class AudioEngine:
         lo = min(lo, hi - 1)
 
         band_mag = mag[lo:hi]
-        raw_rms = float(np.sqrt(np.mean(band_mag ** 2))) if len(band_mag) > 0 else 0.0
+        raw_rms = float(np.sqrt(np.mean(band_mag**2))) if len(band_mag) > 0 else 0.0
 
         center_hz = math.sqrt(max(20.0, cfg.freq_min) * max(30.0, cfg.freq_max))
         freq_comp = 1.45 * math.pow(center_hz / 40.0, 0.43)
@@ -813,11 +824,14 @@ class AudioEngine:
         peak_strength = 0.0
 
         onset_score = max(delta * 1.45, max(0.0, gated - hist_mean * 1.10))
-        if gated > max(0.05, cfg.peak_threshold * 0.72) and onset_score >= max(0.025, cfg.peak_threshold * 0.65):
-            if (now - state.last_peak_time) >= min_gap_s:
-                peak_hit = True
-                state.last_peak_time = now
-                peak_strength = float(np.clip(0.35 + 0.65 * gated + onset_score * 0.48, 0.32, 1.0))
+        if (
+            gated > max(0.05, cfg.peak_threshold * 0.72)
+            and onset_score >= max(0.025, cfg.peak_threshold * 0.65)
+            and (now - state.last_peak_time) >= min_gap_s
+        ):
+            peak_hit = True
+            state.last_peak_time = now
+            peak_strength = float(np.clip(0.35 + 0.65 * gated + onset_score * 0.48, 0.32, 1.0))
 
         return PetAudioSignal(
             raw_level=raw_level,
@@ -842,7 +856,11 @@ class AudioEngine:
 
         is_downbeat = (quarter % 4) in (0, 2)
         kick = math.exp(-beat_phase * 8.0) * (1.0 if is_downbeat else 0.78)
-        snare = math.exp(-beat_phase * 9.0) if (quarter % 4) in (1, 3) else (0.14 + 0.12 * max(0.0, math.sin(elapsed * 5.2)))
+        snare = (
+            math.exp(-beat_phase * 9.0)
+            if (quarter % 4) in (1, 3)
+            else (0.14 + 0.12 * max(0.0, math.sin(elapsed * 5.2)))
+        )
         hat_phase = (beat_pos * 2.0) % 1.0
         hat = math.exp(-hat_phase * 12.0) * (0.95 if (eighth % 2 == 1) else 0.25)
 

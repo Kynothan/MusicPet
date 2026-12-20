@@ -14,10 +14,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +32,7 @@ CHANGELOG_COMMIT_TYPES = re.compile(r"^(feat|fix|perf)(\([^)]+\))?(!)?:|^[a-z]+(
 
 def _read_app_version() -> str:
     sys.path.insert(0, str(ROOT))
-    from src.version import APP_VERSION  # noqa: PLC0415
+    from src.version import APP_VERSION
 
     return str(APP_VERSION).strip()
 
@@ -125,14 +125,10 @@ def check_diff(text: str, base: Optional[str], head: str) -> List[str]:
 
     base_ref, head_ref = rev_range
     changed_files = [
-        line.strip()
-        for line in _git("diff", "--name-only", base_ref, head_ref).splitlines()
-        if line.strip()
+        line.strip() for line in _git("diff", "--name-only", base_ref, head_ref).splitlines() if line.strip()
     ]
     commit_subjects = [
-        line.strip()
-        for line in _git("log", "--format=%s", f"{base_ref}..{head_ref}").splitlines()
-        if line.strip()
+        line.strip() for line in _git("log", "--format=%s", f"{base_ref}..{head_ref}").splitlines() if line.strip()
     ]
 
     required, reason = _requires_changelog(changed_files, commit_subjects)
@@ -154,9 +150,7 @@ def check_diff(text: str, base: Optional[str], head: str) -> List[str]:
     ]
     if not added_bullets:
         # Allow release commits that move existing [Unreleased] entries into `## [X.Y.Z]`
-        added_release_heading = any(
-            re.match(r"^\+## \[\d+\.\d+\.\d+\]", line) for line in diff_text.splitlines()
-        )
+        added_release_heading = any(re.match(r"^\+## \[\d+\.\d+\.\d+\]", line) for line in diff_text.splitlines())
         if not added_release_heading:
             errors.append(
                 "CHANGELOG.md was touched, but no new `- ...` bullet entry (or version section heading) was added."

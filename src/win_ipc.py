@@ -9,9 +9,9 @@ before heavy packages (`pygame`, `numpy`, `pycaw`, `PIL`) are ever imported.
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import sys
 import time
+from ctypes import wintypes
 from typing import FrozenSet, List, Optional, Tuple
 
 IS_WIN32 = sys.platform == "win32"

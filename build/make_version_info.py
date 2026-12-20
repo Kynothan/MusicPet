@@ -13,7 +13,7 @@ from src.version import APP_NAME, APP_PUBLISHER, APP_VERSION, parse_version  # n
 
 def build_version_info(out_path: Path) -> Path:
     v = parse_version(APP_VERSION)
-    v4 = (v + (0, 0, 0, 0))[:4]
+    v4 = (*v, 0, 0, 0, 0)[:4]
     ver_str = f"{v4[0]}.{v4[1]}.{v4[2]}.{v4[3]}"
 
     content = f"""# UTF-8

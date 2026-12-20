@@ -8,8 +8,8 @@ resizable, always-on-top window per visible pet.
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import sys
+from ctypes import wintypes
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -362,7 +362,7 @@ class DesktopPetWindow:
         if not screen_dc:
             return
         try:
-            if not self._ensure_dib(screen_dc):
+            if not self._ensure_dib(screen_dc) or not self._bits_ptr.value:
                 return
             bgra = _pygame_surface_to_premultiplied_bgra(self.surface)
             ctypes.memmove(self._bits_ptr.value, bgra.ctypes.data, bgra.nbytes)

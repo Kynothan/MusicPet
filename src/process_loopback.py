@@ -8,13 +8,13 @@ target window/application process tree — with zero C++ helper binary and zero 
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import os
 import sys
 import threading
 import time
+from ctypes import wintypes
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -22,30 +22,39 @@ from .i18n import t
 
 IS_WIN32 = sys.platform == "win32"
 
+psutil: Any = None
 try:
-    import psutil
-except ImportError:
-    psutil = None
+    import psutil as _psutil
 
+    psutil = _psutil
+except ImportError:
+    pass
+
+comtypes: Any = None
 try:
-    import comtypes
+    import comtypes as _comtypes
     from comtypes import COMMETHOD, GUID, HRESULT, IUnknown
-except ImportError:
-    comtypes = None
 
-try:
-    from pycaw.pycaw import AudioUtilities
+    comtypes = _comtypes
 except ImportError:
-    AudioUtilities = None
+    pass
+
+AudioUtilities: Any = None
+try:
+    from pycaw.pycaw import AudioUtilities as _AudioUtilities
+
+    AudioUtilities = _AudioUtilities
+except ImportError:
+    pass
 
 
 @dataclass
 class WindowAudioTarget:
     """Represents a selectable Windows application window for per-pet WASAPI Process Loopback."""
 
-    pid: int                  # Root PID of same exe so PROCESS_LOOPBACK captures the entire app tree
-    exe_name: str             # e.g. "Spotify.exe", "Discord.exe", "chrome.exe"
-    window_title: str         # Human-readable window title
+    pid: int  # Root PID of same exe so PROCESS_LOOPBACK captures the entire app tree
+    exe_name: str  # e.g. "Spotify.exe", "Discord.exe", "chrome.exe"
+    window_title: str  # Human-readable window title
     has_audio_session: bool = False
 
     @property
@@ -55,10 +64,7 @@ class WindowAudioTarget:
         clean_chars = [ch for ch in self.window_title if 32 <= ord(ch) <= 0x24FF and ch != "\u30fb"]
         title = " ".join("".join(clean_chars).split()).strip(" -|")
         if title and title.lower() != app.lower():
-            if app.lower() in title.lower():
-                label = title
-            else:
-                label = f"{app} — {title}"
+            label = title if app.lower() in title.lower() else f"{app} — {title}"
         else:
             label = app
         tag = t("prefix_window_audio") if self.has_audio_session else t("prefix_window")
@@ -268,7 +274,9 @@ if IS_WIN32 and comtypes is not None:
                 (["in"], ctypes.POINTER(_WAVEFORMATEX), "pFormat"),
                 (["out"], ctypes.POINTER(ctypes.POINTER(_WAVEFORMATEX)), "ppClosestMatch"),
             ),
-            COMMETHOD([], HRESULT, "GetMixFormat", (["out"], ctypes.POINTER(ctypes.POINTER(_WAVEFORMATEX)), "ppDeviceFormat")),
+            COMMETHOD(
+                [], HRESULT, "GetMixFormat", (["out"], ctypes.POINTER(ctypes.POINTER(_WAVEFORMATEX)), "ppDeviceFormat")
+            ),
             COMMETHOD(
                 [],
                 HRESULT,
@@ -303,7 +311,9 @@ if IS_WIN32 and comtypes is not None:
                 (["out"], ctypes.POINTER(ctypes.c_ulonglong), "pu64QPCPosition"),
             ),
             COMMETHOD([], HRESULT, "ReleaseBuffer", (["in"], wintypes.UINT, "NumFramesRead")),
-            COMMETHOD([], HRESULT, "GetNextPacketSize", (["out"], ctypes.POINTER(wintypes.UINT), "pNumFramesInNextPacket")),
+            COMMETHOD(
+                [], HRESULT, "GetNextPacketSize", (["out"], ctypes.POINTER(wintypes.UINT), "pNumFramesInNextPacket")
+            ),
         ]
 
     class _IActivateAudioInterfaceAsyncOperation(IUnknown):

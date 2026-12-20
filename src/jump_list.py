@@ -12,11 +12,11 @@ loop never stutters when toggling modes.
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import os
-from pathlib import Path
 import sys
 import threading
+from ctypes import wintypes
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .i18n import get_language, t
@@ -63,21 +63,11 @@ if IS_WIN32:
         ]
 
     PKEY_Title = _PROPERTYKEY(GUID("{F29F85E0-4FF9-1068-AB91-08002B27B3D9}"), 2)
-    PKEY_AppUserModel_RelaunchCommand = _PROPERTYKEY(
-        GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 2
-    )
-    PKEY_AppUserModel_RelaunchIconResource = _PROPERTYKEY(
-        GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 3
-    )
-    PKEY_AppUserModel_RelaunchDisplayNameResource = _PROPERTYKEY(
-        GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 4
-    )
-    PKEY_AppUserModel_ID = _PROPERTYKEY(
-        GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 5
-    )
-    PKEY_AppUserModel_IsDestListSeparator = _PROPERTYKEY(
-        GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 6
-    )
+    PKEY_AppUserModel_RelaunchCommand = _PROPERTYKEY(GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 2)
+    PKEY_AppUserModel_RelaunchIconResource = _PROPERTYKEY(GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 3)
+    PKEY_AppUserModel_RelaunchDisplayNameResource = _PROPERTYKEY(GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 4)
+    PKEY_AppUserModel_ID = _PROPERTYKEY(GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 5)
+    PKEY_AppUserModel_IsDestListSeparator = _PROPERTYKEY(GUID("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}"), 6)
 
     class IObjectArray(IUnknown):
         _iid_ = GUID("{92ca9dcd-5622-4bba-a805-5e9f541bd8c9}")
@@ -336,6 +326,7 @@ def _ensure_action_icons() -> Dict[str, str]:
             d.ellipse((23, 21, 41, 37), fill=col)
             if active:
                 _draw_active_dot(d, green)
+
         return _fn
 
     def _make_click_through(active: bool):
@@ -346,6 +337,7 @@ def _ensure_action_icons() -> Dict[str, str]:
             d.polygon([(20, 16), (20, 46), (29, 38), (37, 48), (42, 44), (34, 34), (45, 34)], fill=col)
             if active:
                 _draw_active_dot(d, pink)
+
         return _fn
 
     def _make_obs(active: bool):
@@ -356,6 +348,7 @@ def _ensure_action_icons() -> Dict[str, str]:
             d.ellipse((25, 25, 39, 39), fill=col)
             if active:
                 _draw_active_dot(d, green)
+
         return _fn
 
     def _make_demo(active: bool):
@@ -370,6 +363,7 @@ def _ensure_action_icons() -> Dict[str, str]:
             d.line((27, 20, 49, 16), fill=col, width=5)
             if active:
                 _draw_active_dot(d, pink)
+
         return _fn
 
     def _draw_recenter(d) -> None:
@@ -391,6 +385,7 @@ def _ensure_action_icons() -> Dict[str, str]:
             d.line((18, 48, 46, 48), fill=col, width=4)
             if avail:
                 _draw_active_dot(d, green)
+
         return _fn
 
     def _draw_quit(d) -> None:
@@ -480,7 +475,7 @@ def _create_task_link(
     exe, base_args, work_dir = _get_launch_command()
     args = f"{base_args} --action {action}".strip() if base_args else f"--action {action}"
 
-    link = comtypes.CoCreateInstance(CLSID_ShellLink, interface=IShellLinkW)
+    link: Any = comtypes.CoCreateInstance(CLSID_ShellLink, interface=IShellLinkW)
     link.SetPath(exe)
     link.SetArguments(args)
     link.SetWorkingDirectory(work_dir)
@@ -489,15 +484,15 @@ def _create_task_link(
     if icon_path:
         link.SetIconLocation(icon_path, icon_index)
 
-    prop_store = link.QueryInterface(IPropertyStore)
+    prop_store: Any = link.QueryInterface(IPropertyStore)
     _set_prop_str(prop_store, PKEY_Title, title)
     prop_store.Commit()
     return link
 
 
 def _create_separator_link() -> Any:
-    link = comtypes.CoCreateInstance(CLSID_ShellLink, interface=IShellLinkW)
-    prop_store = link.QueryInterface(IPropertyStore)
+    link: Any = comtypes.CoCreateInstance(CLSID_ShellLink, interface=IShellLinkW)
+    prop_store: Any = link.QueryInterface(IPropertyStore)
     _set_prop_bool(prop_store, PKEY_AppUserModel_IsDestListSeparator, True)
     prop_store.Commit()
     return link
@@ -525,17 +520,23 @@ def _build_task_specs(
         base = t(key)
         return f"✓ {base}" if active else base
 
-    upd_label = (
-        t("tray_update_avail", ver=update_ver)
-        if update_ver
-        else t("tray_check_updates", ver=APP_VERSION)
-    )
+    upd_label = t("tray_update_avail", ver=update_ver) if update_ver else t("tray_check_updates", ver=APP_VERSION)
 
     items: List[Optional[Tuple[str, str, str, str, int]]] = [
         (t("tray_show_stage"), "show_stage", t("tray_show_stage"), app_icon_path, app_icon_idx),
         (t("tray_settings"), "open_settings", t("tray_settings"), *_ico("settings")),
-        (_lbl("tray_toggle_bureau", in_bureau), "toggle_bureau", t("tray_toggle_bureau"), *_ico("bureau_on" if in_bureau else "bureau")),
-        (_lbl("tray_click_through", click_through), "toggle_click_through", t("tray_click_through"), *_ico("click_through_on" if click_through else "click_through")),
+        (
+            _lbl("tray_toggle_bureau", in_bureau),
+            "toggle_bureau",
+            t("tray_toggle_bureau"),
+            *_ico("bureau_on" if in_bureau else "bureau"),
+        ),
+        (
+            _lbl("tray_click_through", click_through),
+            "toggle_click_through",
+            t("tray_click_through"),
+            *_ico("click_through_on" if click_through else "click_through"),
+        ),
         (_lbl("tray_obs", obs_mode), "toggle_obs", t("tray_obs"), *_ico("obs_on" if obs_mode else "obs")),
         (_lbl("tray_demo", demo_mode), "toggle_demo", t("tray_demo"), *_ico("demo_on" if demo_mode else "demo")),
         (t("tray_recenter"), "recenter", t("tray_recenter"), *_ico("recenter")),
@@ -556,7 +557,7 @@ def commit_jump_list(
     if not IS_WIN32:
         return False
     icon_map = icons if icons is not None else _ensure_action_icons()
-    cdl = None
+    cdl: Any = None
     began = False
     try:
         cdl = comtypes.CoCreateInstance(CLSID_DestinationList, interface=ICustomDestinationList)
@@ -564,9 +565,7 @@ def commit_jump_list(
         _slots, _removed = cdl.BeginList(ctypes.byref(IObjectArray._iid_))
         began = True
 
-        collection = comtypes.CoCreateInstance(
-            CLSID_EnumerableObjectCollection, interface=IObjectCollection
-        )
+        collection: Any = comtypes.CoCreateInstance(CLSID_EnumerableObjectCollection, interface=IObjectCollection)
         for spec in _build_task_specs(state, running=running, icons=icon_map):
             if spec is None:
                 collection.AddObject(_create_separator_link())
@@ -601,9 +600,7 @@ class TaskbarJumpList:
         self._thread: Optional[threading.Thread] = None
 
         if IS_WIN32:
-            self._thread = threading.Thread(
-                target=self._worker_loop, name="MusicPetJumpList", daemon=True
-            )
+            self._thread = threading.Thread(target=self._worker_loop, name="MusicPetJumpList", daemon=True)
             self._thread.start()
 
     @staticmethod

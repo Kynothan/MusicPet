@@ -19,7 +19,7 @@ import sys
 import time
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.version import APP_KOFI_URL, APP_MUTEX_NAME, APP_USER_MODEL_ID
 from src.win_ipc import (
@@ -53,18 +53,17 @@ if __name__ == "__main__" and "--smoke-test" not in sys.argv:
 os.environ.setdefault("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1")
 
 import pygame
-
 from src.audio_engine import AudioDevice, AudioEngine, AudioFrame, PetAudioSignal
 from src.desktop_pets import DesktopPetManager
 from src.i18n import set_language, t
 from src.jump_list import TaskbarJumpList, apply_window_taskbar_properties
 from src.paths import get_assets_dir, get_settings_path, is_frozen
 from src.pet_animator import PetAnimator
+from src.process_loopback import WindowAudioTarget
 from src.settings import AppSettings, PetConfig, clamp, make_default_pets
 from src.settings_ui import SettingsPage
 from src.sprite_loader import SpriteCharacter, load_all_builtin_characters, load_custom_sprite
 from src.tray_icon import SystemTrayIcon
-from src.updater import AutoUpdater
 from src.ui import (
     ACCENT_CYAN,
     ACCENT_PINK,
@@ -79,6 +78,7 @@ from src.ui import (
     lerp_color,
     truncate_text,
 )
+from src.updater import AutoUpdater
 from src.win_overlay import (
     GlobalHotkeyPoller,
     bring_stage_to_front,
@@ -300,9 +300,7 @@ class MusicPetApp:
             "obs_mode": self.obs_mode,
             "demo_mode": bool(audio and audio.demo_mode),
             "update_version": (
-                self.updater.available_update.version
-                if self.updater.available_update is not None
-                else ""
+                self.updater.available_update.version if self.updater.available_update is not None else ""
             ),
         }
 
@@ -510,7 +508,9 @@ class MusicPetApp:
             cfg.visible = True
             self.animators[pet_idx].set_character(self.builtin_by_key[choice_key])
             self._save_settings()
-            self._notify(t("notif_pet_mascot", n=pet_idx + 1, name=cfg.name, mascot=self.builtin_by_key[choice_key].name), 1.8)
+            self._notify(
+                t("notif_pet_mascot", n=pet_idx + 1, name=cfg.name, mascot=self.builtin_by_key[choice_key].name), 1.8
+            )
 
     def _load_custom_for_pet(self, pet_idx: int, path_str: str) -> None:
         try:
@@ -584,7 +584,7 @@ class MusicPetApp:
         # On failure (capture refused) the modal stays open so another source can be picked.
         idx = self.selected_pet_idx
         cfg = self.settings.pets[idx]
-        if kind == "window":
+        if kind == "window" and isinstance(obj, WindowAudioTarget):
             ok = self.audio.set_pet_window_source(idx, obj)
             if ok:
                 cfg.source_kind = "window"
@@ -973,7 +973,7 @@ class MusicPetApp:
                 best_i = i
         return best_i
 
-    def _settings_callbacks(self) -> Dict[str, callable]:
+    def _settings_callbacks(self) -> Dict[str, Callable[..., Any]]:
         return {
             "on_close": self._close_settings_page,
             "on_reset_defaults": self._reset_defaults,
@@ -1210,11 +1210,15 @@ class MusicPetApp:
                 self._sync_stage_size(event.w, event.h)
                 continue
 
-            if event.type in (
-                getattr(pygame, "WINDOWSIZECHANGED", -1),
-                getattr(pygame, "WINDOWMAXIMIZED", -1),
-                getattr(pygame, "WINDOWRESTORED", -1),
-            ) and not self.transparent_mode:
+            if (
+                event.type
+                in (
+                    getattr(pygame, "WINDOWSIZECHANGED", -1),
+                    getattr(pygame, "WINDOWMAXIMIZED", -1),
+                    getattr(pygame, "WINDOWRESTORED", -1),
+                )
+                and not self.transparent_mode
+            ):
                 self._sync_stage_size()
                 continue
 
@@ -1474,14 +1478,18 @@ class MusicPetApp:
         title = self.fonts["title"].render("MusicPet", True, TEXT_MAIN)
         self.screen.blit(title, (24, 16))
         dot_r = int(5 + max_flash * 4)
-        dot_col = lerp_color((70, 74, 112), ACCENT_PINK if audio.beat else ACCENT_CYAN, min(1.0, audio.volume + max_flash))
+        dot_col = lerp_color(
+            (70, 74, 112), ACCENT_PINK if audio.beat else ACCENT_CYAN, min(1.0, audio.volume + max_flash)
+        )
         pygame.draw.circle(self.screen, dot_col, (128, 30), dot_r)
 
         # BPM pill left of Settings button
         bpm_text = t("bpm_format", bpm=int(round(audio.bpm))) if audio.bpm >= 30 else t("bpm_none")
         bpm_rect = pygame.Rect(self.btn_settings.rect.left - 84, 16, 76, 30)
         pygame.draw.rect(self.screen, (28, 30, 54), bpm_rect, border_radius=9)
-        pygame.draw.rect(self.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9)
+        pygame.draw.rect(
+            self.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9
+        )
         bpm_surf = self.fonts["bold"].render(bpm_text, True, ACCENT_CYAN if audio.bpm >= 30 else TEXT_MUTED)
         self.screen.blit(bpm_surf, bpm_surf.get_rect(center=bpm_rect.center))
 
@@ -1549,7 +1557,9 @@ class MusicPetApp:
                     hr = pygame.Rect(r.right - 8, r.top - 8, 16, 16)
                     pygame.draw.rect(self.screen, (22, 24, 44), hr, border_radius=4)
                     pygame.draw.rect(self.screen, ACCENT_CYAN, hr, width=2, border_radius=4)
-                    pygame.draw.line(self.screen, ACCENT_CYAN, (hr.left + 4, hr.bottom - 4), (hr.right - 4, hr.top + 4), 2)
+                    pygame.draw.line(
+                        self.screen, ACCENT_CYAN, (hr.left + 4, hr.bottom - 4), (hr.right - 4, hr.top + 4), 2
+                    )
                     self.resize_handle_rect = hr
             else:
                 ph = pygame.Rect(ax - 46, ay - 96, 92, 92)
@@ -1588,17 +1598,22 @@ class MusicPetApp:
         self.btn_source.label = src_label
         self.btn_source.draw(self.screen, self.fonts["ui"], mouse_pos)
         cx_ch, cy_ch = self.btn_source.rect.right - 16, self.btn_source.rect.centery
-        pygame.draw.polygon(self.screen, TEXT_MUTED, [(cx_ch - 5, cy_ch - 2), (cx_ch + 5, cy_ch - 2), (cx_ch, cy_ch + 4)])
+        pygame.draw.polygon(
+            self.screen, TEXT_MUTED, [(cx_ch - 5, cy_ch - 2), (cx_ch + 5, cy_ch - 2), (cx_ch, cy_ch + 4)]
+        )
 
         self.btn_refresh.draw(self.screen, self.fonts["bold"], mouse_pos)
         rcx, rcy = self.btn_refresh.rect.center
-        pygame.draw.arc(self.screen, TEXT_MAIN, pygame.Rect(rcx - 7, rcy - 7, 14, 14), math.radians(35), math.radians(325), 2)
+        pygame.draw.arc(
+            self.screen, TEXT_MAIN, pygame.Rect(rcx - 7, rcy - 7, 14, 14), math.radians(35), math.radians(325), 2
+        )
         pygame.draw.polygon(self.screen, TEXT_MAIN, [(rcx + 4, rcy - 7), (rcx + 8, rcy - 3), (rcx + 2, rcy - 2)])
 
         # Row 2: Pet selector tabs
         for i, btn in enumerate(self.pet_tab_buttons):
             cfg = self.settings.pets[i]
-            cname = self.animators[i].character.name if (cfg.visible and self.animators[i].character) else t("masked_label")
+            char = self.animators[i].character
+            cname = char.name if (cfg.visible and char is not None) else t("masked_label")
             btn.label = f"{cfg.name}: {cname}" if len(self.settings.pets) <= 3 else f"P{i + 1}: {cname}"
             btn.active = i == self.selected_pet_idx
             btn.draw(self.screen, self.fonts["small_bold"] if btn.active else self.fonts["small"], mouse_pos)
@@ -1617,7 +1632,9 @@ class MusicPetApp:
         self.btn_hide.draw(self.screen, self.fonts["ui"], mouse_pos)
 
         # Row 4: Click-Through quick toggle + quick info + Random
-        self.btn_click_through.label = f"{t('btn_click_through')} : {t('on') if self.settings.click_through else t('off')}"
+        self.btn_click_through.label = (
+            f"{t('btn_click_through')} : {t('on') if self.settings.click_through else t('off')}"
+        )
         self.btn_click_through.active = self.settings.click_through
         self.btn_click_through.draw(self.screen, self.fonts["small_bold"], mouse_pos)
         self.btn_recenter.draw(self.screen, self.fonts["small_bold"], mouse_pos)
@@ -1785,7 +1802,7 @@ class MusicPetApp:
                             self._notify(t("notif_pet_reconnected", n=p_idx + 1, src=src_name), 2.4)
 
                 audio_frame = self.audio.analyze(dt, self.settings.pets, focus_pet_idx=self.selected_pet_idx)
-                for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets)):
+                for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets, strict=False)):
                     sig = audio_frame.pet_signals[i] if i < len(audio_frame.pet_signals) else PetAudioSignal()
                     anim.update(dt, cfg, sig, sig.source_active, bpm=audio_frame.bpm)
 

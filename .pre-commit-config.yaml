@@ -1,0 +1,24 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-json
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: local
+    hooks:
+      - id: i18n-parity
+        name: Check FR/EN i18n keys & placeholders
+        entry: python -c "import json, re; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8')); en=json.load(open('assets/i18n/en.json', encoding='utf-8')); assert set(fr)==set(en), 'Key mismatch'; ph=re.compile(r'\{([a-zA-Z_][a-zA-Z0-9_]*)[^}]*\}'); bad=[k for k in fr if set(ph.findall(fr[k]))!=set(ph.findall(en[k]))]; assert not bad, f'Placeholder mismatch: {bad}'"
+        language: system
+        files: ^assets/i18n/(fr|en)\.json$
+        pass_filenames: false

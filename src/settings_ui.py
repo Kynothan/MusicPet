@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
 import math
+from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -12,9 +12,7 @@ import pygame
 from .audio_engine import PetAudioSignal
 from .i18n import t
 from .pet_animator import PetAnimator
-from .settings import AppSettings, FRAME_RATE_OPTIONS, PetConfig, clamp
-from .updater import AutoUpdater
-from .version import APP_VERSION
+from .settings import FRAME_RATE_OPTIONS, AppSettings, PetConfig, clamp
 from .ui import (
     ACCENT_CYAN,
     ACCENT_GOLD,
@@ -22,7 +20,6 @@ from .ui import (
     ACCENT_PINK,
     BG_BOTTOM,
     BG_TOP,
-    BTN_ACTIVE,
     BTN_ACTIVE_BORDER,
     BTN_BG,
     BTN_HOVER,
@@ -35,6 +32,8 @@ from .ui import (
     lerp_color,
     truncate_text,
 )
+from .updater import AutoUpdater
+from .version import APP_VERSION
 
 
 @dataclass
@@ -56,9 +55,20 @@ LEFT_FIELDS: List[FieldSpec] = [
     FieldSpec("sensitivity", "field_sensitivity", 0.1, 10.0, 0.1, decimals=2, tooltip="tip_sensitivity"),
     FieldSpec("threshold", "field_threshold", 0.0, 0.95, 0.02, decimals=2, tooltip="tip_threshold"),
     FieldSpec("attack_ms", "field_attack_ms", 1.0, 2000.0, 10.0, decimals=1, tooltip="tip_attack_ms", log_scale=True),
-    FieldSpec("release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1, tooltip="tip_release_ms", log_scale=True),
+    FieldSpec(
+        "release_ms", "field_release_ms", 1.0, 5000.0, 15.0, decimals=1, tooltip="tip_release_ms", log_scale=True
+    ),
     FieldSpec("peak_threshold", "field_peak_threshold", 0.0, 1.0, 0.02, decimals=2, tooltip="tip_peak_threshold"),
-    FieldSpec("min_peak_gap_ms", "field_min_peak_gap_ms", 20.0, 2000.0, 15.0, decimals=1, tooltip="tip_min_peak_gap_ms", log_scale=True),
+    FieldSpec(
+        "min_peak_gap_ms",
+        "field_min_peak_gap_ms",
+        20.0,
+        2000.0,
+        15.0,
+        decimals=1,
+        tooltip="tip_min_peak_gap_ms",
+        log_scale=True,
+    ),
 ]
 
 RIGHT_FIELDS: List[FieldSpec] = [
@@ -69,7 +79,9 @@ RIGHT_FIELDS: List[FieldSpec] = [
     FieldSpec("dance_speed", "field_dance_speed", 0.3, 1.5, 0.05, decimals=2, tooltip="tip_dance_speed"),
     FieldSpec("image_size", "field_image_size", 64.0, 1024.0, 16.0, is_int=True, tooltip="tip_image_size"),
     FieldSpec("opacity", "field_opacity", 6.0, 100.0, 5.0, decimals=0, tooltip="tip_opacity"),
-    FieldSpec("timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0, tooltip="tip_timing_offset_ms"),
+    FieldSpec(
+        "timing_offset_ms", "field_timing_offset_ms", -500.0, 500.0, 10.0, decimals=0, tooltip="tip_timing_offset_ms"
+    ),
 ]
 
 FREQ_PRESETS: List[Tuple[str, str, float, float, Dict[str, float]]] = [
@@ -249,9 +261,7 @@ class SettingsPage:
         self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
         self._btn_effects = Button(pygame.Rect(0, 0, 10, 10), t("label_effects"))
         self._btn_start_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_start_bureau"))
-        self._btn_support = Button(
-            pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91)
-        )
+        self._btn_support = Button(pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91))
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._lang_btns: List[Tuple[str, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
@@ -292,7 +302,9 @@ class SettingsPage:
         self._hold_interval: float = 0.055
 
         # Per-field rects: (spec, input_rect, minus_rect, plus_rect, slider_rect, row_rect)
-        self._field_widgets: List[Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]] = []
+        self._field_widgets: List[
+            Tuple[FieldSpec, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]
+        ] = []
         self._all_specs: List[FieldSpec] = LEFT_FIELDS + RIGHT_FIELDS
 
     def clear_focus(self, pet_cfg: Optional[PetConfig] = None) -> None:
@@ -433,11 +445,12 @@ class SettingsPage:
 
         # Help / shortcuts overlay is modal: it swallows every event until closed (×, Esc or click outside)
         if self.info_open:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE) or (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and (self._info_close_rect.collidepoint(event.pos) or not self._info_panel_rect.collidepoint(event.pos))
+            ):
                 self.info_open = False
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if self._info_close_rect.collidepoint(event.pos) or not self._info_panel_rect.collidepoint(event.pos):
-                    self.info_open = False
             return True
 
         # Keyboard typing into focused numeric field
@@ -458,7 +471,9 @@ class SettingsPage:
                     self._commit_text(pet_cfg)
                     callbacks["on_settings_changed"]()
                     idx = next((i for i, s in enumerate(self._all_specs) if s.attr == self.focused_attr), 0)
-                    nxt = self._all_specs[(idx + (1 if not (event.mod & pygame.KMOD_SHIFT) else -1)) % len(self._all_specs)]
+                    nxt = self._all_specs[
+                        (idx + (1 if not (event.mod & pygame.KMOD_SHIFT) else -1)) % len(self._all_specs)
+                    ]
                     self.focused_attr = nxt.attr
                     self.edit_text = _fmt_value(nxt, float(getattr(pet_cfg, nxt.attr)))
                     self._replace_mode = False
@@ -600,7 +615,9 @@ class SettingsPage:
 
             # Frame rate cycler
             if self._btn_fps.hit(pos):
-                cur_idx = FRAME_RATE_OPTIONS.index(settings.frame_rate) if settings.frame_rate in FRAME_RATE_OPTIONS else 1
+                cur_idx = (
+                    FRAME_RATE_OPTIONS.index(settings.frame_rate) if settings.frame_rate in FRAME_RATE_OPTIONS else 1
+                )
                 settings.frame_rate = FRAME_RATE_OPTIONS[(cur_idx + 1) % len(FRAME_RATE_OPTIONS)]
                 callbacks["on_settings_changed"]()
                 return True
@@ -688,8 +705,7 @@ class SettingsPage:
                 if inp_r.collidepoint(pos):
                     now = pygame.time.get_ticks() / 1000.0
                     is_double = (
-                        self._last_input_click_attr == spec.attr
-                        and 0.0 <= now - self._last_input_click_time <= 0.45
+                        self._last_input_click_attr == spec.attr and 0.0 <= now - self._last_input_click_time <= 0.45
                     )
                     self.focused_attr = spec.attr
                     self.edit_text = _fmt_value(spec, float(getattr(pet_cfg, spec.attr)))
@@ -724,7 +740,6 @@ class SettingsPage:
             pygame.draw.rect(surface, col, (0, y, w, 2))
 
         f_title = fonts["title"]
-        f_ui = fonts["ui"]
         f_bold = fonts["bold"]
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
@@ -744,7 +759,9 @@ class SettingsPage:
         lx = self._btn_back.rect.left - 8
         for lang_code in ("en", "fr"):
             lx -= 40
-            lb = Button(pygame.Rect(lx, 16, 40, 30), t(f"lang_code_{lang_code}"), active=(settings.language == lang_code))
+            lb = Button(
+                pygame.Rect(lx, 16, 40, 30), t(f"lang_code_{lang_code}"), active=(settings.language == lang_code)
+            )
             lb.draw(surface, f_bold, mouse_pos)
             self._lang_btns.append((lang_code, lb))
             lx -= 4
@@ -792,9 +809,7 @@ class SettingsPage:
         sup_w = f_sm_b.size(sup_label)[0] + 26
         sup_x = ver_x + ver_surf.get_width() + 14
         if sup_x + sup_w <= self._btn_help.rect.left - 8:
-            self._btn_support = Button(
-                pygame.Rect(sup_x, 16, sup_w, 30), sup_label, active=True, accent=(255, 94, 91)
-            )
+            self._btn_support = Button(pygame.Rect(sup_x, 16, sup_w, 30), sup_label, active=True, accent=(255, 94, 91))
             self._btn_support.draw(surface, f_sm_b, mouse_pos)
         else:
             self._btn_support = Button(pygame.Rect(0, 0, 0, 0), sup_label, enabled=False)
@@ -817,7 +832,9 @@ class SettingsPage:
 
         # Frame rate value + Reset all button on its right
         self._btn_reset = Button(pygame.Rect(w - 34 - 84, 66, 84, 28), t("btn_reset_all"))
-        self._btn_fps = Button(pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), t("fps_value", fps=settings.frame_rate))
+        self._btn_fps = Button(
+            pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), t("fps_value", fps=settings.frame_rate)
+        )
         lbl_fps = f_bold.render(t("label_frame_rate"), True, TEXT_MAIN)
         surface.blit(lbl_fps, (self._btn_fps.rect.left - 10 - lbl_fps.get_width(), 72))
         self._btn_fps.draw(surface, f_bold, mouse_pos)
@@ -828,11 +845,36 @@ class SettingsPage:
         g_gap = 6
         g_inset = 16
         row2 = [
-            ("_btn_click_through", f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}", settings.click_through, (196, 62, 148)),
-            ("_btn_topmost", f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}", settings.always_on_top, (44, 128, 152)),
-            ("_btn_obs_bureau", f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}", settings.obs_visible_bureau, (34, 156, 84)),
-            ("_btn_start_bureau", f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}", settings.start_in_bureau, (112, 82, 220)),
-            ("_btn_effects", f"{t('label_effects')} : {t('on') if settings.show_visualizer else t('off')}", settings.show_visualizer, (52, 142, 190)),
+            (
+                "_btn_click_through",
+                f"{t('label_click_through')} : {t('on') if settings.click_through else t('off')}",
+                settings.click_through,
+                (196, 62, 148),
+            ),
+            (
+                "_btn_topmost",
+                f"{t('label_topmost')} : {t('on') if settings.always_on_top else t('off')}",
+                settings.always_on_top,
+                (44, 128, 152),
+            ),
+            (
+                "_btn_obs_bureau",
+                f"{t('label_bureau_obs')} : {t('on') if settings.obs_visible_bureau else t('off')}",
+                settings.obs_visible_bureau,
+                (34, 156, 84),
+            ),
+            (
+                "_btn_start_bureau",
+                f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}",
+                settings.start_in_bureau,
+                (112, 82, 220),
+            ),
+            (
+                "_btn_effects",
+                f"{t('label_effects')} : {t('on') if settings.show_visualizer else t('off')}",
+                settings.show_visualizer,
+                (52, 142, 190),
+            ),
         ]
         g_need = [f_sm_b.size(lbl)[0] + 16 for _, lbl, _, _ in row2]
         g_avail = g_card.width - g_inset * 2 - g_gap * (len(row2) - 1)
@@ -848,7 +890,7 @@ class SettingsPage:
             g_widths = [max(44, int(w * g_avail / max(1, sum(g_need)))) for w in g_need]
         g_widths[-1] += g_avail - sum(g_widths)  # absorb rounding on the last button
         gx = g_card.left + g_inset
-        for (attr, lbl, active, accent), bw in zip(row2, g_widths):
+        for (attr, lbl, active, accent), bw in zip(row2, g_widths, strict=True):
             btn = Button(pygame.Rect(gx, 104, bw, 28), lbl, active=active, accent=accent)
             btn.draw(surface, f_sm_b, mouse_pos)
             setattr(self, attr, btn)
@@ -948,7 +990,9 @@ class SettingsPage:
             )
         env_w = int(meter_rect.width * clamp(pet_signal.energy, 0.0, 1.0))
         if env_w > 0:
-            pygame.draw.rect(surface, pet_cfg.color, (meter_rect.left, meter_rect.top, env_w, meter_rect.height), border_radius=5)
+            pygame.draw.rect(
+                surface, pet_cfg.color, (meter_rect.left, meter_rect.top, env_w, meter_rect.height), border_radius=5
+            )
 
         # Threshold marker (gold) & Peak threshold marker (cyan) with draggable triangle handles
         th_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.threshold, 0.0, 1.0))
@@ -961,7 +1005,11 @@ class SettingsPage:
             pygame.draw.polygon(
                 surface,
                 mcol,
-                [(mx - tri_sz, meter_rect.top - tri_sz - 1), (mx + tri_sz, meter_rect.top - tri_sz - 1), (mx, meter_rect.top)],
+                [
+                    (mx - tri_sz, meter_rect.top - tri_sz - 1),
+                    (mx + tri_sz, meter_rect.top - tri_sz - 1),
+                    (mx, meter_rect.top),
+                ],
             )
 
         # Quick Row 2 inside pet card: 5 Presets (Basses, Mids, Aigus, Full, Voix) + meter legend
@@ -972,8 +1020,8 @@ class SettingsPage:
         px = 34 + pr_lbl.get_width() + 8
         for p_key, _name_key, fmin, fmax, pvals in FREQ_PRESETS:
             p_lbl = t(p_key)
-            accent = (112, 82, 220) if p_key == "preset_voice" else None
-            pb = Button(pygame.Rect(px, qy2, 60, 25), p_lbl, accent=accent)
+            p_accent: Optional[Tuple[int, int, int]] = (112, 82, 220) if p_key == "preset_voice" else None
+            pb = Button(pygame.Rect(px, qy2, 60, 25), p_lbl, accent=p_accent)
             pb.draw(surface, f_sm, mouse_pos)
             self._preset_btns.append((_name_key, fmin, fmax, pvals, pb))
             px += 66
@@ -1069,7 +1117,9 @@ class SettingsPage:
                 pygame.draw.rect(surface, (44, 46, 78), slider_r, border_radius=3)
                 fill_w = max(3, int(slider_r.width * s_ratio))
                 fill_col = ACCENT_CYAN if is_slider_drag else pet_cfg.color
-                pygame.draw.rect(surface, fill_col, (slider_r.left, slider_r.top, fill_w, slider_r.height), border_radius=3)
+                pygame.draw.rect(
+                    surface, fill_col, (slider_r.left, slider_r.top, fill_w, slider_r.height), border_radius=3
+                )
                 knob_x = slider_r.left + int(slider_r.width * s_ratio)
                 knob_r = 6 if s_hov else 5
                 pygame.draw.circle(surface, (245, 248, 255), (knob_x, slider_r.centery), knob_r)
@@ -1077,7 +1127,11 @@ class SettingsPage:
 
                 is_focused = self.focused_attr == spec.attr
                 inp_bg = (18, 20, 38) if is_focused else (32, 34, 58)
-                inp_bd = ACCENT_CYAN if is_focused else (PANEL_BORDER if not inp_r.collidepoint(mouse_pos) else (106, 114, 172))
+                inp_bd = (
+                    ACCENT_CYAN
+                    if is_focused
+                    else (PANEL_BORDER if not inp_r.collidepoint(mouse_pos) else (106, 114, 172))
+                )
                 pygame.draw.rect(surface, inp_bg, inp_r, border_radius=6)
                 pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=6)
 
@@ -1311,7 +1365,9 @@ class SettingsPage:
         rising = cur_vals >= self._eq_peaks
         self._eq_peaks = np.where(rising, cur_vals, self._eq_peaks)
         self._eq_peak_hold = np.where(rising, 0.22, np.maximum(0.0, self._eq_peak_hold - dt_c))
-        self._eq_peak_vel = np.where(rising, 0.0, np.where(self._eq_peak_hold <= 0.0, self._eq_peak_vel + 1.85 * dt_c, 0.0))
+        self._eq_peak_vel = np.where(
+            rising, 0.0, np.where(self._eq_peak_hold <= 0.0, self._eq_peak_vel + 1.85 * dt_c, 0.0)
+        )
         self._eq_peaks = np.maximum(cur_vals, self._eq_peaks - self._eq_peak_vel * dt_c)
 
         # Build wave points & draw translucent wave glow behind the bars
@@ -1349,7 +1405,7 @@ class SettingsPage:
         if len(wave_pts) >= 2:
             wave_layer = pygame.Surface(plot.size, pygame.SRCALPHA)
             rel_pts = [(px - plot.left, py - plot.top) for px, py in wave_pts]
-            poly_pts = [(rel_pts[0][0], plot.height - 1)] + rel_pts + [(rel_pts[-1][0], plot.height - 1)]
+            poly_pts = [(rel_pts[0][0], plot.height - 1), *rel_pts, (rel_pts[-1][0], plot.height - 1)]
             pygame.draw.polygon(wave_layer, (*cfg.color, 36), poly_pts)
             surface.blit(wave_layer, plot.topleft)
 
@@ -1378,12 +1434,9 @@ class SettingsPage:
             pygame.draw.aalines(surface, glow_col, False, in_band_pts)
 
         # Draw draggable Freq min & Freq max vertical cursors + handle grips
-        for mode_name, cx, hz_val in (("min", x_min, cfg.freq_min), ("max", x_max, cfg.freq_max)):
+        for mode_name, cx, _hz_val in (("min", x_min, cfg.freq_min), ("max", x_max, cfg.freq_max)):
             is_drag = self._dragging_eq_mode == mode_name
-            is_hov = (
-                self._eq_plot_rect.inflate(12, 22).collidepoint(mouse_pos)
-                and abs(mouse_pos[0] - cx) <= 12
-            )
+            is_hov = self._eq_plot_rect.inflate(12, 22).collidepoint(mouse_pos) and abs(mouse_pos[0] - cx) <= 12
             col = ACCENT_CYAN if (is_drag or is_hov) else cfg.color
             line_w = 3 if (is_drag or is_hov) else 2
             pygame.draw.line(surface, col, (cx, plot.top - 1), (cx, plot.bottom + 1), line_w)

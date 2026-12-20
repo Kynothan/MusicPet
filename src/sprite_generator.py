@@ -12,6 +12,8 @@ Each spritesheet contains 6 horizontal frames (192x32 RGBA):
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
+
 from PIL import Image
 
 FRAME_SIZE = 32
@@ -26,7 +28,7 @@ class PixelCanvas:
         self.width = width
         self.height = height
         self.img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        self.px = self.img.load()
+        self.px: Any = self.img.load()
 
     def dot(self, x: int, y: int, color: tuple[int, int, int, int]) -> None:
         if 0 <= x < self.width and 0 <= y < self.height:
@@ -57,7 +59,7 @@ class PixelCanvas:
     def outline(self, color: tuple[int, int, int, int] = (28, 22, 38, 255)) -> None:
         """Add a crisp 1px dark outline around non-transparent pixels."""
         src = self.img.copy()
-        spx = src.load()
+        spx: Any = src.load()
         for y in range(self.height):
             for x in range(self.width):
                 if spx[x, y][3] == 0:
@@ -139,7 +141,7 @@ def _draw_neko_frame(state: str) -> Image.Image:
 
         # Paws / Arms
         if state == "groove_left":
-            c.rect(7 + dx, 17 + dy, 3, 4, fur)   # left paw up!
+            c.rect(7 + dx, 17 + dy, 3, 4, fur)  # left paw up!
             c.rect(21 + dx, 22 + dy, 3, 3, fur_shade)
         elif state == "groove_right":
             c.rect(8 + dx, 22 + dy, 3, 3, fur_shade)
@@ -253,7 +255,11 @@ def _draw_robo_frame(state: str) -> Image.Image:
     # Antenna
     ant_x = 15 + dx + (-1 if state == "groove_left" else (1 if state == "groove_right" else 0))
     c.rect(15 + dx, 5 + dy, 2, 4, metal)
-    orb_col = led_gold if state == "hype" else (led_pink if state == "groove_right" else (metal if state == "sleep" else led_cyan))
+    orb_col = (
+        led_gold
+        if state == "hype"
+        else (led_pink if state == "groove_right" else (metal if state == "sleep" else led_cyan))
+    )
     c.rect(ant_x, 3 + dy, 3, 3, orb_col)
     if state != "sleep":
         c.dot(ant_x, 3 + dy, (255, 255, 255, 255))
@@ -306,8 +312,8 @@ def _draw_robo_frame(state: str) -> Image.Image:
     elif state == "hype":
         # Full neon rainbow equalizer across visor!
         cols = (led_cyan, led_green, led_gold, led_pink, led_cyan, led_green)
-        heights = (5, 3, 6, 4, 6, 5)
-        for i, (col, h) in enumerate(zip(cols, heights)):
+        hype_heights = (5, 3, 6, 4, 6, 5)
+        for i, (col, h) in enumerate(zip(cols, hype_heights, strict=True)):
             c.rect(10 + dx + i * 2, 17 + dy - h, 1, h, col)
 
     # Torso (boombox speaker chest)

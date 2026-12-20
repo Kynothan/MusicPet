@@ -1,0 +1,42 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["src", "build", "tests"]
+exclude = [
+    ".venv",
+    ".venv-build",
+    "dist",
+    "build/work",
+    "build/musicpet.spec",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = [
+    "E501",    # Long lines tolerated in pixel-art data (mascots_pack.py) and UI layouts
+    "RUF001",  # Intentional French / UI typographic symbols (×, −, •)
+    "RUF002",
+    "RUF003",
+    "UP006",   # Existing codebase uses typing.List/Dict/Tuple alongside future annotations
+    "UP007",   # Existing codebase uses Optional[X]
+    "UP035",   # Keep typing imports consistent across modules
+    "UP045",   # Keep Optional[X] style consistent without noisy churn
+    "RUF012",  # ctypes _fields_ and comtypes _methods_ require mutable class lists
+    "RUF046",  # int(round(...)) kept defensive for numpy float64 / Python float interop
+    "SIM105",  # Explicit try/except kept ready for Phase 2 structured logging
+]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402"]  # Fast-path Win32 IPC intentionally runs before `import pygame`
+
+[tool.mypy]
+python_version = "3.12"
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true
+check_untyped_defs = true
+exclude = '(^\.venv|^dist|^build/work)'
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --tb=short"

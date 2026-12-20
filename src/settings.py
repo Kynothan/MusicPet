@@ -13,12 +13,12 @@ from .i18n import t as _tr
 FRAME_RATE_OPTIONS: Tuple[int, ...] = (30, 60, 90, 120, 144, 240)
 
 PET_COLORS: Tuple[Tuple[int, int, int], ...] = (
-    (255, 98, 190),   # Pink (Bass)
-    (255, 216, 92),   # Gold (Mid)
+    (255, 98, 190),  # Pink (Bass)
+    (255, 216, 92),  # Gold (Mid)
     (104, 248, 174),  # Mint (High)
-    (76, 238, 250),   # Cyan
+    (76, 238, 250),  # Cyan
     (176, 138, 255),  # Lavender
-    (255, 148, 86),   # Coral/Orange
+    (255, 148, 86),  # Coral/Orange
 )
 
 DEFAULT_MASCOT_ORDER: Tuple[str, ...] = (
@@ -105,38 +105,38 @@ class PetConfig:
     # Per-pet audio source (used when AppSettings.audio_mode == "per_pet")
     # source_kind: "global" | "window" | "device" | "demo"
     source_kind: str = "global"
-    source_id: str = ""               # exe name (e.g. "discord.exe") or device name
-    source_label: str = ""            # human-readable label shown in UI
+    source_id: str = ""  # exe name (e.g. "discord.exe") or device name
+    source_label: str = ""  # human-readable label shown in UI
 
     # Frequency band (Hz)
     freq_min: float = 20.0
     freq_max: float = 165.0
 
     # Audio & envelope settings
-    sensitivity: float = 1.0          # 0.1 ~ 10.0x
-    threshold: float = 0.08           # 0.0 ~ 0.95
-    attack_ms: float = 26.0           # 1 ~ 2000 ms
-    release_ms: float = 125.0         # 1 ~ 5000 ms
-    peak_threshold: float = 0.15      # 0.0 ~ 1.0
-    min_peak_gap_ms: float = 165.0    # 20 ~ 2000 ms
-    timing_offset_ms: float = 0.0     # -500 ~ 500 ms
+    sensitivity: float = 1.0  # 0.1 ~ 10.0x
+    threshold: float = 0.08  # 0.0 ~ 0.95
+    attack_ms: float = 26.0  # 1 ~ 2000 ms
+    release_ms: float = 125.0  # 1 ~ 5000 ms
+    peak_threshold: float = 0.15  # 0.0 ~ 1.0
+    min_peak_gap_ms: float = 165.0  # 20 ~ 2000 ms
+    timing_offset_ms: float = 0.0  # -500 ~ 500 ms
 
     # Spring & squash physics
-    squash_amount: float = 38.0       # 0 ~ 60 %
-    horizontal_link: float = 75.0     # 0 ~ 150 %
-    spring_freq: float = 4.2          # 1 ~ 12 Hz
-    spring_damping: float = 13.5      # 1 ~ 40
-    dance_speed: float = 1.0          # 0.3 ~ 1.5x overall dance tempo & energy
+    squash_amount: float = 38.0  # 0 ~ 60 %
+    horizontal_link: float = 75.0  # 0 ~ 150 %
+    spring_freq: float = 4.2  # 1 ~ 12 Hz
+    spring_damping: float = 13.5  # 1 ~ 40
+    dance_speed: float = 1.0  # 0.3 ~ 1.5x overall dance tempo & energy
 
     # Visual size, opacity & free drag positions (stage relative + independent Bureau screen coords)
-    image_size: int = 152             # 64 ~ 1024 px
-    opacity: float = 100.0            # 6 ~ 100 %
-    flip_x: bool = False              # Horizontal mirror flip
-    allow_spin: bool = True           # Allow 360-degree spin-jumps on big drops / pokes
-    pos_x_rel: float = 0.5            # 0.05 ~ 0.95 (Stage mode)
-    pos_y_rel: float = 0.84           # 0.25 ~ 0.96 (Stage mode)
-    bureau_x: Optional[int] = None    # Independent desktop X coordinate (Mode Bureau)
-    bureau_y: Optional[int] = None    # Independent desktop Y coordinate (Mode Bureau)
+    image_size: int = 152  # 64 ~ 1024 px
+    opacity: float = 100.0  # 6 ~ 100 %
+    flip_x: bool = False  # Horizontal mirror flip
+    allow_spin: bool = True  # Allow 360-degree spin-jumps on big drops / pokes
+    pos_x_rel: float = 0.5  # 0.05 ~ 0.95 (Stage mode)
+    pos_y_rel: float = 0.84  # 0.25 ~ 0.96 (Stage mode)
+    bureau_x: Optional[int] = None  # Independent desktop X coordinate (Mode Bureau)
+    bureau_y: Optional[int] = None  # Independent desktop Y coordinate (Mode Bureau)
 
     def sanitize(self) -> None:
         if self.mascot_key in LEGACY_MASCOT_KEY_MAP:
@@ -228,8 +228,8 @@ class AppSettings:
     obs_visible_bureau: bool = True
     start_in_bureau: bool = False
     auto_check_updates: bool = True
-    audio_mode: str = "global"        # "global" (1 shared source) | "per_pet" (source per pet)
-    global_device_name: str = ""      # Saved WASAPI device name for Global mode
+    audio_mode: str = "global"  # "global" (1 shared source) | "per_pet" (source per pet)
+    global_device_name: str = ""  # Saved WASAPI device name for Global mode
     stage_width: int = 820
     stage_height: int = 668
     stage_x: Optional[int] = None
@@ -357,7 +357,7 @@ class AppSettings:
             pass
 
     @classmethod
-    def load(cls, path: Path) -> "AppSettings":
+    def load(cls, path: Path) -> AppSettings:
         if not path.exists():
             return cls()
         try:
@@ -383,9 +383,7 @@ class AppSettings:
                         for e in rp.get("sprites", [])
                         if isinstance(e, dict)
                     ]
-                    saved_pet_dicts = [
-                        dict(p) for p in rp.get("pets", []) if isinstance(p, dict)
-                    ]
+                    saved_pet_dicts = [dict(p) for p in rp.get("pets", []) if isinstance(p, dict)]
                     saved_num = int(rp.get("num_pets", len(saved_pet_dicts) or len(ents)))
                     presets.append(
                         SpritePreset(

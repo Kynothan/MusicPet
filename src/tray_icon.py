@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import ctypes
-from ctypes import wintypes
 import sys
+from ctypes import wintypes
 from typing import Callable, Dict, List, Optional
 
 import numpy as np
@@ -331,9 +331,7 @@ class SystemTrayIcon:
         self._added: bool = False
         self._events: List[str] = []
         self._wndproc_ref = WNDPROC(self._wndproc) if IS_WIN32 else None
-        self._taskbar_created_msg: int = (
-            int(_user32.RegisterWindowMessageW("TaskbarCreated")) if IS_WIN32 else 0
-        )
+        self._taskbar_created_msg: int = int(_user32.RegisterWindowMessageW("TaskbarCreated")) if IS_WIN32 else 0
 
         if IS_WIN32:
             self._init_win32(icon_surface)
@@ -349,9 +347,7 @@ class SystemTrayIcon:
         if not atom and ctypes.get_last_error() != 1410:
             return
 
-        hwnd = _user32.CreateWindowExW(
-            0, self.CLASS_NAME, "MusicPetTray", 0, 0, 0, 0, 0, None, None, hinst, None
-        )
+        hwnd = _user32.CreateWindowExW(0, self.CLASS_NAME, "MusicPetTray", 0, 0, 0, 0, 0, None, None, hinst, None)
         if not hwnd:
             return
         self._hwnd = int(hwnd)
@@ -426,9 +422,7 @@ class SystemTrayIcon:
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_RECENTER, t("tray_recenter"))
             _user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
             upd_label = (
-                t("tray_update_avail", ver=update_ver)
-                if update_ver
-                else t("tray_check_updates", ver=APP_VERSION)
+                t("tray_update_avail", ver=update_ver) if update_ver else t("tray_check_updates", ver=APP_VERSION)
             )
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_UPDATE, upd_label)
             _user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
