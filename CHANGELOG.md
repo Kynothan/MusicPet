@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+### Added
+- **Modale "Nouveautés / What's New"** (`src/whats_new.py`) affichant automatiquement le `CHANGELOG.md` (scrollable, multi-versions manquées, traductions FR/EN) après chaque mise à jour de MusicPet, et ré-ouvrable à tout moment en cliquant sur le badge de version dans les Réglages.
+- Packaging de `CHANGELOG.md` dans `build/musicpet.spec` + `get_changelog_path()` (`src/paths.py`) et persistance `last_seen_version` dans `settings.json`.
+
 ## [1.0.14] - 2026-12-20
 
 ### Added

@@ -27,6 +27,7 @@ datas = [
     (str(ROOT / "assets" / "sprites"), "assets/sprites"),
     (str(ROOT / "assets" / "i18n"), "assets/i18n"),
     (str(ICON_PATH), "assets"),
+    (str(ROOT / "CHANGELOG.md"), "."),
 ]
 
 excludes = [

@@ -325,3 +325,4 @@ def draw_stage(app: Any, audio: AudioFrame) -> None:
 
     app._draw_dropdown_if_open(mouse_pos)
     app._draw_gallery_if_open(mouse_pos)
+    app.whats_new.draw(app.screen, app.fonts, mouse_pos)

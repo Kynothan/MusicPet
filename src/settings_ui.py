@@ -250,6 +250,7 @@ class SettingsPage:
         self._btn_back = Button(pygame.Rect(0, 0, 10, 10), t("btn_back_stage"), active=True)
         self._btn_update = Button(pygame.Rect(0, 0, 10, 10), t("btn_update_check"))
         self._btn_help = Button(pygame.Rect(0, 0, 10, 10), "?")
+        self._ver_rect = pygame.Rect(0, 0, 0, 0)
         self.info_open: bool = False
         self._info_panel_rect = pygame.Rect(0, 0, 0, 0)
         self._info_close_rect = pygame.Rect(0, 0, 0, 0)
@@ -535,6 +536,9 @@ class SettingsPage:
         if self._btn_help.hit(pos):
             self.info_open = True
             return True
+        if self._ver_rect.width > 0 and self._ver_rect.collidepoint(pos) and "on_open_whats_new" in callbacks:
+            callbacks["on_open_whats_new"]()
+            return True
         if self._btn_update.hit(pos) and "on_update_action" in callbacks:
             callbacks["on_update_action"]()
             return True
@@ -705,9 +709,16 @@ class SettingsPage:
 
         hdr = f_title.render(t("settings_title"), True, TEXT_MAIN)
         surface.blit(hdr, (24, 16))
-        ver_surf = f_sm.render(f"v{APP_VERSION}", True, TEXT_MUTED)
+        ver_text = f"v{APP_VERSION}"
         ver_x = 24 + hdr.get_width() + 8
-        surface.blit(ver_surf, (ver_x, 23))
+        ver_w = f_sm.size(ver_text)[0] + 12
+        self._ver_rect = pygame.Rect(ver_x - 4, 20, ver_w, 22)
+        ver_hov = self._ver_rect.collidepoint(mouse_pos)
+        if ver_hov:
+            pygame.draw.rect(surface, (40, 44, 76), self._ver_rect, border_radius=7)
+            pygame.draw.rect(surface, ACCENT_CYAN, self._ver_rect, width=1, border_radius=7)
+        ver_surf = f_sm.render(ver_text, True, ACCENT_CYAN if ver_hov else TEXT_MUTED)
+        surface.blit(ver_surf, ver_surf.get_rect(center=self._ver_rect.center))
 
         self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), t("btn_back_stage"), active=True)
         self._btn_back.draw(surface, f_bold, mouse_pos)
@@ -760,7 +771,7 @@ class SettingsPage:
 
         sup_label = t("btn_support")
         sup_w = f_sm_b.size(sup_label)[0] + 26
-        sup_x = ver_x + ver_surf.get_width() + 14
+        sup_x = self._ver_rect.right + 10
         if sup_x + sup_w <= self._btn_help.rect.left - 8:
             self._btn_support = Button(pygame.Rect(sup_x, 16, sup_w, 30), sup_label, active=True, accent=(255, 94, 91))
             self._btn_support.draw(surface, f_sm_b, mouse_pos)
@@ -1006,6 +1017,8 @@ class SettingsPage:
     def _resolve_hovered_tip(self, mouse_pos: Tuple[int, int], meter_hov: bool) -> Optional[str]:
         if meter_hov:
             return t("tip_meter_drag")
+        if self._ver_rect.width > 0 and self._ver_rect.collidepoint(mouse_pos):
+            return t("tip_whats_new")
         btn_tips = (
             (self._btn_source_pet, "tip_source_pet"),
             (self._btn_mirror, "tip_mirror"),

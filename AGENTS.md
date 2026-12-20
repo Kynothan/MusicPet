@@ -44,6 +44,7 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   ├── i18n.py                  # Chargeur i18n (t(), set_language())
 │   ├── paths.py                 # Résolution de chemins compatible dev & PyInstaller frozen
 │   ├── updater.py               # Auto-updater GitHub Releases (vérification SHA-256 + Inno Setup)
+│   ├── whats_new.py             # Parseur CHANGELOG.md & modale scrollable "What's New" après MAJ
 │   └── version.py               # APP_NAME, APP_VERSION, APP_MUTEX_NAME, APP_USER_MODEL_ID
 ├── build/
 │   ├── build.ps1                # Script de build local complet (.venv-build + PyInstaller + Inno Setup)
@@ -74,7 +75,7 @@ python main.py --smoke-test
 python -c "import json; fr=json.load(open('assets/i18n/fr.json', encoding='utf-8')); en=json.load(open('assets/i18n/en.json', encoding='utf-8')); assert set(fr)==set(en); print('i18n OK:', len(fr))"
 
 # Vérifier que CHANGELOG.md est valide et à jour
-python build/check_changelog.py --release-version 1.0.13
+python build/check_changelog.py --release-version 1.0.14
 
 # Lint, format, types, tests unitaires et audit CVE
 ruff check .
@@ -93,7 +94,8 @@ python -m pip_audit -r requirements-lock.txt
 ## 4. Conventions de code
 - **Dépendances** : éviter d'ajouter de nouvelles dépendances externes ; privilégier `ctypes` / `comtypes` / stdlib ou les libs déjà dans `requirements.txt`.
 - **Fast-path mono-instance** : `src/win_ipc.py` doit rester **100 % stdlib** (aucun import `pygame`, `numpy`, `PIL`, `comtypes`, `pycaw`) car il s'exécute en tête de `main.py` avant les imports lourds pour relayer instantanément les clics Jump List (`--action <...>`) à l'instance active.
-- **Chemins frozen-safe** : toujours passer par `src/paths.py` (`get_assets_dir()`, `get_settings_path()`, `is_frozen()`). En mode `.exe`, les assets sont en lecture seule dans `sys._MEIPASS` et les données utilisateur vont dans `%APPDATA%\MusicPet` (et caches locaux dans `%LOCALAPPDATA%\MusicPet`).
+- **Chemins frozen-safe** : toujours passer par `src/paths.py` (`get_assets_dir()`, `get_changelog_path()`, `get_settings_path()`, `is_frozen()`). En mode `.exe`, les assets et `CHANGELOG.md` (embarqué par `build/musicpet.spec`) sont en lecture seule dans `sys._MEIPASS` et les données utilisateur vont dans `%APPDATA%\MusicPet` (et logs/caches locaux dans `%LOCALAPPDATA%\MusicPet`).
+- **Modale "What's New" (`src/whats_new.py`)** : `CHANGELOG.md` est parsé directement dans l'application pour afficher les nouveautés après chaque mise à jour (`settings.last_seen_version < APP_VERSION`, ignoré lors d'une première installation fraîche) et au clic sur le badge de version dans les Réglages. Toujours rédiger les puces `CHANGELOG.md` de façon claire, lisible et orientée utilisateur, en respectant strictement la syntaxe Keep a Changelog (`## [X.Y.Z] - YYYY-MM-DD`, `### Added|Changed|Fixed|Security & CI/CD|Removed`, `- ...`).
 - **i18n obligatoire** : toute nouvelle chaîne visible par l'utilisateur doit passer par `t("cle")` et être ajoutée dans `assets/i18n/fr.json` **et** `assets/i18n/en.json` avec exactement les mêmes clés.
 - **Fluidité du rendu** : ne jamais bloquer la boucle Pygame (60–240 fps) avec du réseau, des appels COM lents (`ICustomDestinationList.CommitList`) ou des téléchargements — exécuter ces opérations dans un thread daemon dédié.
 - **Compatibilité packaging** : `build/musicpet.spec` exclut `tkinter` ; utiliser les API natives Win32 (ex. `open_image_file_dialog_win32`) et vérifier si un nouveau module dynamique nécessite un ajout dans `hiddenimports`.
@@ -124,9 +126,10 @@ python -m pip_audit -r requirements-lock.txt
   - `chore:` maintenance, release (`chore(release): vX.Y.Z`)
   - `test:` ajout/modification de tests
   - Utiliser `!` après le type/scope (ex. `feat!: ...`) et un footer `BREAKING CHANGE:` en cas de changement cassant.
-- **Mise à jour obligatoire de `CHANGELOG.md`** :
-  - À **chaque nouvelle feature** (ou correction/changement notable), ajouter une entrée concise dans `CHANGELOG.md` sous `## [Unreleased]` (`Added`, `Changed`, `Fixed`, `Removed`).
-  - Lors d'une release, déplacer le contenu de `## [Unreleased]` sous une nouvelle section `## [X.Y.Z] - YYYY-MM-DD` et mettre à jour les liens de comparaison en bas du fichier.
+- **Mise à jour obligatoire de `CHANGELOG.md` (alimente aussi la modale "What's New")** :
+  - À **chaque nouvelle feature** (ou correction/changement notable), ajouter une entrée concise et compréhensible pour l'utilisateur dans `CHANGELOG.md` sous `## [Unreleased]` (`Added`, `Changed`, `Fixed`, `Security & CI/CD`, `Removed`).
+  - Lors d'une release, déplacer le contenu de `## [Unreleased]` sous une nouvelle section `## [X.Y.Z] - YYYY-MM-DD` et mettre à jour les liens de comparaison en bas du fichier — cette section est directement affichée dans la modale **What's New** lors de la mise à jour vers `vX.Y.Z`.
+  - Conserver `CHANGELOG.md` dans `datas` de `build/musicpet.spec` pour qu'il soit disponible hors ligne dans `MusicPet.exe`.
 - **Site web** : tout push sur `main` redéploie automatiquement `docs/` via `.github/workflows/pages.yml`.
 - **Procédure de release** :
   1. Faire `git fetch origin --tags` et `git rebase origin/main`.

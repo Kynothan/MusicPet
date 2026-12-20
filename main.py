@@ -20,7 +20,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from src.version import APP_KOFI_URL, APP_MUTEX_NAME, APP_USER_MODEL_ID
+from src.version import APP_KOFI_URL, APP_MUTEX_NAME, APP_URL, APP_USER_MODEL_ID, APP_VERSION
 from src.win_ipc import (
     SingleInstanceIpcServer,
     acquire_single_instance_mutex,
@@ -74,6 +74,7 @@ from src.ui import (
     StageBackground,
 )
 from src.updater import AutoUpdater
+from src.whats_new import WhatsNewModal, should_show_whats_new
 from src.win_overlay import (
     GlobalHotkeyPoller,
     bring_stage_to_front,
@@ -138,8 +139,16 @@ class MusicPetApp:
         self.updater = AutoUpdater()
 
         # Load persistent settings, then apply saved UI language
+        settings_existed = self.settings_path.exists()
         self.settings = AppSettings.load(self.settings_path)
         set_language(self.settings.language)
+        self.whats_new = WhatsNewModal()
+        self._whats_new_prev_version: str = self.settings.last_seen_version
+        self._pending_whats_new: bool = False
+        if not settings_existed:
+            self.settings.last_seen_version = APP_VERSION
+        elif should_show_whats_new(APP_VERSION, self.settings.last_seen_version, settings_existed=True):
+            self._pending_whats_new = True
         pygame.display.set_caption(t("app_caption"))
         scr_w, scr_h = get_screen_size()
         self.stage_size: Tuple[int, int] = (
@@ -283,6 +292,37 @@ class MusicPetApp:
 
         # Populate Windows Taskbar / Start Menu Jump List with current state
         self._sync_jump_list(force=True)
+        self._maybe_open_pending_whats_new()
+
+    def _maybe_open_pending_whats_new(self) -> None:
+        if not self._pending_whats_new or self.transparent_mode or self.obs_mode:
+            return
+        self._pending_whats_new = False
+        opened = self.whats_new.open(
+            current_version=APP_VERSION,
+            last_seen_version=self._whats_new_prev_version,
+            max_sections=4,
+        )
+        if not opened:
+            self.settings.last_seen_version = APP_VERSION
+            self._save_settings()
+
+    def _open_whats_new_manual(self) -> None:
+        self.dropdown.close()
+        self.gallery.close()
+        self.whats_new.open(current_version=APP_VERSION, last_seen_version="", max_sections=6)
+
+    def _on_close_whats_new(self) -> None:
+        if self.settings.last_seen_version != APP_VERSION:
+            self.settings.last_seen_version = APP_VERSION
+            self._save_settings()
+
+    def _open_releases_page(self) -> None:
+        url = f"{APP_URL}/releases"
+        try:
+            webbrowser.open(url)
+        except Exception:
+            logger.warning("Failed to open releases URL %s", url, exc_info=True)
 
     def _shell_menu_state(self) -> Dict[str, Any]:
         audio = getattr(self, "audio", None)
@@ -939,6 +979,7 @@ class MusicPetApp:
             "on_toggle_start_bureau": self.toggle_start_in_bureau,
             "on_toggle_effects": self.toggle_visual_effects,
             "on_update_action": self._trigger_update_action,
+            "on_open_whats_new": self._open_whats_new_manual,
             "on_open_support": self._open_support_page,
             "on_select_pet": self._select_pet,
             "on_open_gallery": self.gallery.open,
@@ -1133,7 +1174,14 @@ class MusicPetApp:
         return True
 
     def _handle_modal_or_settings_event(self, event: pygame.event.Event) -> bool:
-        """Route DROPFILE, Gallery modal, Audio Source modal, and Settings page events."""
+        """Route What's New modal, DROPFILE, Gallery modal, Audio Source modal, and Settings page events."""
+        if self.whats_new.is_open:
+            return self.whats_new.handle_event(
+                event,
+                on_close=self._on_close_whats_new,
+                on_open_releases=self._open_releases_page,
+            )
+
         if event.type == pygame.DROPFILE:
             dropped = Path(event.file)
             if dropped.suffix.lower() in SUPPORTED_IMAGE_EXTS:
@@ -1465,6 +1513,7 @@ class MusicPetApp:
                 if not self.running:
                     break
                 self._sync_jump_list()
+                self._maybe_open_pending_whats_new()
 
                 # Periodically auto-reattach per-pet window captures if a target app opens/restarts
                 if self.settings.audio_mode == "per_pet" and not self.audio.demo_mode:
@@ -1509,6 +1558,7 @@ class MusicPetApp:
                     )
                     self._draw_dropdown_if_open(pygame.mouse.get_pos())
                     self._draw_gallery_if_open(pygame.mouse.get_pos())
+                    self.whats_new.draw(self.screen, self.fonts, pygame.mouse.get_pos())
                     pygame.display.flip()
                 else:
                     self._draw_stage(audio_frame)

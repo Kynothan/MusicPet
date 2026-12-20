@@ -34,6 +34,11 @@ def get_assets_dir() -> Path:
     return get_resource_dir() / "assets"
 
 
+def get_changelog_path() -> Path:
+    """Return the path to the bundled `CHANGELOG.md` (repo root in dev, `_MEIPASS` when frozen)."""
+    return get_resource_dir() / "CHANGELOG.md"
+
+
 def get_user_data_dir() -> Path:
     """Return the writable directory for persistent user configuration."""
     if is_frozen():
