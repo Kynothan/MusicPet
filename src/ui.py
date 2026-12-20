@@ -457,6 +457,7 @@ class MascotGallery:
         self.preset_rects: List[Tuple[pygame.Rect, int]] = []
         self._btn_save_preset = Button(pygame.Rect(0, 0, 10, 10), t("gallery_btn_save"), active=True, accent=(44, 128, 152))
         self._thumb_cache: Dict[Tuple[str, str, int], pygame.Surface] = {}
+        self._close_rect = pygame.Rect(0, 0, 0, 0)
 
     def open(self) -> None:
         self.is_open = True
@@ -510,11 +511,28 @@ class MascotGallery:
         pygame.draw.rect(surface, (24, 25, 46), self.panel_rect, border_radius=16)
         pygame.draw.rect(surface, band_color, self.panel_rect, width=2, border_radius=16)
 
+        # Close cross (top-right of the panel)
+        self._close_rect = pygame.Rect(self.panel_rect.right - 40, self.panel_rect.top + 10, 28, 28)
+        close_hover = self._close_rect.collidepoint(mouse_pos)
+        pygame.draw.rect(
+            surface, (96, 42, 62) if close_hover else (38, 40, 68), self._close_rect, border_radius=8
+        )
+        pygame.draw.rect(
+            surface,
+            (255, 128, 152) if close_hover else PANEL_BORDER,
+            self._close_rect,
+            width=1,
+            border_radius=8,
+        )
+        x_glyph = font_title.render("×", True, (255, 205, 216) if close_hover else TEXT_MAIN)
+        surface.blit(x_glyph, x_glyph.get_rect(center=self._close_rect.center))
+
         total_count = len(characters) + len(custom_characters)
         hdr = font_title.render(t("gallery_hdr", count=total_count, band=band_label), True, TEXT_MAIN)
         surface.blit(hdr, (self.panel_rect.left + 16, self.panel_rect.top + 12))
         hint = font_small.render(t("gallery_hint"), True, TEXT_MUTED)
-        surface.blit(hint, (self.panel_rect.right - hint.get_width() - 16, self.panel_rect.top + 17))
+        hint_x = self.panel_rect.right - self._close_rect.width - 22 - hint.get_width()
+        surface.blit(hint, (max(self.panel_rect.left + 16, hint_x), self.panel_rect.top + 17))
 
         # Build full tile entries: built-in mascots + saved custom sprites + "+ Perso"
         entries: List[Tuple[str, Optional[SpriteCharacter], str, Optional[str]]] = [
@@ -665,6 +683,10 @@ class MascotGallery:
             return True
 
         if button != 1:
+            return True
+
+        if self._close_rect.collidepoint(pos):
+            self.close()
             return True
 
         if self._btn_save_preset.hit(pos):

@@ -1011,7 +1011,7 @@ class MusicPetApp:
 
             # Gallery modal takes priority on BOTH Stage and Settings pages!
             if self.gallery.is_open:
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_g):
                     self.gallery.close()
                 elif event.type == pygame.MOUSEWHEEL:
                     self.gallery.handle_scroll(event.y)
@@ -1029,6 +1029,13 @@ class MusicPetApp:
 
             # Settings page mode
             if self.in_settings_page and not self.transparent_mode:
+                if (
+                    event.type == pygame.KEYDOWN
+                    and event.key == pygame.K_g
+                    and self.settings_page.focused_attr is None
+                ):
+                    self.gallery.open()
+                    continue
                 self.settings_page.handle_event(event, self.settings, self.selected_pet_idx, self._settings_callbacks())
                 continue
 

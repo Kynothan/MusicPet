@@ -213,7 +213,7 @@ const I18N = {
     ],
     sceneRows: [
       [`<kbd>S</kbd>`, `Ouvrir / fermer la page <strong>Réglages</strong>`],
-      [`<kbd>G</kbd>`, `Ouvrir / fermer la <strong>Galerie (31 mascottes)</strong>`],
+      [`<kbd>G</kbd>`, `Ouvrir / fermer la <strong>Galerie (31 mascottes)</strong> (Scène ou Réglages)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Sélectionner le Pet 1 à 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Faire défiler les mascottes du pet sélectionné`],
       [`<kbd>R</kbd>`, `Tirer un groupe <strong>Aléatoire</strong>`],
@@ -438,7 +438,7 @@ const I18N = {
     ],
     sceneRows: [
       [`<kbd>S</kbd>`, `Open / close the <strong>Settings</strong> page`],
-      [`<kbd>G</kbd>`, `Open / close the <strong>Gallery (31 mascots)</strong>`],
+      [`<kbd>G</kbd>`, `Open / close the <strong>Gallery (31 mascots)</strong> (Stage or Settings)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Select Pet 1 to 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Cycle mascots for the selected pet`],
       [`<kbd>R</kbd>`, `Pick a <strong>Random</strong> group`],
