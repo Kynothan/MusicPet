@@ -6,11 +6,12 @@ import re
 from typing import Tuple
 
 APP_NAME = "MusicPet"
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 GITHUB_REPO = "Kynothan/MusicPet"
 APP_MUTEX_NAME = "MusicPet_SingleInstance_Mutex"
 APP_PUBLISHER = "Kynothan"
 APP_URL = f"https://github.com/{GITHUB_REPO}"
+APP_KOFI_URL = "https://ko-fi.com/kynothan"
 
 
 def parse_version(version_str: str) -> Tuple[int, ...]:

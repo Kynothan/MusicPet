@@ -188,6 +188,7 @@ const I18N = {
       [`<code>Bureau OBS</code>`, `ON / OFF`, `Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS.`],
       [`<code>Auto Bureau</code>`, `ON / OFF`, `Lance MusicPet directement en Mode Bureau transparent au prochain démarrage.`],
       [`<code>MAJ</code>`, `bouton`, `Vérifie et installe les mises à jour depuis GitHub Releases.`],
+      [`<code>♥ Soutenir</code>`, `bouton`, `Ouvre ko-fi.com/kynothan dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.`],
     ],
     buttonRows: [
       [`<code>Mascotte : …</code>`, `clic`, `Ouvre la Galerie pour choisir une autre mascotte pour ce pet.`],
@@ -412,6 +413,7 @@ const I18N = {
       [`<code>OBS Desktop</code>`, `ON / OFF`, `Makes each pet window visible in OBS Window Capture.`],
       [`<code>Start Desktop</code>`, `ON / OFF`, `Starts MusicPet directly in transparent Desktop mode on next launch.`],
       [`<code>Updates</code>`, `button`, `Checks for and installs updates from GitHub Releases.`],
+      [`<code>♥ Support</code>`, `button`, `Opens ko-fi.com/kynothan in your browser — MusicPet is 100% free, a coffee supports the team.`],
     ],
     buttonRows: [
       [`<code>Mascot: …</code>`, `click`, `Opens the Gallery to pick another mascot for this pet.`],

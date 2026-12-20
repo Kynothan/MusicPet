@@ -242,6 +242,9 @@ class SettingsPage:
         self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), t("label_topmost"))
         self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
         self._btn_start_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_start_bureau"))
+        self._btn_support = Button(
+            pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91)
+        )
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._lang_btns: List[Tuple[str, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
@@ -602,6 +605,11 @@ class SettingsPage:
                 callbacks["on_toggle_start_bureau"]()
                 return True
 
+            # Ko-fi support button (opens ko-fi.com/kynothan in the browser)
+            if self._btn_support.hit(pos) and "on_open_support" in callbacks:
+                callbacks["on_open_support"]()
+                return True
+
             # Pet selector tabs
             for idx, btn in self._pet_tabs:
                 if btn.hit(pos):
@@ -772,9 +780,9 @@ class SettingsPage:
         self._btn_fps.draw(surface, f_bold, mouse_pos)
         self._btn_reset.draw(surface, f_bold, mouse_pos)
 
-        # Row 2 inside global card: 4 evenly-spaced toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau)
+        # Row 2 inside global card: 4 toggles (Click-Through, Topmost, Bureau OBS, Auto Bureau) + Ko-fi support button
         g_gap = 8
-        g_btn_w = (g_card.width - 32 - g_gap * 3) // 4
+        g_btn_w = (g_card.width - 32 - g_gap * 4) // 5
         gx = g_card.left + 16
 
         self._btn_click_through = Button(
@@ -805,12 +813,22 @@ class SettingsPage:
         gx += g_btn_w + g_gap
 
         self._btn_start_bureau = Button(
-            pygame.Rect(gx, 104, g_card.right - 16 - gx, 28),
+            pygame.Rect(gx, 104, g_btn_w, 28),
             f"{t('label_start_bureau')} : {t('on') if settings.start_in_bureau else t('off')}",
             active=settings.start_in_bureau,
             accent=(112, 82, 220),
         )
         self._btn_start_bureau.draw(surface, f_sm_b, mouse_pos)
+        gx += g_btn_w + g_gap
+
+        # Ko-fi support button (coral accent, opens ko-fi.com/kynothan in the browser)
+        self._btn_support = Button(
+            pygame.Rect(gx, 104, g_card.right - 16 - gx, 28),
+            t("btn_support"),
+            active=True,
+            accent=(255, 94, 91),
+        )
+        self._btn_support.draw(surface, f_sm_b, mouse_pos)
 
         # ---- Pet Selector Tabs ----
         self._pet_tabs = []
@@ -964,6 +982,8 @@ class SettingsPage:
             hovered_tip = t("tip_reset_pet")
         elif self._btn_start_bureau.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_start_bureau")
+        elif self._btn_support.rect.collidepoint(mouse_pos):
+            hovered_tip = t("tip_support")
         elif self._btn_update.rect.collidepoint(mouse_pos):
             hovered_tip = t("tip_update_btn")
         else:

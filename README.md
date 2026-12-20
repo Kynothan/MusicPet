@@ -218,6 +218,7 @@ Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration 
 | **Topmost (`ON`/`OFF`)** | Maintient la fenêtre Scène au-dessus de toutes les autres applications (`P`). |
 | **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
 | **Mise à jour** | Vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
+| **♥ Soutenir** | Ouvre `ko-fi.com/kynothan` dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. |
 
 ### Réglages par pet
 
