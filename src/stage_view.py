@@ -10,14 +10,10 @@ import pygame
 from .audio_engine import AudioFrame, PetAudioSignal
 from .i18n import t
 from .settings import PetConfig, clamp
+from .themes import get_theme
 from .ui import (
-    ACCENT_CYAN,
-    ACCENT_PINK,
-    PANEL_BG,
-    PANEL_BORDER,
-    TEXT_MAIN,
-    TEXT_MUTED,
     Button,
+    draw_themed_rect,
     lerp_color,
     truncate_text,
 )
@@ -43,13 +39,14 @@ def layout_stage_buttons(app: Any) -> None:
     app.btn_source.rect = pygame.Rect(inner_x, dock_top + 16, inner_w - 42, 34)
 
     # Row 2: Pet selector tabs (1..6)
+    th = get_theme()
     n = max(1, len(app.settings.pets))
     gap = 8
     tab_w = (inner_w - gap * (n - 1)) // n
     app.pet_tab_buttons = []
     for i, cfg in enumerate(app.settings.pets):
         tx = inner_x + i * (tab_w + gap)
-        accent_bg = lerp_color((32, 34, 60), cfg.color, 0.36)
+        accent_bg = lerp_color(th.btn_bg, cfg.color, 0.36 if not th.is_light else 0.50)
         app.pet_tab_buttons.append(Button(pygame.Rect(tx, dock_top + 60, tab_w, 36), cfg.name, accent=accent_bg))
 
     # Row 3: < | Galerie | > | + Sprite Perso | Masquer
@@ -80,12 +77,20 @@ def draw_pet_badge(
     font_small_bold: pygame.font.Font,
 ) -> pygame.Rect:
     """Draw the compact floor badge (name/band + live energy meter) underneath a Stage pet."""
+    th = get_theme()
     bw = 112 if num_pets <= 4 else 94
     rect = pygame.Rect(cx - bw // 2, top_y, bw, 32)
-    bg = (34, 32, 58) if selected else (24, 24, 44)
-    border = cfg.color if selected else PANEL_BORDER
-    pygame.draw.rect(screen, bg, rect, border_radius=8)
-    pygame.draw.rect(screen, border, rect, width=2 if selected else 1, border_radius=8)
+    bg = th.badge_selected_bg if selected else th.badge_bg
+    border = cfg.color if selected else th.panel_border
+    draw_themed_rect(
+        screen,
+        rect,
+        bg,
+        border,
+        border_radius=8,
+        border_width=2 if selected else 1,
+        sunken=selected and th.retro_bevel,
+    )
 
     if audio_mode == "per_pet":
         short_src = cfg.source_label
@@ -95,15 +100,16 @@ def draw_pet_badge(
     else:
         hz_lbl = f"{cfg.name} ({int(cfg.freq_min)}-{int(cfg.freq_max)})"
 
+    sel_lbl_col = lerp_color(cfg.color, th.text_main, 0.35) if th.is_light else cfg.color
     lbl = font_small_bold.render(
         truncate_text(font_small_bold, hz_lbl, bw - 12),
         True,
-        cfg.color if selected else TEXT_MAIN,
+        sel_lbl_col if selected else th.text_main,
     )
     screen.blit(lbl, (rect.left + 6, rect.top + 3))
 
     bar_bg = pygame.Rect(rect.left + 6, rect.top + 21, rect.width - 12, 5)
-    pygame.draw.rect(screen, (42, 44, 72), bar_bg, border_radius=3)
+    pygame.draw.rect(screen, th.track_bg, bar_bg, border_radius=3)
     fill_w = max(0, int(bar_bg.width * clamp(sig.energy, 0.0, 1.0)))
     if fill_w > 0:
         pygame.draw.rect(screen, cfg.color, (bar_bg.left, bar_bg.top, fill_w, bar_bg.height), border_radius=3)
@@ -111,17 +117,40 @@ def draw_pet_badge(
 
 
 def _draw_stage_header(app: Any, audio: AudioFrame, max_flash: float, mouse_pos: Tuple[int, int]) -> None:
-    title = app.fonts["title"].render("MusicPet", True, TEXT_MAIN)
-    app.screen.blit(title, (24, 16))
-    dot_r = int(5 + max_flash * 4)
-    dot_col = lerp_color((70, 74, 112), ACCENT_PINK if audio.beat else ACCENT_CYAN, min(1.0, audio.volume + max_flash))
-    pygame.draw.circle(app.screen, dot_col, (128, 30), dot_r)
+    th = get_theme()
+    if th.retro_bevel:
+        # Classic Windows 95 beveled bar + navy titlebar strip across the top of the Stage window
+        w = app.stage_size[0]
+        bar = pygame.Rect(8, 8, w - 16, 44)
+        draw_themed_rect(app.screen, bar, th.panel_bg, th.panel_border, border_radius=0)
+        title_strip = pygame.Rect(bar.left + 4, bar.top + 4, 134, bar.height - 8)
+        pygame.draw.rect(app.screen, th.btn_active, title_strip)
+        title = app.fonts["title"].render("MusicPet", True, th.text_on_accent)
+        app.screen.blit(title, (title_strip.left + 10, 16))
+        dot_col = lerp_color(
+            (160, 180, 220), (255, 255, 0) if audio.beat else (0, 255, 255), min(1.0, audio.volume + max_flash)
+        )
+        pygame.draw.circle(app.screen, dot_col, (title_strip.right - 14, 30), int(5 + max_flash * 3))
+    else:
+        title = app.fonts["title"].render("MusicPet", True, th.text_main)
+        app.screen.blit(title, (24, 16))
+        dot_r = int(5 + max_flash * 4)
+        dot_col = lerp_color(
+            th.panel_border, th.accent_pink if audio.beat else th.accent_cyan, min(1.0, audio.volume + max_flash)
+        )
+        pygame.draw.circle(app.screen, dot_col, (128, 30), dot_r)
 
     bpm_text = t("bpm_format", bpm=int(round(audio.bpm))) if audio.bpm >= 30 else t("bpm_none")
     bpm_rect = pygame.Rect(app.btn_settings.rect.left - 84, 16, 76, 30)
-    pygame.draw.rect(app.screen, (28, 30, 54), bpm_rect, border_radius=9)
-    pygame.draw.rect(app.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9)
-    bpm_surf = app.fonts["bold"].render(bpm_text, True, ACCENT_CYAN if audio.bpm >= 30 else TEXT_MUTED)
+    draw_themed_rect(
+        app.screen,
+        bpm_rect,
+        th.input_bg if th.retro_bevel else th.panel_bg,
+        lerp_color(th.panel_border, th.accent_cyan, max_flash),
+        border_radius=9,
+        sunken=th.retro_bevel,
+    )
+    bpm_surf = app.fonts["bold"].render(bpm_text, True, th.accent_cyan if audio.bpm >= 30 else th.text_muted)
     app.screen.blit(bpm_surf, bpm_surf.get_rect(center=bpm_rect.center))
 
     if app._stage_update_visible():
@@ -161,6 +190,7 @@ def _draw_stage_header(app: Any, audio: AudioFrame, max_flash: float, mouse_pos:
 
 
 def _draw_stage_pets(app: Any, stage: pygame.Rect, audio: AudioFrame, mouse_pos: Tuple[int, int]) -> None:
+    th = get_theme()
     app.pet_rects = []
     app.badge_rects = []
     app.resize_handle_rect = None
@@ -186,9 +216,11 @@ def _draw_stage_pets(app: Any, stage: pygame.Rect, audio: AudioFrame, mouse_pos:
 
             if is_sel and (r.inflate(24, 24).collidepoint(mouse_pos) or app._resizing_pet_idx == i):
                 hr = pygame.Rect(r.right - 8, r.top - 8, 16, 16)
-                pygame.draw.rect(app.screen, (22, 24, 44), hr, border_radius=4)
-                pygame.draw.rect(app.screen, ACCENT_CYAN, hr, width=2, border_radius=4)
-                pygame.draw.line(app.screen, ACCENT_CYAN, (hr.left + 4, hr.bottom - 4), (hr.right - 4, hr.top + 4), 2)
+                pygame.draw.rect(app.screen, th.panel_bg, hr, border_radius=4)
+                pygame.draw.rect(app.screen, th.accent_cyan, hr, width=2, border_radius=4)
+                pygame.draw.line(
+                    app.screen, th.accent_cyan, (hr.left + 4, hr.bottom - 4), (hr.right - 4, hr.top + 4), 2
+                )
                 app.resize_handle_rect = hr
         else:
             ph = pygame.Rect(ax - 46, ay - 96, 92, 92)
@@ -197,7 +229,7 @@ def _draw_stage_pets(app: Any, stage: pygame.Rect, audio: AudioFrame, mouse_pos:
             pygame.draw.rect(ph_s, (*cfg.color, 20 if is_sel else 10), ph_s.get_rect(), border_radius=14)
             pygame.draw.rect(ph_s, (*cfg.color, 90 if is_sel else 45), ph_s.get_rect(), width=1, border_radius=14)
             app.screen.blit(ph_s, ph.topleft)
-            mt = app.fonts["small"].render(t("masked_label"), True, TEXT_MUTED)
+            mt = app.fonts["small"].render(t("masked_label"), True, th.text_muted)
             app.screen.blit(mt, mt.get_rect(center=ph.center))
 
         badge_y = min(stage.bottom - 26, ay + 12)
@@ -217,10 +249,10 @@ def _draw_stage_pets(app: Any, stage: pygame.Rect, audio: AudioFrame, mouse_pos:
 
 
 def _draw_stage_dock(app: Any, w: int, h: int, mouse_pos: Tuple[int, int]) -> None:
+    th = get_theme()
     dock_top = h - 224
     dock = pygame.Rect(20, dock_top, w - 40, 210)
-    pygame.draw.rect(app.screen, PANEL_BG, dock, border_radius=16)
-    pygame.draw.rect(app.screen, PANEL_BORDER, dock, width=1, border_radius=16)
+    draw_themed_rect(app.screen, dock, th.panel_bg, th.panel_border, border_radius=16)
 
     # Row 1: Source Audio + Refresh
     sel_cfg = app.settings.pets[app.selected_pet_idx]
@@ -240,14 +272,14 @@ def _draw_stage_dock(app: Any, w: int, h: int, mouse_pos: Tuple[int, int]) -> No
     app.btn_source.label = src_label
     app.btn_source.draw(app.screen, app.fonts["ui"], mouse_pos)
     cx_ch, cy_ch = app.btn_source.rect.right - 16, app.btn_source.rect.centery
-    pygame.draw.polygon(app.screen, TEXT_MUTED, [(cx_ch - 5, cy_ch - 2), (cx_ch + 5, cy_ch - 2), (cx_ch, cy_ch + 4)])
+    pygame.draw.polygon(app.screen, th.text_muted, [(cx_ch - 5, cy_ch - 2), (cx_ch + 5, cy_ch - 2), (cx_ch, cy_ch + 4)])
 
     app.btn_refresh.draw(app.screen, app.fonts["bold"], mouse_pos)
     rcx, rcy = app.btn_refresh.rect.center
     pygame.draw.arc(
-        app.screen, TEXT_MAIN, pygame.Rect(rcx - 7, rcy - 7, 14, 14), math.radians(35), math.radians(325), 2
+        app.screen, th.text_main, pygame.Rect(rcx - 7, rcy - 7, 14, 14), math.radians(35), math.radians(325), 2
     )
-    pygame.draw.polygon(app.screen, TEXT_MAIN, [(rcx + 4, rcy - 7), (rcx + 8, rcy - 3), (rcx + 2, rcy - 2)])
+    pygame.draw.polygon(app.screen, th.text_main, [(rcx + 4, rcy - 7), (rcx + 8, rcy - 3), (rcx + 2, rcy - 2)])
 
     # Row 2: Pet selector tabs
     for i, btn in enumerate(app.pet_tab_buttons):
@@ -255,6 +287,7 @@ def _draw_stage_dock(app: Any, w: int, h: int, mouse_pos: Tuple[int, int]) -> No
         char = app.animators[i].character
         cname = char.name if (cfg.visible and char is not None) else t("masked_label")
         btn.label = f"{cfg.name}: {cname}" if len(app.settings.pets) <= 3 else f"P{i + 1}: {cname}"
+        btn.accent = lerp_color(th.btn_bg, cfg.color, 0.36 if not th.is_light else 0.50)
         btn.active = i == app.selected_pet_idx
         btn.draw(app.screen, app.fonts["small_bold"] if btn.active else app.fonts["small"], mouse_pos)
         pygame.draw.circle(app.screen, cfg.color, (btn.rect.left + 10, btn.rect.centery), 4)
@@ -287,12 +320,12 @@ def _draw_stage_dock(app: Any, w: int, h: int, mouse_pos: Tuple[int, int]) -> No
         opacity=int(sel_cfg.opacity),
         fps=app.settings.frame_rate,
     )
-    info_surf = app.fonts["small"].render(truncate_text(app.fonts["small"], info_s, info_max_w), True, TEXT_MUTED)
+    info_surf = app.fonts["small"].render(truncate_text(app.fonts["small"], info_s, info_max_w), True, th.text_muted)
     app.screen.blit(info_surf, (info_x, app.btn_click_through.rect.top + 8))
 
     app.btn_random.draw(app.screen, app.fonts["small_bold"], mouse_pos)
 
-    tip = app.fonts["small"].render(t("stage_tip"), True, (122, 128, 164))
+    tip = app.fonts["small"].render(t("stage_tip"), True, th.text_subtle)
     app.screen.blit(tip, tip.get_rect(center=(w // 2, dock.bottom - 14)))
 
 
@@ -300,6 +333,7 @@ def draw_stage(app: Any, audio: AudioFrame) -> None:
     """Render the full Stage view: animated backdrop, header, pets, control dock, toast, and modals."""
     if app.screen.get_size() != app.stage_size:
         app._sync_stage_size()
+    th = get_theme()
     w, h = app.stage_size
     mouse_pos = pygame.mouse.get_pos()
     stage = app._stage_area_rect()
@@ -315,11 +349,11 @@ def draw_stage(app: Any, audio: AudioFrame) -> None:
     if app.toast_timer > 0.0 and app.toast_text:
         alpha = min(235, int(235 * min(1.0, app.toast_timer * 2.0)))
         msg = truncate_text(app.fonts["small"], app.toast_text, w - 120)
-        tw, th = app.fonts["small"].size(msg)
-        toast_surf = pygame.Surface((tw + 26, th + 10), pygame.SRCALPHA)
-        pygame.draw.rect(toast_surf, (18, 20, 40, alpha), toast_surf.get_rect(), border_radius=12)
-        pygame.draw.rect(toast_surf, (*ACCENT_CYAN, alpha), toast_surf.get_rect(), width=1, border_radius=12)
-        txt = app.fonts["small"].render(msg, True, TEXT_MAIN)
+        tw, th_px = app.fonts["small"].size(msg)
+        toast_surf = pygame.Surface((tw + 26, th_px + 10), pygame.SRCALPHA)
+        pygame.draw.rect(toast_surf, (*th.toast_bg, alpha), toast_surf.get_rect(), border_radius=12)
+        pygame.draw.rect(toast_surf, (*th.accent_cyan, alpha), toast_surf.get_rect(), width=1, border_radius=12)
+        txt = app.fonts["small"].render(msg, True, th.text_main)
         toast_surf.blit(txt, (13, 5))
         app.screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 56)))
 

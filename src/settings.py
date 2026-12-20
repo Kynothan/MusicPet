@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .i18n import t as _tr
 from .logging_setup import get_logger
+from .themes import DEFAULT_THEME_KEY, is_valid_theme
 
 logger = get_logger("settings")
 
@@ -225,6 +226,7 @@ class AppSettings:
     num_pets: int = 3
     frame_rate: int = 60
     language: str = "fr"
+    theme: str = DEFAULT_THEME_KEY
     always_on_top: bool = True
     click_through: bool = False
     show_visualizer: bool = True
@@ -247,6 +249,8 @@ class AppSettings:
         self.num_pets = int(clamp(self.num_pets, 1, 6))
         if self.language not in ("fr", "en"):
             self.language = "fr"
+        if not is_valid_theme(self.theme):
+            self.theme = DEFAULT_THEME_KEY
         if self.audio_mode not in ("global", "per_pet"):
             self.audio_mode = "global"
         self.start_in_bureau = bool(self.start_in_bureau)
@@ -405,6 +409,7 @@ class AppSettings:
                 num_pets=int(raw.get("num_pets", len(pets) or 3)),
                 frame_rate=int(raw.get("frame_rate", 60)),
                 language=str(raw.get("language", "fr")),
+                theme=str(raw.get("theme", DEFAULT_THEME_KEY)),
                 always_on_top=bool(raw.get("always_on_top", True)),
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),

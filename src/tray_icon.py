@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
-from typing import Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import numpy as np
 import pygame
 
 from .i18n import t
+from .themes import DEFAULT_THEME_KEY, THEME_ORDER, get_theme_by_key
 from .version import APP_VERSION
 from .win32_types import BITMAPINFO, BITMAPINFOHEADER, IS_WIN32, WNDCLASSEXW, WNDPROC
 
@@ -32,6 +33,7 @@ NIF_ICON = 0x00000002
 NIF_TIP = 0x00000004
 
 MF_STRING = 0x00000000
+MF_POPUP = 0x00000010
 MF_SEPARATOR = 0x00000800
 MF_CHECKED = 0x00000008
 MF_UNCHECKED = 0x00000000
@@ -55,6 +57,7 @@ CMD_QUIT = 1006
 CMD_UPDATE = 1007
 CMD_OPEN_SETTINGS = 1008
 CMD_TOGGLE_OBS = 1009
+CMD_THEME_BASE = 1100
 
 
 class _GUID(ctypes.Structure):
@@ -277,7 +280,7 @@ class SystemTrayIcon:
     def __init__(
         self,
         icon_surface: Optional[pygame.Surface],
-        state_provider: Callable[[], Dict[str, bool]],
+        state_provider: Callable[[], Dict[str, Any]],
     ) -> None:
         self._state_provider = state_provider
         self._hwnd: int = 0
@@ -342,6 +345,7 @@ class SystemTrayIcon:
         click_through = bool(st.get("click_through", False))
         obs_mode = bool(st.get("obs_mode", False))
         demo_mode = bool(st.get("demo_mode", False))
+        cur_theme = str(st.get("theme") or DEFAULT_THEME_KEY)
         update_ver = str(st.get("update_version") or "")
 
         hmenu = _user32.CreatePopupMenu()
@@ -375,6 +379,15 @@ class SystemTrayIcon:
                 t("tray_demo"),
             )
             _user32.AppendMenuW(hmenu, MF_STRING, CMD_RECENTER, t("tray_recenter"))
+
+            hsub_theme = _user32.CreatePopupMenu()
+            if hsub_theme:
+                for idx, t_key in enumerate(THEME_ORDER):
+                    th_item = get_theme_by_key(t_key)
+                    flags = MF_STRING | (MF_CHECKED if t_key == cur_theme else MF_UNCHECKED)
+                    _user32.AppendMenuW(hsub_theme, flags, CMD_THEME_BASE + idx, t(th_item.name_key))
+                _user32.AppendMenuW(hmenu, MF_POPUP, int(hsub_theme), t("tray_theme"))
+
             _user32.AppendMenuW(hmenu, MF_SEPARATOR, 0, None)
             upd_label = (
                 t("tray_update_avail", ver=update_ver) if update_ver else t("tray_check_updates", ver=APP_VERSION)
@@ -412,6 +425,8 @@ class SystemTrayIcon:
             }
             if cmd in cmd_map:
                 self._events.append(cmd_map[cmd])
+            elif CMD_THEME_BASE <= cmd < CMD_THEME_BASE + len(THEME_ORDER):
+                self._events.append(f"set_theme:{THEME_ORDER[cmd - CMD_THEME_BASE]}")
         finally:
             _user32.DestroyMenu(hmenu)
 

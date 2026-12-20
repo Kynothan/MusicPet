@@ -12,6 +12,7 @@ import pygame
 from .audio_engine import PetAudioSignal
 from .settings import PetConfig
 from .sprite_loader import SpriteCharacter
+from .themes import get_theme
 
 
 @dataclass
@@ -107,12 +108,16 @@ class PetAnimator:
         self.beat_flash: float = 0.0
 
     def _palette(self, base_col: Tuple[int, int, int]) -> List[Tuple[int, int, int]]:
-        return [
-            base_col,
-            _mix(base_col, (255, 255, 255), 0.35),
-            _mix(base_col, (120, 238, 255), 0.4),
-            (255, 224, 96),
-        ]
+        th = get_theme()
+        if th.key == "midnight":
+            return [
+                base_col,
+                _mix(base_col, (255, 255, 255), 0.35),
+                _mix(base_col, (120, 238, 255), 0.4),
+                (255, 224, 96),
+            ]
+        p = th.particle_palette
+        return [p[0], p[1], p[2], _mix(base_col, p[3], 0.55)]
 
     def _pick_next_dance_move(self, freq_min: float) -> str:
         moves = ["bounce", "double_hop", "headbang", "shimmy", "shuffle"]
@@ -178,10 +183,14 @@ class PetAnimator:
         self._spawn_particle("heart", (255, 138, 198))
         for _ in range(3):
             self._spawn_particle(random.choice(("star", "spark")), base_col)
+        sig_p = get_theme().signature_particle
+        if sig_p:
+            self._spawn_particle(sig_p, base_col)
 
     def _spawn_particle(self, kind: str, base_col: Tuple[int, int, int]) -> None:
         if len(self.particles) > 38:
             return
+        th = get_theme()
         if kind == "zzz":
             self.particles.append(
                 Particle(
@@ -192,7 +201,7 @@ class PetAnimator:
                     life=1.7,
                     max_life=1.7,
                     kind="zzz",
-                    color=(176, 198, 255),
+                    color=th.zzz_color,
                     size=random.uniform(0.90, 1.18),
                     wobble_phase=random.uniform(0, math.tau),
                 )
@@ -216,8 +225,25 @@ class PetAnimator:
             )
             return
 
+        if kind in ("petal", "snowflake", "leaf"):
+            self.particles.append(
+                Particle(
+                    x=random.uniform(-38.0, 38.0),
+                    y=random.uniform(-18.0, 12.0),
+                    vx=random.uniform(-26.0, 26.0),
+                    vy=random.uniform(-54.0, -28.0),
+                    life=random.uniform(1.0, 1.55),
+                    max_life=1.55,
+                    kind=kind,
+                    color=random.choice(th.particle_palette),
+                    size=random.uniform(0.9, 1.25),
+                    wobble_phase=random.uniform(0, math.tau),
+                )
+            )
+            return
+
         if kind == "confetti":
-            confetti_cols = [(255, 98, 190), (255, 216, 92), (104, 248, 174), (76, 238, 250), (176, 138, 255)]
+            confetti_cols = list(th.confetti_palette)
             angle = random.uniform(-math.pi * 0.92, -math.pi * 0.08)
             speed = random.uniform(62.0, 128.0)
             self.particles.append(
@@ -377,6 +403,7 @@ class PetAnimator:
         if peak_strength > 0.40 or energy > 0.48 or self.fever_timer > 0.0:
             self.hype_timer = max(self.hype_timer, 0.18)
             self._spawn_beat_ring(peak_strength, cfg.color, cfg.image_size)
+            sig_p = get_theme().signature_particle
             if cfg.freq_min >= 1800.0:
                 self._spawn_particle(random.choice(("spark", "star")), cfg.color)
                 if peak_strength > 0.60:
@@ -387,6 +414,8 @@ class PetAnimator:
                     self._spawn_particle(random.choice(("spark", "star")), cfg.color)
                 if self.fever_timer > 0.0 and random.random() < 0.28:
                     self._spawn_particle("confetti", cfg.color)
+            if sig_p and random.random() < 0.55:
+                self._spawn_particle(sig_p, cfg.color)
 
     def _step_idle_behavior(self, dt: float, cfg: PetConfig, squash_max: float, size_scale: float, spd: float) -> None:
         """Drive cute ambient walking & fidgets while awake and waiting for music (0.7s..6.8s)."""
@@ -768,6 +797,27 @@ class PetAnimator:
             w_c = max(3, s + 2)
             h_c = max(2, int(abs(math.cos(self.time * 12.0 + p.wobble_phase)) * (s + 2)) + 2)
             pygame.draw.rect(ps, rgba, (ox - w_c // 2, oy - h_c // 2, w_c, h_c))
+        elif p.kind == "petal":
+            # Soft drifting sakura cherry-blossom petal
+            w_p = max(4, s * 2 + 2)
+            h_p = max(3, int(s * 1.3) + 1)
+            pygame.draw.ellipse(ps, rgba, (ox - w_p // 2, oy - h_p // 2, w_p, h_p))
+            pygame.draw.circle(ps, (255, 244, 248, min(255, alpha)), (ox - w_p // 5, oy - 1), max(1, s // 2))
+        elif p.kind == "snowflake":
+            # Crisp 6-point glacial pixel snowflake
+            arm = max(3, s * 2)
+            pygame.draw.line(ps, rgba, (ox - arm, oy), (ox + arm, oy), 2)
+            pygame.draw.line(ps, rgba, (ox, oy - arm), (ox, oy + arm), 2)
+            diag = max(2, int(arm * 0.72))
+            pygame.draw.line(ps, rgba, (ox - diag, oy - diag), (ox + diag, oy + diag), 1)
+            pygame.draw.line(ps, rgba, (ox - diag, oy + diag), (ox + diag, oy - diag), 1)
+            pygame.draw.rect(ps, (255, 255, 255, alpha), (ox - 1, oy - 1, 3, 3))
+        elif p.kind == "leaf":
+            # Cozy matcha pixel leaf / warm botanical glint
+            r_l = max(3, s + 1)
+            pts = [(ox - r_l, oy + 1), (ox, oy - r_l), (ox + r_l, oy - 1), (ox, oy + r_l)]
+            pygame.draw.polygon(ps, rgba, pts)
+            pygame.draw.line(ps, (245, 255, 232, min(255, alpha)), (ox - r_l + 2, oy), (ox + r_l - 2, oy - 1), 1)
         elif p.kind == "zzz":
             pygame.draw.line(ps, rgba, (ox - s, oy - s), (ox + s, oy - s), 2)
             pygame.draw.line(ps, rgba, (ox + s, oy - s), (ox - s, oy + s), 2)
@@ -795,6 +845,142 @@ class PetAnimator:
             )
         surface.blit(ps, (px - pad, py - pad))
 
+    def _draw_bureau_theme_effects(
+        self,
+        surface: pygame.Surface,
+        anchor_x: int,
+        ground_y: int,
+        cfg: PetConfig,
+        sig: PetAudioSignal,
+    ) -> None:
+        """Render per-pixel-alpha themed Desktop Mode aura & floor accents underneath a floating pet."""
+        th = get_theme()
+        op = max(0.06, min(1.0, cfg.opacity / 100.0))
+        cx = int(anchor_x + self.x_offset + self.idle_walk_offset)
+        size = cfg.image_size
+        energy = max(0.0, min(1.0, sig.energy))
+        pulse = min(1.0, energy * 0.85 + self.beat_flash * 0.55)
+
+        # 1. Soft beat-reactive ambient aura behind the pet body
+        aura_r = max(28, int(size * (0.48 + pulse * 0.14)))
+        aura_alpha = int((22 + pulse * 44) * op)
+        if aura_alpha > 4:
+            aura_s = pygame.Surface((aura_r * 2, aura_r * 2), pygame.SRCALPHA)
+            aura_col = _mix(th.bureau_aura_color, th.bureau_accent_color, self.beat_flash * 0.45)
+            for step in range(4, 0, -1):
+                r = max(4, int(aura_r * (step / 4.0)))
+                a = max(0, min(110, int(aura_alpha * (1.0 - (step - 1) * 0.23))))
+                pygame.draw.circle(aura_s, (*aura_col, a), (aura_r, aura_r), r)
+            surface.blit(aura_s, (cx - aura_r, ground_y - int(size * 0.46) - aura_r))
+
+        # 2. Theme-specific floor ornament directly under the pet's feet
+        height_factor = max(0.45, 1.0 + self.y_offset / 180.0)
+        foot_w = max(48, int(size * 0.68 * height_factor))
+        style = th.bureau_style
+
+        if style == "cyberpunk":
+            # Neon cyber floor bar + 7 tiny beat-reactive equalizer ticks
+            bar_w = max(56, int(size * 0.78))
+            bar_h = 3
+            bar_a = int((130 + pulse * 95) * op)
+            bar_s = pygame.Surface((bar_w + 12, 26), pygame.SRCALPHA)
+            by = 18
+            pygame.draw.rect(bar_s, (*th.bureau_floor_color, bar_a), (6, by, bar_w, bar_h), border_radius=2)
+            pygame.draw.rect(
+                bar_s,
+                (*th.bureau_accent_color, int(bar_a * 0.75)),
+                (6 + bar_w // 4, by + 4, bar_w // 2, 2),
+                border_radius=1,
+            )
+            n_ticks = 7
+            step_x = bar_w / float(n_ticks)
+            for ti in range(n_ticks):
+                wave = 0.35 + 0.65 * abs(math.sin(self.time * 7.5 + ti * 0.9))
+                th_px = max(2, int((3 + pulse * 12) * wave))
+                tx = int(6 + ti * step_x + step_x * 0.25)
+                tw_px = max(2, int(step_x * 0.45))
+                tcol = th.bureau_floor_color if (ti % 2 == 0) else th.bureau_accent_color
+                pygame.draw.rect(bar_s, (*tcol, int(bar_a * 0.85)), (tx, by - th_px - 1, tw_px, th_px), border_radius=1)
+            surface.blit(bar_s, (cx - (bar_w + 12) // 2, ground_y - 16))
+        elif style == "synthwave":
+            # Glowing retrowave sunset floor stripes (tapered horizontal neon bars)
+            sw = max(60, int(size * 0.82))
+            syn_s = pygame.Surface((sw + 8, 20), pygame.SRCALPHA)
+            stripes = (
+                (0, sw, 3, th.bureau_floor_color, int((135 + pulse * 85) * op)),
+                (5, int(sw * 0.78), 2, th.bureau_aura_color, int((110 + pulse * 75) * op)),
+                (9, int(sw * 0.56), 2, th.bureau_accent_color, int((90 + pulse * 65) * op)),
+                (13, int(sw * 0.34), 1, th.bureau_accent_color, int((68 + pulse * 55) * op)),
+            )
+            for sy, lw, lh, col, alpha in stripes:
+                lx = (sw + 8 - lw) // 2
+                pygame.draw.rect(syn_s, (*col, min(230, alpha)), (lx, sy, lw, lh), border_radius=2)
+            surface.blit(syn_s, (cx - (sw + 8) // 2, ground_y - 2))
+        elif style == "nord":
+            # Frosted ice shimmer ellipse + crisp glacial side diamonds
+            sh_w = max(56, int(foot_w * 1.12))
+            sh_h = max(12, int(sh_w * 0.22))
+            ice_s = pygame.Surface((sh_w + 20, sh_h + 12), pygame.SRCALPHA)
+            icx, icy = (sh_w + 20) // 2, (sh_h + 12) // 2
+            pygame.draw.ellipse(ice_s, (*th.bureau_floor_color, int((48 + pulse * 48) * op)), (10, 6, sh_w, sh_h))
+            pygame.draw.ellipse(
+                ice_s, (*th.bureau_accent_color, int((125 + pulse * 85) * op)), (10, 6, sh_w, sh_h), width=2
+            )
+            for dx in (-(sh_w // 2 + 4), sh_w // 2 + 4):
+                pts = [(icx + dx, icy - 4), (icx + dx + 4, icy), (icx + dx, icy + 4), (icx + dx - 4, icy)]
+                pygame.draw.polygon(ice_s, (*th.bureau_accent_color, int((150 + pulse * 75) * op)), pts)
+            surface.blit(ice_s, (cx - icx, ground_y - icy + 2))
+        elif style == "minimal_dark":
+            # Minimalist dark hairline floor bar + quiet obsidian shadow
+            line_w = max(44, int(size * 0.62))
+            min_s = pygame.Surface((line_w + 16, 16), pygame.SRCALPHA)
+            mcx = (line_w + 16) // 2
+            sh_a = int(78 * height_factor * op)
+            pygame.draw.ellipse(min_s, (*th.bureau_shadow_color, sh_a), (8, 5, line_w, 9))
+            bar_a = int((95 + pulse * 120) * op)
+            active_w = max(14, int(line_w * (0.45 + 0.55 * pulse)))
+            pygame.draw.rect(
+                min_s,
+                (*th.bureau_floor_color, min(230, bar_a)),
+                (mcx - active_w // 2, 8, active_w, 2),
+                border_radius=1,
+            )
+            surface.blit(min_s, (cx - mcx, ground_y - 6))
+        elif style == "win95":
+            # Classic Windows 95 miniature 3D beveled pedestal with live navy LED progress blocks
+            pw = max(64, int(size * 0.80))
+            ph = 14
+            w95_s = pygame.Surface((pw, ph), pygame.SRCALPHA)
+            a_bg = int(228 * op)
+            a_hi = int(242 * op)
+            a_lo = int(232 * op)
+            pygame.draw.rect(w95_s, (192, 192, 192, a_bg), (0, 0, pw, ph))
+            pygame.draw.line(w95_s, (255, 255, 255, a_hi), (0, 0), (pw - 1, 0), 1)
+            pygame.draw.line(w95_s, (255, 255, 255, a_hi), (0, 0), (0, ph - 1), 1)
+            pygame.draw.line(w95_s, (64, 64, 64, a_lo), (0, ph - 1), (pw - 1, ph - 1), 1)
+            pygame.draw.line(w95_s, (64, 64, 64, a_lo), (pw - 1, 0), (pw - 1, ph - 1), 1)
+            # Inner sunken progress trough + classic segmented navy blue Win95 progress blocks
+            trough = pygame.Rect(4, 4, pw - 8, ph - 8)
+            pygame.draw.rect(w95_s, (240, 240, 240, a_bg), trough)
+            pygame.draw.line(w95_s, (128, 128, 128, a_lo), trough.topleft, (trough.right - 1, trough.top), 1)
+            pygame.draw.line(w95_s, (128, 128, 128, a_lo), trough.topleft, (trough.left, trough.bottom - 1), 1)
+            n_blocks = max(4, (trough.width - 2) // 7)
+            lit = max(1, int(round(n_blocks * (0.2 + 0.8 * pulse))))
+            for bi in range(min(n_blocks, lit)):
+                bx = trough.left + 2 + bi * 7
+                if bx + 5 <= trough.right - 1:
+                    pygame.draw.rect(w95_s, (0, 0, 128, a_hi), (bx, trough.top + 1, 5, trough.height - 2))
+            surface.blit(w95_s, (cx - pw // 2, ground_y - 3))
+        else:
+            # Midnight / Sakura / Matcha: soft theme-tinted shadow + delicate glowing rim
+            sh_h = max(10, int(foot_w * 0.21))
+            sh_s = pygame.Surface((foot_w + 8, sh_h + 8), pygame.SRCALPHA)
+            sh_a = int((76 if style == "sakura" else 92) * height_factor * op)
+            pygame.draw.ellipse(sh_s, (*th.bureau_shadow_color, sh_a), (4, 4, foot_w, sh_h))
+            rim_a = int((78 + pulse * 96) * op)
+            pygame.draw.ellipse(sh_s, (*th.bureau_floor_color, min(215, rim_a)), (4, 4, foot_w, sh_h), width=2)
+            surface.blit(sh_s, (cx - (foot_w + 8) // 2, ground_y - (sh_h + 8) // 2 + 2))
+
     def draw(
         self,
         surface: pygame.Surface,
@@ -805,15 +991,20 @@ class PetAnimator:
         show_effects: bool = True,
         transparent_mode: bool = False,
         selected: bool = False,
+        bureau_effects: bool = False,
     ) -> pygame.Rect:
         """Render shadow, beat rings, resized & opacity-adjusted 2D sprite, and particles."""
         if self.character is None or not cfg.visible:
             return pygame.Rect(anchor_x - 52, ground_y - 110, 104, 110)
 
-        # Beat rings on ground plane
-        if show_effects and not transparent_mode:
+        # Themed Desktop Mode (Mode Bureau) aura & floor ornament
+        if show_effects and transparent_mode and bureau_effects:
+            self._draw_bureau_theme_effects(surface, anchor_x, ground_y, cfg, sig)
+
+        # Beat rings on ground plane (Stage mode + themed Desktop Mode; skipped in OBS Chroma Key)
+        if show_effects and (not transparent_mode or bureau_effects):
             for r in self.rings:
-                alpha = int(170 * (r.life / r.max_life) * (cfg.opacity / 100.0))
+                alpha = int((155 if transparent_mode else 170) * (r.life / r.max_life) * (cfg.opacity / 100.0))
                 if alpha > 8:
                     rx = int(r.radius)
                     ry = max(7, int(r.radius * 0.28))

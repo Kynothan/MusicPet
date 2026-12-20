@@ -13,22 +13,11 @@ from .audio_engine import PetAudioSignal
 from .i18n import t
 from .pet_animator import PetAnimator
 from .settings import FRAME_RATE_OPTIONS, AppSettings, PetConfig, clamp
+from .themes import THEME_ORDER, get_theme, get_theme_by_key
 from .ui import (
-    ACCENT_CYAN,
-    ACCENT_GOLD,
-    ACCENT_MINT,
-    ACCENT_PINK,
-    BG_BOTTOM,
-    BG_TOP,
-    BTN_ACTIVE_BORDER,
-    BTN_BG,
-    BTN_HOVER,
-    PANEL_BG,
-    PANEL_BORDER,
-    TEXT_MAIN,
-    TEXT_MUTED,
     Button,
     draw_close_cross,
+    draw_themed_rect,
     lerp_color,
     truncate_text,
 )
@@ -265,6 +254,7 @@ class SettingsPage:
         self._btn_support = Button(pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91))
         self._pet_tabs: List[Tuple[int, Button]] = []
         self._lang_btns: List[Tuple[str, Button]] = []
+        self._theme_btns: List[Tuple[str, Button]] = []
         self._btn_gallery = Button(pygame.Rect(0, 0, 10, 10), t("btn_mascot_fmt", name="..."))
         self._btn_source_pet = Button(pygame.Rect(0, 0, 10, 10), t("btn_source"))
         self._btn_mirror = Button(pygame.Rect(0, 0, 10, 10), t("btn_mirror"))
@@ -557,6 +547,12 @@ class SettingsPage:
                 callbacks["on_set_num_pets"](n)
                 return True
 
+        for theme_key, t_btn in self._theme_btns:
+            if t_btn.hit(pos):
+                if theme_key != settings.theme and "on_set_theme" in callbacks:
+                    callbacks["on_set_theme"](theme_key)
+                return True
+
         if self._btn_fps.hit(pos):
             cur_idx = FRAME_RATE_OPTIONS.index(settings.frame_rate) if settings.frame_rate in FRAME_RATE_OPTIONS else 1
             settings.frame_rate = FRAME_RATE_OPTIONS[(cur_idx + 1) % len(FRAME_RATE_OPTIONS)]
@@ -702,22 +698,33 @@ class SettingsPage:
         mouse_pos: Tuple[int, int],
         updater: Optional[AutoUpdater],
     ) -> None:
+        th = get_theme()
         f_title = fonts["title"]
         f_bold = fonts["bold"]
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
 
-        hdr = f_title.render(t("settings_title"), True, TEXT_MAIN)
-        surface.blit(hdr, (24, 16))
+        if th.retro_bevel:
+            bar = pygame.Rect(8, 8, w - 16, 40)
+            draw_themed_rect(surface, bar, th.panel_bg, th.panel_border, border_radius=0)
+            hdr_w = f_title.size(t("settings_title"))[0] + 18
+            title_strip = pygame.Rect(bar.left + 4, bar.top + 4, hdr_w, bar.height - 8)
+            pygame.draw.rect(surface, th.btn_active, title_strip)
+            hdr = f_title.render(t("settings_title"), True, th.text_on_accent)
+            surface.blit(hdr, (title_strip.left + 9, 15))
+            ver_x = title_strip.right + 8
+        else:
+            hdr = f_title.render(t("settings_title"), True, th.text_main)
+            surface.blit(hdr, (24, 16))
+            ver_x = 24 + hdr.get_width() + 8
         ver_text = f"v{APP_VERSION}"
-        ver_x = 24 + hdr.get_width() + 8
         ver_w = f_sm.size(ver_text)[0] + 12
-        self._ver_rect = pygame.Rect(ver_x - 4, 20, ver_w, 22)
+        self._ver_rect = pygame.Rect(ver_x - 4, 18 if th.retro_bevel else 20, ver_w, 22)
         ver_hov = self._ver_rect.collidepoint(mouse_pos)
         if ver_hov:
-            pygame.draw.rect(surface, (40, 44, 76), self._ver_rect, border_radius=7)
-            pygame.draw.rect(surface, ACCENT_CYAN, self._ver_rect, width=1, border_radius=7)
-        ver_surf = f_sm.render(ver_text, True, ACCENT_CYAN if ver_hov else TEXT_MUTED)
+            pygame.draw.rect(surface, th.btn_hover, self._ver_rect, border_radius=7)
+            pygame.draw.rect(surface, th.accent_cyan, self._ver_rect, width=1, border_radius=7)
+        ver_surf = f_sm.render(ver_text, True, th.accent_cyan if ver_hov else th.text_muted)
         surface.blit(ver_surf, ver_surf.get_rect(center=self._ver_rect.center))
 
         self._btn_back = Button(pygame.Rect(w - 144, 16, 122, 30), t("btn_back_stage"), active=True)
@@ -733,7 +740,7 @@ class SettingsPage:
             lb.draw(surface, f_bold, mouse_pos)
             self._lang_btns.append((lang_code, lb))
             lx -= 4
-        lang_lbl = f_bold.render(t("label_language"), True, TEXT_MAIN)
+        lang_lbl = f_bold.render(t("label_language"), True, th.text_main)
         lang_x = lx - 6 - lang_lbl.get_width()
         surface.blit(lang_lbl, (lang_x, 22))
 
@@ -786,29 +793,30 @@ class SettingsPage:
         fonts: dict[str, pygame.font.Font],
         mouse_pos: Tuple[int, int],
     ) -> None:
+        th = get_theme()
         f_bold = fonts["bold"]
+        f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
 
-        g_card = pygame.Rect(20, 56, w - 40, 88)
-        pygame.draw.rect(surface, PANEL_BG, g_card, border_radius=14)
-        pygame.draw.rect(surface, PANEL_BORDER, g_card, width=1, border_radius=14)
+        g_card = pygame.Rect(20, 52, w - 40, 128)
+        draw_themed_rect(surface, g_card, th.panel_bg, th.panel_border, border_radius=14)
 
-        lbl_cnt = f_bold.render(t("label_num_pets"), True, TEXT_MAIN)
-        surface.blit(lbl_cnt, (36, 72))
+        lbl_cnt = f_bold.render(t("label_num_pets"), True, th.text_main)
+        surface.blit(lbl_cnt, (36, 63))
         self._count_btns = []
         cx = 166
         for n in range(1, 7):
-            b = Button(pygame.Rect(cx, 66, 34, 28), str(n), active=(settings.num_pets == n))
+            b = Button(pygame.Rect(cx, 58, 34, 26), str(n), active=(settings.num_pets == n))
             b.draw(surface, f_bold, mouse_pos)
             self._count_btns.append((n, b))
             cx += 40
 
-        self._btn_reset = Button(pygame.Rect(w - 34 - 84, 66, 84, 28), t("btn_reset_all"))
+        self._btn_reset = Button(pygame.Rect(w - 34 - 84, 58, 84, 26), t("btn_reset_all"))
         self._btn_fps = Button(
-            pygame.Rect(self._btn_reset.rect.left - 8 - 96, 66, 96, 28), t("fps_value", fps=settings.frame_rate)
+            pygame.Rect(self._btn_reset.rect.left - 8 - 96, 58, 96, 26), t("fps_value", fps=settings.frame_rate)
         )
-        lbl_fps = f_bold.render(t("label_frame_rate"), True, TEXT_MAIN)
-        surface.blit(lbl_fps, (self._btn_fps.rect.left - 10 - lbl_fps.get_width(), 72))
+        lbl_fps = f_bold.render(t("label_frame_rate"), True, th.text_main)
+        surface.blit(lbl_fps, (self._btn_fps.rect.left - 10 - lbl_fps.get_width(), 63))
         self._btn_fps.draw(surface, f_bold, mouse_pos)
         self._btn_reset.draw(surface, f_bold, mouse_pos)
 
@@ -860,10 +868,59 @@ class SettingsPage:
         g_widths[-1] += g_avail - sum(g_widths)
         gx = g_card.left + g_inset
         for (attr, lbl, active, accent), bw in zip(row2, g_widths, strict=True):
-            btn = Button(pygame.Rect(gx, 104, bw, 28), lbl, active=active, accent=accent)
+            btn = Button(pygame.Rect(gx, 90, bw, 26), lbl, active=active, accent=accent)
             btn.draw(surface, f_sm_b, mouse_pos)
             setattr(self, attr, btn)
             gx += bw + g_gap
+
+        # Rows 3-4: Graphical Theme selector (2x4 swatch grid — zero truncation even at min width)
+        row3_y = 122
+        row_h_t = 24
+        row_gap_t = 4
+        lbl_theme = f_sm_b.render(t("label_theme"), True, th.text_main)
+        surface.blit(
+            lbl_theme, (g_card.left + g_inset, row3_y + (row_h_t * 2 + row_gap_t - lbl_theme.get_height()) // 2)
+        )
+        self._theme_btns = []
+        t_left = g_card.left + g_inset + lbl_theme.get_width() + 10
+        t_gap = 6
+        cols = 4
+        t_avail = max(200, g_card.right - g_inset - t_left - t_gap * (cols - 1))
+        t_w = max(56, t_avail // cols)
+        for idx, t_key in enumerate(THEME_ORDER):
+            cand = get_theme_by_key(t_key)
+            col_i = idx % cols
+            row_i = idx // cols
+            tx = t_left + col_i * (t_w + t_gap)
+            ty = row3_y + row_i * (row_h_t + row_gap_t)
+            bw = (g_card.right - g_inset - tx) if col_i == cols - 1 else t_w
+            rect = pygame.Rect(tx, ty, bw, row_h_t)
+            is_cur = settings.theme == t_key
+            hov = rect.collidepoint(mouse_pos)
+            bg = th.btn_active if is_cur else (th.btn_hover if hov else th.btn_bg)
+            bd = th.btn_active_border if is_cur else (th.accent_cyan if hov else th.panel_border)
+            draw_themed_rect(
+                surface,
+                rect,
+                bg,
+                bd,
+                border_radius=7,
+                border_width=2 if is_cur else 1,
+                sunken=is_cur and th.retro_bevel,
+            )
+
+            # Dual-color theme swatch dot on the left of each pill
+            sw_x = rect.left + 11
+            sw_y = rect.centery
+            pygame.draw.circle(surface, cand.swatch_bg, (sw_x, sw_y), 6)
+            pygame.draw.circle(surface, cand.swatch_accent, (sw_x, sw_y), 3)
+            pygame.draw.circle(surface, th.panel_border if not is_cur else th.text_on_accent, (sw_x, sw_y), 6, width=1)
+
+            lbl_str = truncate_text(f_sm_b if is_cur else f_sm, t(cand.name_key), rect.width - 24)
+            txt_col = th.text_on_accent if is_cur else th.text_main
+            txt = (f_sm_b if is_cur else f_sm).render(lbl_str, True, txt_col)
+            surface.blit(txt, (rect.left + 21, rect.centery - txt.get_height() // 2))
+            self._theme_btns.append((t_key, Button(rect, lbl_str, active=is_cur)))
 
     def _draw_pet_tabs(
         self,
@@ -874,18 +931,19 @@ class SettingsPage:
         fonts: dict[str, pygame.font.Font],
         mouse_pos: Tuple[int, int],
     ) -> None:
+        th = get_theme()
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
         self._pet_tabs = []
-        tab_y = 150
+        tab_y = 186
         n_pets = len(settings.pets)
         tab_gap = 8
         tab_w = (w - 40 - tab_gap * (n_pets - 1)) // max(1, n_pets)
         for i, pc in enumerate(settings.pets):
             tx = 20 + i * (tab_w + tab_gap)
-            accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
+            accent_bg = lerp_color(th.btn_bg, pc.color, 0.36 if not th.is_light else 0.50)
             lbl = t("pet_tab_fmt", n=i + 1, name=pc.name)
-            btn = Button(pygame.Rect(tx, tab_y, tab_w, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
+            btn = Button(pygame.Rect(tx, tab_y, tab_w, 28), lbl, active=(i == selected_pet_idx), accent=accent_bg)
             btn.draw(surface, f_sm_b if btn.active else f_sm, mouse_pos)
             pygame.draw.circle(surface, pc.color, (btn.rect.left + 10, btn.rect.centery), 4)
             self._pet_tabs.append((i, btn))
@@ -945,24 +1003,25 @@ class SettingsPage:
         meter_w = max(96, p_card.right - 14 - meter_x)
         meter_rect = pygame.Rect(meter_x, qy + 16, meter_w, 11)
         self._meter_rect = meter_rect
+        th = get_theme()
         if self._dragging_meter_attr == "threshold":
             m_text = t("meter_drag_th", val=pet_cfg.threshold)
-            m_col = ACCENT_GOLD
+            m_col = th.accent_gold
         elif self._dragging_meter_attr == "peak_threshold":
             m_text = t("meter_drag_pk", val=pet_cfg.peak_threshold)
-            m_col = ACCENT_CYAN
+            m_col = th.accent_cyan
         else:
             m_text = t("meter_band", fmin=int(pet_cfg.freq_min), fmax=int(pet_cfg.freq_max))
-            m_col = pet_cfg.color
+            m_col = lerp_color(pet_cfg.color, th.text_main, 0.35) if th.is_light else pet_cfg.color
         m_lbl = f_sm_b.render(truncate_text(f_sm_b, m_text, meter_w), True, m_col)
         surface.blit(m_lbl, (meter_x, qy - 4))
         meter_hov = meter_rect.inflate(10, 14).collidepoint(mouse_pos) or (self._dragging_meter_attr is not None)
-        pygame.draw.rect(surface, (42, 44, 76) if meter_hov else (36, 38, 66), meter_rect, border_radius=5)
+        pygame.draw.rect(surface, th.btn_hover if meter_hov else th.track_bg, meter_rect, border_radius=5)
         raw_w = int(meter_rect.width * clamp(pet_signal.raw_level, 0.0, 1.0))
         if raw_w > 0:
             pygame.draw.rect(
                 surface,
-                lerp_color((60, 64, 96), pet_cfg.color, 0.45),
+                lerp_color(th.panel_border, pet_cfg.color, 0.45),
                 (meter_rect.left, meter_rect.top, raw_w, meter_rect.height),
                 border_radius=5,
             )
@@ -974,7 +1033,7 @@ class SettingsPage:
 
         th_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.threshold, 0.0, 1.0))
         pk_x = meter_rect.left + int(meter_rect.width * clamp(pet_cfg.peak_threshold, 0.0, 1.0))
-        for mx, mcol, attr in ((th_x, ACCENT_GOLD, "threshold"), (pk_x, ACCENT_CYAN, "peak_threshold")):
+        for mx, mcol, attr in ((th_x, th.accent_gold, "threshold"), (pk_x, th.accent_cyan, "peak_threshold")):
             is_drag = self._dragging_meter_attr == attr
             w_line = 3 if is_drag else 2
             pygame.draw.line(surface, mcol, (mx, meter_rect.top - 2), (mx, meter_rect.bottom + 2), w_line)
@@ -990,7 +1049,7 @@ class SettingsPage:
             )
 
         qy2 = qy + 33
-        pr_lbl = f_sm_b.render(t("label_presets"), True, TEXT_MUTED)
+        pr_lbl = f_sm_b.render(t("label_presets"), True, th.text_muted)
         surface.blit(pr_lbl, (34, qy2 + 5))
         self._preset_btns = []
         px = 34 + pr_lbl.get_width() + 8
@@ -1004,12 +1063,12 @@ class SettingsPage:
 
         leg_x = max(px + 8, meter_x)
         if leg_x + 110 <= p_card.right - 14:
-            pygame.draw.circle(surface, ACCENT_GOLD, (leg_x + 5, qy2 + 12), 4)
-            t_th = f_sm.render(t("meter_legend_th"), True, TEXT_MUTED)
+            pygame.draw.circle(surface, th.accent_gold, (leg_x + 5, qy2 + 12), 4)
+            t_th = f_sm.render(t("meter_legend_th"), True, th.text_muted)
             surface.blit(t_th, (leg_x + 13, qy2 + 5))
             lx2 = leg_x + 22 + t_th.get_width()
-            pygame.draw.circle(surface, ACCENT_CYAN, (lx2 + 5, qy2 + 12), 4)
-            t_pk = f_sm.render(t("meter_legend_pk"), True, TEXT_MUTED)
+            pygame.draw.circle(surface, th.accent_cyan, (lx2 + 5, qy2 + 12), 4)
+            t_pk = f_sm.render(t("meter_legend_pk"), True, th.text_muted)
             surface.blit(t_pk, (lx2 + 13, qy2 + 5))
 
         return qy2, meter_hov
@@ -1019,6 +1078,9 @@ class SettingsPage:
             return t("tip_meter_drag")
         if self._ver_rect.width > 0 and self._ver_rect.collidepoint(mouse_pos):
             return t("tip_whats_new")
+        for _, t_btn in self._theme_btns:
+            if t_btn.rect.collidepoint(mouse_pos):
+                return t("tip_theme")
         btn_tips = (
             (self._btn_source_pet, "tip_source_pet"),
             (self._btn_mirror, "tip_mirror"),
@@ -1050,6 +1112,7 @@ class SettingsPage:
         mouse_pos: Tuple[int, int],
         hovered_tip: Optional[str],
     ) -> Optional[str]:
+        th = get_theme()
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
         self._field_widgets = []
@@ -1065,7 +1128,7 @@ class SettingsPage:
 
                 is_slider_drag = self._dragging_slider is not None and self._dragging_slider[0].attr == spec.attr
                 if row_rect.collidepoint(mouse_pos) or is_slider_drag:
-                    pygame.draw.rect(surface, (30, 32, 56), row_rect.inflate(4, 0), border_radius=6)
+                    pygame.draw.rect(surface, th.row_hover_bg, row_rect.inflate(4, 0), border_radius=6)
                     if spec.tooltip:
                         hovered_tip = t(spec.tooltip)
 
@@ -1080,56 +1143,58 @@ class SettingsPage:
                 lbl_max_w = max(60, slider_r.left - col_x - 8)
 
                 lbl_s = truncate_text(f_sm, t(spec.label), lbl_max_w)
-                lbl_surf = f_sm.render(lbl_s, True, TEXT_MAIN)
+                lbl_surf = f_sm.render(lbl_s, True, th.text_main)
                 surface.blit(lbl_surf, (col_x + 2, ry + (row_h - lbl_surf.get_height()) // 2))
 
                 cur_val = float(getattr(pet_cfg, spec.attr))
                 s_ratio = _spec_val_to_ratio(spec, cur_val)
                 s_hov = slider_r.inflate(8, 10).collidepoint(mouse_pos) or is_slider_drag
-                pygame.draw.rect(surface, (44, 46, 78), slider_r, border_radius=3)
+                pygame.draw.rect(surface, th.track_bg, slider_r, border_radius=3)
                 fill_w = max(3, int(slider_r.width * s_ratio))
-                fill_col = ACCENT_CYAN if is_slider_drag else pet_cfg.color
+                fill_col = th.accent_cyan if is_slider_drag else pet_cfg.color
                 pygame.draw.rect(
                     surface, fill_col, (slider_r.left, slider_r.top, fill_w, slider_r.height), border_radius=3
                 )
                 knob_x = slider_r.left + int(slider_r.width * s_ratio)
                 knob_r = 6 if s_hov else 5
-                pygame.draw.circle(surface, (245, 248, 255), (knob_x, slider_r.centery), knob_r)
+                pygame.draw.circle(
+                    surface, th.panel_bg if th.is_light else (245, 248, 255), (knob_x, slider_r.centery), knob_r
+                )
                 pygame.draw.circle(surface, fill_col, (knob_x, slider_r.centery), knob_r, width=2)
 
                 is_focused = self.focused_attr == spec.attr
-                inp_bg = (18, 20, 38) if is_focused else (32, 34, 58)
+                inp_bg = th.input_focus_bg if is_focused else th.input_bg
                 inp_bd = (
-                    ACCENT_CYAN
+                    th.accent_cyan
                     if is_focused
-                    else (PANEL_BORDER if not inp_r.collidepoint(mouse_pos) else (106, 114, 172))
+                    else (th.panel_border if not inp_r.collidepoint(mouse_pos) else th.btn_hover_border)
                 )
                 pygame.draw.rect(surface, inp_bg, inp_r, border_radius=6)
                 pygame.draw.rect(surface, inp_bd, inp_r, width=2 if is_focused else 1, border_radius=6)
 
                 if is_focused and self._replace_mode:
                     shown = truncate_text(f_sm, self.edit_text, inp_r.width - 8)
-                    sel_surf = f_sm.render(shown, True, (16, 18, 34))
+                    sel_surf = f_sm.render(shown, True, th.text_on_selection)
                     sel_bg = pygame.Rect(
                         inp_r.left + 3,
                         inp_r.top + 2,
                         min(inp_r.width - 6, sel_surf.get_width() + 6),
                         inp_r.height - 4,
                     )
-                    pygame.draw.rect(surface, ACCENT_CYAN, sel_bg, border_radius=4)
+                    pygame.draw.rect(surface, th.accent_cyan, sel_bg, border_radius=4)
                     surface.blit(sel_surf, (inp_r.left + 6, inp_r.centery - sel_surf.get_height() // 2))
                 else:
                     val_str = self.edit_text if is_focused else _fmt_value(spec, cur_val)
                     if is_focused and self.cursor_blink < 0.52:
                         val_str += "|"
-                    val_surf = f_sm.render(truncate_text(f_sm, val_str, inp_r.width - 8), True, TEXT_MAIN)
+                    val_surf = f_sm.render(truncate_text(f_sm, val_str, inp_r.width - 8), True, th.text_main)
                     surface.blit(val_surf, (inp_r.left + 6, inp_r.centery - val_surf.get_height() // 2))
 
                 for r_btn, sym in ((minus_r, "-"), (plus_r, "+")):
                     hov = r_btn.collidepoint(mouse_pos)
-                    pygame.draw.rect(surface, BTN_HOVER if hov else BTN_BG, r_btn, border_radius=5)
-                    pygame.draw.rect(surface, PANEL_BORDER, r_btn, width=1, border_radius=5)
-                    s_surf = f_sm_b.render(sym, True, TEXT_MAIN)
+                    pygame.draw.rect(surface, th.btn_hover if hov else th.btn_bg, r_btn, border_radius=5)
+                    pygame.draw.rect(surface, th.panel_border, r_btn, width=1, border_radius=5)
+                    s_surf = f_sm_b.render(sym, True, th.text_main)
                     surface.blit(s_surf, s_surf.get_rect(center=r_btn.center))
 
                 self._field_widgets.append((spec, inp_r, minus_r, plus_r, slider_r, row_rect))
@@ -1150,12 +1215,13 @@ class SettingsPage:
         spectrum: Optional[np.ndarray] = None,
     ) -> None:
         self.cursor_blink = (self.cursor_blink + dt) % 1.0
+        th = get_theme()
         w, h = surface.get_size()
         mouse_pos = pygame.mouse.get_pos()
 
         # Gradient background
         for y in range(0, h, 2):
-            col = lerp_color(BG_TOP, BG_BOTTOM, y / max(1, h - 1))
+            col = lerp_color(th.bg_top, th.bg_bottom, y / max(1, h - 1))
             pygame.draw.rect(surface, col, (0, y, w, 2))
 
         f_sm = fonts["small"]
@@ -1164,9 +1230,8 @@ class SettingsPage:
         self._draw_pet_tabs(surface, w, settings, selected_pet_idx, fonts, mouse_pos)
 
         pet_cfg = settings.pets[selected_pet_idx]
-        p_card = pygame.Rect(20, 190, w - 40, h - 206)
-        pygame.draw.rect(surface, PANEL_BG, p_card, border_radius=14)
-        pygame.draw.rect(surface, pet_cfg.color, p_card, width=1, border_radius=14)
+        p_card = pygame.Rect(20, 220, w - 40, h - 236)
+        draw_themed_rect(surface, p_card, th.panel_bg, pet_cfg.color, border_radius=14)
 
         qy2, meter_hov = self._draw_pet_quick_rows(surface, p_card, pet_cfg, pet_signal, mascot_name, fonts, mouse_pos)
 
@@ -1186,7 +1251,7 @@ class SettingsPage:
             surface, p_card, pet_cfg, start_y, row_step, row_h, fonts, mouse_pos, hovered_tip
         )
 
-        # ---- Bottom Live Area: Interactive 24-Band EQ Visualizer (left) + Live Pet Preview (right) ----
+        # ---- Bottom Live Area: Interactive 72-Band EQ Visualizer (left) + Live Pet Preview (right) ----
         bottom_y = start_y + n_rows * row_step + 6
         bottom_h = preview_bottom - bottom_y
         total_bottom_w = p_card.width - 28
@@ -1219,7 +1284,7 @@ class SettingsPage:
 
         # Footer bar: live contextual tooltip when hovering a control/field, else helpful hints
         footer_text = hovered_tip if hovered_tip else t("hint_bureau_drag")
-        footer_col = ACCENT_CYAN if hovered_tip else TEXT_MUTED
+        footer_col = th.accent_cyan if hovered_tip else th.text_muted
         footer_surf = f_sm.render(truncate_text(f_sm, footer_text, p_card.width - 32), True, footer_col)
         surface.blit(footer_surf, (p_card.left + 16, p_card.bottom - 22))
 
@@ -1231,22 +1296,22 @@ class SettingsPage:
         self, surface: pygame.Surface, fonts: dict[str, pygame.font.Font], mouse_pos: Tuple[int, int]
     ) -> None:
         """Modal help overlay: keyboard shortcuts (Stage & Settings), global hotkeys, mouse controls and tips."""
+        th = get_theme()
         f_title = fonts["title"]
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
         w, h = surface.get_size()
 
         dim = pygame.Surface((w, h), pygame.SRCALPHA)
-        dim.fill((6, 6, 14, 190))
+        dim.fill(th.modal_dim)
         surface.blit(dim, (0, 0))
 
         panel = pygame.Rect(40, 40, w - 80, h - 80)
         self._info_panel_rect = panel
-        pygame.draw.rect(surface, (24, 26, 48), panel, border_radius=16)
-        pygame.draw.rect(surface, BTN_ACTIVE_BORDER, panel, width=1, border_radius=16)
+        draw_themed_rect(surface, panel, th.panel_alt_bg, th.btn_active_border, border_radius=16)
 
         px = panel.left + 18
-        surface.blit(f_title.render(t("help_title"), True, TEXT_MAIN), (px, panel.top + 14))
+        surface.blit(f_title.render(t("help_title"), True, th.text_main), (px, panel.top + 14))
 
         # Close cross (top-right, same look as the Gallery / Source Audio modals)
         self._info_close_rect = pygame.Rect(panel.right - 42, panel.top + 10, 28, 28)
@@ -1259,30 +1324,30 @@ class SettingsPage:
         left_x = px
         right_x = px + left_w + gap
         right_w = inner_w - left_w - gap
-        row_h = 26
+        row_h = 25
         sec_gap = 12
 
         def section_title(x: int, y: int, width: int, key: str) -> int:
-            surf = f_sm_b.render(truncate_text(f_sm_b, t(key), width), True, ACCENT_CYAN)
+            surf = f_sm_b.render(truncate_text(f_sm_b, t(key), width), True, th.accent_cyan)
             surface.blit(surf, (x, y))
-            return y + 21
+            return y + 20
 
         def key_row(x: int, y: int, width: int, label: str, desc_key: str) -> int:
             chip_w = f_sm_b.size(label)[0] + 12
             chip = pygame.Rect(x, y + 2, chip_w, 20)
-            pygame.draw.rect(surface, (40, 43, 74), chip, border_radius=5)
-            pygame.draw.rect(surface, PANEL_BORDER, chip, width=1, border_radius=5)
-            ks = f_sm_b.render(label, True, ACCENT_CYAN)
+            pygame.draw.rect(surface, th.chip_bg, chip, border_radius=5)
+            pygame.draw.rect(surface, th.panel_border, chip, width=1, border_radius=5)
+            ks = f_sm_b.render(label, True, th.accent_cyan)
             surface.blit(ks, (chip.left + 6, chip.centery - ks.get_height() // 2))
             tx = chip.right + 9
             desc = truncate_text(f_sm, t(desc_key), max(30, x + width - tx))
-            surface.blit(f_sm.render(desc, True, TEXT_MAIN), (tx, y + 3))
+            surface.blit(f_sm.render(desc, True, th.text_main), (tx, y + 3))
             return y + row_h
 
         def dot_row(x: int, y: int, width: int, desc_key: str) -> int:
-            pygame.draw.circle(surface, ACCENT_CYAN, (x + 4, y + 11), 3)
+            pygame.draw.circle(surface, th.accent_cyan, (x + 4, y + 11), 3)
             desc = truncate_text(f_sm, t(desc_key), max(30, width - 14))
-            surface.blit(f_sm.render(desc, True, TEXT_MUTED), (x + 13, y + 3))
+            surface.blit(f_sm.render(desc, True, th.text_muted), (x + 13, y + 3))
             return y + row_h
 
         # Left column: keyboard shortcuts (Scène & Réglages)
@@ -1291,6 +1356,7 @@ class SettingsPage:
             ("S", "help_k_s"),
             ("G", "help_k_g"),
             ("A", "help_k_a"),
+            ("M", "help_k_m"),
             ("1–6", "help_k_pets"),
             ("← / →", "help_k_arrows"),
             ("F", "help_k_f"),
@@ -1322,9 +1388,9 @@ class SettingsPage:
             y = dot_row(right_x, y, right_w, dkey)
 
         # Bottom hint + very light version number (bottom-right)
-        hint = f_sm.render(t("dd_hint_close"), True, TEXT_MUTED)
+        hint = f_sm.render(t("dd_hint_close"), True, th.text_muted)
         surface.blit(hint, (px, panel.bottom - 24))
-        ver = f_sm.render(f"v{APP_VERSION}", True, (102, 106, 136))
+        ver = f_sm.render(f"v{APP_VERSION}", True, th.text_subtle)
         surface.blit(ver, (panel.right - 18 - ver.get_width(), panel.bottom - 24))
 
     def _draw_eq_visualizer(
@@ -1338,29 +1404,31 @@ class SettingsPage:
         dt: float = 0.016,
     ) -> None:
         """Interactive 72-band logarithmic studio EQ with silky wave curve & gravity peak-hold caps."""
+        th = get_theme()
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
         self._eq_panel_rect = rect
 
-        pygame.draw.rect(surface, (14, 16, 32), rect, border_radius=12)
+        pygame.draw.rect(surface, th.eq_bg, rect, border_radius=12)
 
         # Header inside EQ panel
-        title_s = f_sm_b.render(t("eq_title"), True, cfg.color)
+        hdr_col = lerp_color(cfg.color, th.text_main, 0.35) if th.is_light else cfg.color
+        title_s = f_sm_b.render(t("eq_title"), True, hdr_col)
         surface.blit(title_s, (rect.left + 12, rect.top + 5))
         band_txt = f"{_fmt_hz(cfg.freq_min)} – {_fmt_hz(cfg.freq_max)} Hz"
-        band_s = f_sm_b.render(band_txt, True, TEXT_MAIN)
+        band_s = f_sm_b.render(band_txt, True, th.text_main)
         surface.blit(band_s, (rect.right - 12 - band_s.get_width(), rect.top + 5))
 
         # Plot area for bars + frequency cursors
         plot = pygame.Rect(rect.left + 12, rect.top + 24, rect.width - 24, max(20, rect.height - 42))
         self._eq_plot_rect = plot
-        pygame.draw.rect(surface, (18, 20, 38), plot, border_radius=6)
+        pygame.draw.rect(surface, th.eq_plot_bg, plot, border_radius=6)
 
         # Subtle logarithmic frequency grid & bottom axis ticks
         for hz, lbl in ((20, "20"), (100, "100"), (500, "500"), (2000, "2k"), (10000, "10k"), (20000, "20k")):
             gx = plot.left + int(plot.width * _hz_to_ratio(hz))
-            pygame.draw.line(surface, (32, 35, 62), (gx, plot.top), (gx, plot.bottom), 1)
-            t_surf = f_sm.render(lbl, True, (112, 118, 152))
+            pygame.draw.line(surface, th.eq_grid, (gx, plot.top), (gx, plot.bottom), 1)
+            t_surf = f_sm.render(lbl, True, th.eq_tick)
             tx = max(rect.left + 8, min(rect.right - 8 - t_surf.get_width(), gx - t_surf.get_width() // 2))
             surface.blit(t_surf, (tx, plot.bottom + 2))
 
@@ -1416,9 +1484,9 @@ class SettingsPage:
             in_band = (f_hi >= cfg.freq_min) and (f_lo <= cfg.freq_max)
             ratio_bar = i / max(1, n - 1)
             if ratio_bar < 0.5:
-                spec_col = lerp_color(ACCENT_PINK, ACCENT_GOLD, ratio_bar * 2.0)
+                spec_col = lerp_color(th.accent_pink, th.accent_gold, ratio_bar * 2.0)
             else:
-                spec_col = lerp_color(ACCENT_GOLD, ACCENT_MINT, (ratio_bar - 0.5) * 2.0)
+                spec_col = lerp_color(th.accent_gold, th.accent_mint, (ratio_bar - 0.5) * 2.0)
 
             wave_pts.append((cx_bar, by))
             if in_band:
@@ -1438,30 +1506,30 @@ class SettingsPage:
             pk_y = plot.bottom - 2 - max(2, int(round(pk_val * plot_usable_h)))
             if in_band:
                 bar_col = lerp_color(spec_col, cfg.color, 0.28)
-                base_col = lerp_color((24, 26, 48), bar_col, 0.62)
+                base_col = lerp_color(th.panel_bg, bar_col, 0.62)
                 pygame.draw.rect(surface, base_col, (bx0, by, bw, bh), border_radius=1)
                 top_h = max(2, min(bh, int(bh * 0.58)))
                 pygame.draw.rect(surface, bar_col, (bx0, by, bw, top_h), border_radius=1)
                 if pk_val > 0.03:
-                    cap_col = lerp_color(bar_col, (255, 255, 255), 0.65)
+                    cap_col = lerp_color(bar_col, th.text_main if th.is_light else (255, 255, 255), 0.55)
                     pygame.draw.rect(surface, cap_col, (bx0, max(plot.top + 1, pk_y - 1), bw, 2))
             else:
-                bar_col = lerp_color((30, 32, 56), spec_col, 0.22)
+                bar_col = lerp_color(th.eq_dim_bar_base, spec_col, 0.22)
                 pygame.draw.rect(surface, bar_col, (bx0, by, bw, bh), border_radius=1)
                 if pk_val > 0.05:
-                    dim_cap = lerp_color((58, 62, 94), spec_col, 0.30)
+                    dim_cap = lerp_color(th.panel_border, spec_col, 0.30)
                     pygame.draw.rect(surface, dim_cap, (bx0, max(plot.top + 1, pk_y - 1), bw, 1))
 
         # Luminous anti-aliased silk contour tracing the active in-band wave
         if len(in_band_pts) >= 2:
-            glow_col = lerp_color(cfg.color, (255, 255, 255), 0.55)
+            glow_col = lerp_color(cfg.color, th.text_main if th.is_light else (255, 255, 255), 0.45)
             pygame.draw.aalines(surface, glow_col, False, in_band_pts)
 
         # Draw draggable Freq min & Freq max vertical cursors + handle grips
         for mode_name, cx, _hz_val in (("min", x_min, cfg.freq_min), ("max", x_max, cfg.freq_max)):
             is_drag = self._dragging_eq_mode == mode_name
             is_hov = self._eq_plot_rect.inflate(12, 22).collidepoint(mouse_pos) and abs(mouse_pos[0] - cx) <= 12
-            col = ACCENT_CYAN if (is_drag or is_hov) else cfg.color
+            col = th.accent_cyan if (is_drag or is_hov) else cfg.color
             line_w = 3 if (is_drag or is_hov) else 2
             pygame.draw.line(surface, col, (cx, plot.top - 1), (cx, plot.bottom + 1), line_w)
 
@@ -1469,13 +1537,13 @@ class SettingsPage:
             hw = 10 if (is_drag or is_hov) else 8
             hh = 14 if (is_drag or is_hov) else 12
             handle = pygame.Rect(cx - hw // 2, plot.top + 3, hw, hh)
-            pygame.draw.rect(surface, (245, 248, 255) if is_drag else col, handle, border_radius=4)
-            pygame.draw.rect(surface, (16, 18, 36), handle, width=1, border_radius=4)
+            pygame.draw.rect(surface, th.text_on_accent if is_drag else col, handle, border_radius=4)
+            pygame.draw.rect(surface, th.eq_bg, handle, width=1, border_radius=4)
             # Tiny grip lines inside handle
-            pygame.draw.line(surface, (16, 18, 36), (cx - 1, handle.top + 3), (cx - 1, handle.bottom - 4), 1)
-            pygame.draw.line(surface, (16, 18, 36), (cx + 1, handle.top + 3), (cx + 1, handle.bottom - 4), 1)
+            pygame.draw.line(surface, th.eq_bg, (cx - 1, handle.top + 3), (cx - 1, handle.bottom - 4), 1)
+            pygame.draw.line(surface, th.eq_bg, (cx + 1, handle.top + 3), (cx + 1, handle.bottom - 4), 1)
 
-        border_col = ACCENT_CYAN if self._dragging_eq_mode is not None else cfg.color
+        border_col = th.accent_cyan if self._dragging_eq_mode is not None else cfg.color
         pygame.draw.rect(surface, border_col, rect, width=1, border_radius=12)
 
     def _draw_pet_preview(
@@ -1491,10 +1559,11 @@ class SettingsPage:
         show_effects: bool = True,
     ) -> None:
         """Mini live stage showing the pet currently being configured reacting to the audio."""
+        th = get_theme()
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
 
-        pygame.draw.rect(surface, (14, 16, 32), rect, border_radius=12)
+        pygame.draw.rect(surface, th.preview_bg, rect, border_radius=12)
 
         old_clip = surface.get_clip()
         surface.set_clip(rect.inflate(-2, -2))
@@ -1509,7 +1578,9 @@ class SettingsPage:
 
         ground_y = rect.bottom - 12
         # Ground line
-        pygame.draw.line(surface, (38, 42, 74), (rect.left + 14, ground_y + 1), (rect.right - 14, ground_y + 1), 1)
+        pygame.draw.line(
+            surface, th.stage_floor_base, (rect.left + 14, ground_y + 1), (rect.right - 14, ground_y + 1), 1
+        )
 
         # Draw the actual animator (same physics/effects as on stage), scaled to fit the panel
         if cfg.visible:
@@ -1517,15 +1588,16 @@ class SettingsPage:
             preview_cfg = replace(cfg, image_size=min(int(cfg.image_size), fit_size))
             animator.draw(surface, rect.centerx, ground_y, preview_cfg, sig, show_effects=show_effects)
         else:
-            hid = f_sm_b.render(t("preview_hidden"), True, TEXT_MUTED)
+            hid = f_sm_b.render(t("preview_hidden"), True, th.text_muted)
             surface.blit(hid, hid.get_rect(center=(rect.centerx, ground_y - 24)))
         surface.set_clip(old_clip)
 
         # Corner labels + compact live reaction pill in top-right (never collides with dancing pet!)
-        t1 = f_sm_b.render(t("preview_title"), True, cfg.color)
+        hdr_col = lerp_color(cfg.color, th.text_main, 0.35) if th.is_light else cfg.color
+        t1 = f_sm_b.render(t("preview_title"), True, hdr_col)
         surface.blit(t1, (rect.left + 10, rect.top + 5))
         sub_s = truncate_text(f_sm, t("preview_sub", n=pet_idx + 1, name=mascot_name), max(60, rect.width // 2 - 14))
-        surface.blit(f_sm.render(sub_s, True, TEXT_MUTED), (rect.left + 10, rect.top + 21))
+        surface.blit(f_sm.render(sub_s, True, th.text_muted), (rect.left + 10, rect.top + 21))
 
         state_labels = {
             "idle": t("state_idle"),
@@ -1538,10 +1610,10 @@ class SettingsPage:
         state_lbl = state_labels.get(getattr(animator, "state", "idle"), t("state_idle"))
         pill_w = min(rect.width // 2 - 8, f_sm_b.size(state_lbl)[0] + 24)
         pill = pygame.Rect(rect.right - pill_w - 8, rect.top + 5, pill_w, 22)
-        pygame.draw.rect(surface, (28, 31, 60), pill, border_radius=11)
+        pygame.draw.rect(surface, th.preview_pill_bg, pill, border_radius=11)
         pygame.draw.rect(surface, cfg.color, pill, width=1, border_radius=11)
         pygame.draw.circle(surface, cfg.color, (pill.left + 10, pill.centery), 3)
-        lbl_surf = f_sm_b.render(truncate_text(f_sm_b, state_lbl, pill.width - 20), True, TEXT_MAIN)
+        lbl_surf = f_sm_b.render(truncate_text(f_sm_b, state_lbl, pill.width - 20), True, th.text_main)
         surface.blit(lbl_surf, (pill.left + 17, pill.centery - lbl_surf.get_height() // 2))
 
         pygame.draw.rect(surface, cfg.color, rect, width=1, border_radius=12)

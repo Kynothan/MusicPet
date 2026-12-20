@@ -12,17 +12,11 @@ import pygame
 from .i18n import t
 from .logging_setup import get_logger
 from .paths import get_changelog_path
+from .themes import get_theme
 from .ui import (
-    ACCENT_CYAN,
-    ACCENT_GOLD,
-    ACCENT_MINT,
-    ACCENT_PINK,
-    PANEL_BG,
-    PANEL_BORDER,
-    TEXT_MAIN,
-    TEXT_MUTED,
     Button,
     draw_close_cross,
+    draw_themed_rect,
     truncate_text,
 )
 from .version import APP_VERSION, is_newer_version, parse_version
@@ -181,18 +175,19 @@ def load_changelog_sections(
 
 
 def _category_style(raw_cat: str) -> Tuple[str, Tuple[int, int, int]]:
+    th = get_theme()
     low = raw_cat.strip().lower()
     if low.startswith("add"):
-        return (t("whats_new_cat_added"), ACCENT_MINT)
+        return (t("whats_new_cat_added"), th.accent_mint)
     if low.startswith("fix"):
-        return (t("whats_new_cat_fixed"), ACCENT_GOLD)
+        return (t("whats_new_cat_fixed"), th.accent_gold)
     if low.startswith("chang"):
-        return (t("whats_new_cat_changed"), ACCENT_CYAN)
+        return (t("whats_new_cat_changed"), th.accent_cyan)
     if low.startswith("sec"):
-        return (t("whats_new_cat_security"), (186, 146, 255))
+        return (t("whats_new_cat_security"), th.accent_purple)
     if low.startswith("rem"):
-        return (t("whats_new_cat_removed"), ACCENT_PINK)
-    return (raw_cat, ACCENT_CYAN)
+        return (t("whats_new_cat_removed"), th.accent_pink)
+    return (raw_cat, th.accent_cyan)
 
 
 def _wrap_text(font: pygame.font.Font, text: str, max_width: int) -> List[str]:
@@ -320,6 +315,7 @@ class WhatsNewModal:
         if not self.is_open:
             return
 
+        th = get_theme()
         w, h = surface.get_size()
         f_title = fonts["title"]
         f_bold = fonts["bold"]
@@ -328,32 +324,30 @@ class WhatsNewModal:
 
         # Dimmed backdrop
         dim = pygame.Surface((w, h), pygame.SRCALPHA)
-        dim.fill((8, 10, 22, 185))
+        dim.fill(th.modal_dim)
         surface.blit(dim, (0, 0))
 
         panel_w = min(650, max(440, w - 56))
         panel_h = min(520, max(360, h - 60))
         panel = pygame.Rect((w - panel_w) // 2, (h - panel_h) // 2, panel_w, panel_h)
         self._panel_rect = panel
-
-        pygame.draw.rect(surface, PANEL_BG, panel, border_radius=16)
-        pygame.draw.rect(surface, ACCENT_CYAN, panel, width=2, border_radius=16)
+        draw_themed_rect(surface, panel, th.panel_bg, th.accent_cyan, border_radius=16, border_width=2)
 
         # Header
         top_ver = self.sections[0].version if self.sections else APP_VERSION
         hdr_text = t("whats_new_title", ver=top_ver)
-        hdr_surf = f_title.render(truncate_text(f_title, hdr_text, panel.width - 76), True, TEXT_MAIN)
+        hdr_surf = f_title.render(truncate_text(f_title, hdr_text, panel.width - 76), True, th.text_main)
         surface.blit(hdr_surf, (panel.left + 22, panel.top + 16))
 
         sub_text = t("whats_new_subtitle")
-        sub_surf = f_sm.render(sub_text, True, TEXT_MUTED)
+        sub_surf = f_sm.render(sub_text, True, th.text_muted)
         surface.blit(sub_surf, (panel.left + 22, panel.top + 43))
 
         self._close_rect = pygame.Rect(panel.right - 44, panel.top + 14, 28, 28)
         draw_close_cross(surface, self._close_rect, hovered=self._close_rect.collidepoint(mouse_pos))
 
         div_y = panel.top + 66
-        pygame.draw.line(surface, PANEL_BORDER, (panel.left + 18, div_y), (panel.right - 18, div_y), 1)
+        pygame.draw.line(surface, th.panel_border, (panel.left + 18, div_y), (panel.right - 18, div_y), 1)
 
         # Scrollable content area
         footer_h = 54
@@ -370,20 +364,20 @@ class WhatsNewModal:
         for sec_idx, sec in enumerate(self.sections):
             if sec_idx > 0:
                 y += 8
-                pygame.draw.line(surface, (42, 46, 76), (content_left, y), (content_left + content_w, y), 1)
+                pygame.draw.line(surface, th.divider, (content_left, y), (content_left + content_w, y), 1)
                 y += 12
 
             # Version badge pill + release date
             ver_label = f"v{sec.version}" if sec.version.lower() != "unreleased" else sec.version
             badge_w = max(58, f_sm_b.size(ver_label)[0] + 18)
             badge_r = pygame.Rect(content_left, y, badge_w, 22)
-            pygame.draw.rect(surface, (38, 44, 78), badge_r, border_radius=8)
-            pygame.draw.rect(surface, ACCENT_CYAN, badge_r, width=1, border_radius=8)
-            v_surf = f_sm_b.render(ver_label, True, ACCENT_CYAN)
+            pygame.draw.rect(surface, th.chip_bg, badge_r, border_radius=8)
+            pygame.draw.rect(surface, th.accent_cyan, badge_r, width=1, border_radius=8)
+            v_surf = f_sm_b.render(ver_label, True, th.accent_cyan)
             surface.blit(v_surf, v_surf.get_rect(center=badge_r.center))
 
             if sec.date:
-                d_surf = f_sm.render(sec.date, True, TEXT_MUTED)
+                d_surf = f_sm.render(sec.date, True, th.text_muted)
                 surface.blit(d_surf, (badge_r.right + 10, y + 4))
             y += 29
 
@@ -405,7 +399,7 @@ class WhatsNewModal:
                                 sym = "◦" if item.indent else "•"
                                 b_surf = f_sm_b.render(sym, True, cat_col)
                                 surface.blit(b_surf, (bullet_x, y))
-                            t_surf = f_sm.render(line, True, TEXT_MAIN if not item.indent else TEXT_MUTED)
+                            t_surf = f_sm.render(line, True, th.text_main if not item.indent else th.text_muted)
                             surface.blit(t_surf, (text_x, y))
                         y += 18
                     y += 3
@@ -421,15 +415,15 @@ class WhatsNewModal:
         if self._max_scroll > 0:
             sb_x = panel.right - 16
             sb_track = pygame.Rect(sb_x, body_rect.top, 5, body_rect.height)
-            pygame.draw.rect(surface, (36, 38, 66), sb_track, border_radius=3)
+            pygame.draw.rect(surface, th.track_bg, sb_track, border_radius=3)
             ratio = body_rect.height / float(max(1, total_h))
             thumb_h = max(28, int(body_rect.height * ratio))
             thumb_y = body_rect.top + int((body_rect.height - thumb_h) * (self.scroll_y / float(self._max_scroll)))
-            pygame.draw.rect(surface, ACCENT_CYAN, (sb_x, thumb_y, 5, thumb_h), border_radius=3)
+            pygame.draw.rect(surface, th.accent_cyan, (sb_x, thumb_y, 5, thumb_h), border_radius=3)
 
         # Footer divider + action buttons
         foot_y = panel.bottom - footer_h
-        pygame.draw.line(surface, PANEL_BORDER, (panel.left + 18, foot_y), (panel.right - 18, foot_y), 1)
+        pygame.draw.line(surface, th.panel_border, (panel.left + 18, foot_y), (panel.right - 18, foot_y), 1)
 
         gh_lbl = t("whats_new_github")
         gh_w = max(116, f_sm_b.size(gh_lbl)[0] + 24)

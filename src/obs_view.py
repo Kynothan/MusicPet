@@ -9,7 +9,8 @@ import pygame
 from .audio_engine import AudioFrame, PetAudioSignal
 from .pet_animator import PetAnimator
 from .settings import AppSettings
-from .ui import TEXT_MAIN, truncate_text
+from .themes import get_theme
+from .ui import truncate_text
 
 OBS_BG_OPTIONS: Tuple[Tuple[str, Tuple[int, int, int]], ...] = (
     ("obs_bg_green", (0, 255, 0)),
@@ -56,12 +57,13 @@ def draw_obs_stage(
 
     # Brief fade-out hint toast only right after entering OBS mode (disappears completely for clean capture)
     if toast_timer > 0.0 and toast_text:
+        th = get_theme()
         alpha = min(220, int(220 * min(1.0, toast_timer * 2.0)))
         msg = truncate_text(fonts["small"], toast_text, w - 80)
-        tw, th = fonts["small"].size(msg)
-        toast_surf = pygame.Surface((tw + 24, th + 10), pygame.SRCALPHA)
-        pygame.draw.rect(toast_surf, (18, 20, 40, alpha), toast_surf.get_rect(), border_radius=10)
-        txt = fonts["small"].render(msg, True, TEXT_MAIN)
+        tw, th_px = fonts["small"].size(msg)
+        toast_surf = pygame.Surface((tw + 24, th_px + 10), pygame.SRCALPHA)
+        pygame.draw.rect(toast_surf, (*th.toast_bg, alpha), toast_surf.get_rect(), border_radius=10)
+        txt = fonts["small"].render(msg, True, th.text_main)
         toast_surf.blit(txt, (12, 5))
         screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 16)))
 

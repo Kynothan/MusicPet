@@ -66,6 +66,7 @@ from src.settings import AppSettings, PetConfig, clamp, make_default_pets
 from src.settings_ui import SettingsPage
 from src.sprite_loader import SpriteCharacter, load_all_builtin_characters, load_custom_sprite
 from src.stage_view import draw_stage, layout_stage_buttons
+from src.themes import is_valid_theme, next_theme_key, set_theme
 from src.tray_icon import SystemTrayIcon
 from src.ui import (
     Button,
@@ -138,10 +139,11 @@ class MusicPetApp:
         self.settings_path = get_settings_path()
         self.updater = AutoUpdater()
 
-        # Load persistent settings, then apply saved UI language
+        # Load persistent settings, then apply saved UI language & theme
         settings_existed = self.settings_path.exists()
         self.settings = AppSettings.load(self.settings_path)
         set_language(self.settings.language)
+        set_theme(self.settings.theme)
         self.whats_new = WhatsNewModal()
         self._whats_new_prev_version: str = self.settings.last_seen_version
         self._pending_whats_new: bool = False
@@ -331,6 +333,7 @@ class MusicPetApp:
             "click_through": self.settings.click_through,
             "obs_mode": self.obs_mode,
             "demo_mode": bool(audio and audio.demo_mode),
+            "theme": self.settings.theme,
             "update_version": (
                 self.updater.available_update.version if self.updater.available_update is not None else ""
             ),
@@ -985,11 +988,25 @@ class MusicPetApp:
             "on_open_gallery": self.gallery.open,
             "on_open_source": lambda: self._open_source_picker(self.selected_pet_idx),
             "on_set_language": self._set_language,
+            "on_set_theme": self._set_theme,
             "on_settings_changed": self._on_settings_changed,
         }
 
     def _select_pet(self, idx: int) -> None:
         self.selected_pet_idx = int(clamp(idx, 0, len(self.settings.pets) - 1))
+
+    def _set_theme(self, theme_key: str) -> None:
+        if not is_valid_theme(theme_key) or theme_key == self.settings.theme:
+            return
+        self.settings.theme = theme_key
+        th = set_theme(theme_key)
+        self.bg.resize(*self.stage_size)
+        self._layout_stage_buttons()
+        self._save_settings()
+        self._notify(t("notif_theme_changed", theme=t(th.name_key)), 2.0)
+
+    def _cycle_theme(self) -> None:
+        self._set_theme(next_theme_key(self.settings.theme))
 
     def _set_language(self, lang: str) -> None:
         if lang not in ("fr", "en") or lang == self.settings.language:
@@ -1080,6 +1097,8 @@ class MusicPetApp:
             self._toggle_demo()
         elif action == "recenter":
             self._recenter_pets()
+        elif action.startswith("set_theme:"):
+            self._set_theme(action.split(":", 1)[1])
         elif action == "update_action":
             self._trigger_update_action()
         elif action == "quit":
@@ -1145,6 +1164,8 @@ class MusicPetApp:
             self.toggle_click_through()
         elif key == pygame.K_v:
             self.toggle_visual_effects()
+        elif key == pygame.K_m:
+            self._cycle_theme()
         elif key == pygame.K_d:
             self._toggle_demo()
         elif key == pygame.K_r and allow_randomize:
@@ -1495,6 +1516,7 @@ class MusicPetApp:
                 show_effects=self.settings.show_visualizer,
                 transparent_mode=True,
                 selected=False,
+                bureau_effects=True,
             )
             win.present()
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -13,6 +14,7 @@ from .i18n import t
 from .process_loopback import WindowAudioTarget
 from .settings import PetConfig, SpritePreset
 from .sprite_loader import SpriteCharacter
+from .themes import get_theme
 
 # Color theme (midnight synth / lo-fi studio)
 BG_TOP = (15, 16, 30)
@@ -54,11 +56,57 @@ def truncate_text(font: pygame.font.Font, text: str, max_width: int) -> str:
     return text[:lo] + ellipsis
 
 
+def draw_themed_rect(
+    surface: pygame.Surface,
+    rect: pygame.Rect,
+    bg: Tuple[int, int, int],
+    border: Tuple[int, int, int],
+    *,
+    border_radius: int = 9,
+    border_width: int = 1,
+    sunken: bool = False,
+) -> None:
+    """Draw a rounded surface on modern themes, or a classic 3D beveled Win95 panel when `retro_bevel` is enabled."""
+    th = get_theme()
+    if not th.retro_bevel:
+        pygame.draw.rect(surface, bg, rect, border_radius=border_radius)
+        if border_width > 0:
+            pygame.draw.rect(surface, border, rect, width=border_width, border_radius=border_radius)
+        return
+
+    pygame.draw.rect(surface, bg, rect)
+    r_right = rect.right - 1
+    r_bottom = rect.bottom - 1
+    if sunken:
+        tl_outer, tl_inner = (64, 64, 64), (128, 128, 128)
+        br_outer, br_inner = (255, 255, 255), (223, 223, 223)
+    else:
+        tl_outer, tl_inner = (255, 255, 255), (223, 223, 223)
+        br_outer, br_inner = (64, 64, 64), (128, 128, 128)
+
+    pygame.draw.line(surface, tl_outer, (rect.left, rect.top), (r_right, rect.top), 1)
+    pygame.draw.line(surface, tl_outer, (rect.left, rect.top), (rect.left, r_bottom), 1)
+    pygame.draw.line(surface, br_outer, (rect.left, r_bottom), (r_right, r_bottom), 1)
+    pygame.draw.line(surface, br_outer, (r_right, rect.top), (r_right, r_bottom), 1)
+    if rect.width >= 6 and rect.height >= 6:
+        pygame.draw.line(surface, tl_inner, (rect.left + 1, rect.top + 1), (r_right - 1, rect.top + 1), 1)
+        pygame.draw.line(surface, tl_inner, (rect.left + 1, rect.top + 1), (rect.left + 1, r_bottom - 1), 1)
+        pygame.draw.line(surface, br_inner, (rect.left + 1, r_bottom - 1), (r_right - 1, r_bottom - 1), 1)
+        pygame.draw.line(surface, br_inner, (r_right - 1, rect.top + 1), (r_right - 1, r_bottom - 1), 1)
+
+
 def draw_close_cross(surface: pygame.Surface, rect: pygame.Rect, hovered: bool = False) -> None:
     """Small rounded close button with a pixel-perfect centred × (used by the Gallery / Source / Help modals)."""
-    pygame.draw.rect(surface, (96, 42, 62) if hovered else (38, 40, 68), rect, border_radius=8)
-    pygame.draw.rect(surface, (255, 128, 152) if hovered else PANEL_BORDER, rect, width=1, border_radius=8)
-    col = (255, 205, 216) if hovered else TEXT_MAIN
+    th = get_theme()
+    draw_themed_rect(
+        surface,
+        rect,
+        th.accent_close_hover_bg if hovered else th.btn_bg,
+        th.accent_close_hover_border if hovered else th.panel_border,
+        border_radius=8,
+        sunken=hovered and th.retro_bevel,
+    )
+    col = th.accent_close_hover_fg if hovered else th.text_main
     # Pixel-art × built from 2x2 blocks anchored on the true rect centre: pygame.draw.line rasterises
     # diagonals off-centre by (+0.5, +1) px, while this mask is exactly symmetric around the centre.
     size = max(8, rect.width - 18)
@@ -80,22 +128,33 @@ class Button:
     enabled: bool = True
 
     def draw(self, surface: pygame.Surface, font: pygame.font.Font, mouse_pos: Tuple[int, int]) -> None:
+        th = get_theme()
         hovered = self.enabled and self.rect.collidepoint(mouse_pos)
         if self.active:
-            bg = self.accent if self.accent else BTN_ACTIVE
-            border = BTN_ACTIVE_BORDER if not self.accent else lerp_color(self.accent, (255, 255, 255), 0.35)
+            bg = self.accent if self.accent else th.btn_active
+            border = (
+                th.btn_active_border
+                if not self.accent
+                else lerp_color(self.accent, (255, 255, 255) if not th.is_light else th.text_main, 0.35)
+            )
         elif hovered:
-            bg = BTN_HOVER
-            border = (96, 102, 156)
+            bg = th.btn_hover
+            border = th.btn_hover_border
         else:
-            bg = BTN_BG
-            border = PANEL_BORDER
+            bg = th.btn_bg
+            border = th.panel_border
 
-        pygame.draw.rect(surface, bg, self.rect, border_radius=9)
-        pygame.draw.rect(surface, border, self.rect, width=1, border_radius=9)
+        draw_themed_rect(surface, self.rect, bg, border, border_radius=9, sunken=self.active and th.retro_bevel)
 
         label_str = truncate_text(font, self.label, self.rect.width - 14)
-        txt_col = TEXT_MAIN if self.enabled else TEXT_MUTED
+        if not self.enabled:
+            txt_col = th.text_muted
+        elif self.active:
+            # Keep active button text readable on both dark and vibrant colored pills
+            luma = 0.299 * bg[0] + 0.587 * bg[1] + 0.114 * bg[2]
+            txt_col = th.text_main if (th.is_light and luma > 185) else th.text_on_accent
+        else:
+            txt_col = th.text_main
         txt = font.render(label_str, True, txt_col)
         surface.blit(txt, txt.get_rect(center=self.rect.center))
 
@@ -135,39 +194,128 @@ class SensitivitySlider:
         return False
 
     def draw(self, surface: pygame.Surface, font: pygame.font.Font) -> None:
-        t = (self.value - self.min_val) / max(0.001, (self.max_val - self.min_val))
+        th = get_theme()
+        t_val = (self.value - self.min_val) / max(0.001, (self.max_val - self.min_val))
         cy = self.rect.centery
         # Track background
         track = pygame.Rect(self.rect.left, cy - 3, self.rect.width, 6)
-        pygame.draw.rect(surface, (42, 44, 72), track, border_radius=3)
+        pygame.draw.rect(surface, th.track_bg, track, border_radius=3)
         # Filled portion
-        fill_w = max(4, int(self.rect.width * t))
+        fill_w = max(4, int(self.rect.width * t_val))
         fill_rect = pygame.Rect(self.rect.left, cy - 3, fill_w, 6)
-        pygame.draw.rect(surface, ACCENT_CYAN, fill_rect, border_radius=3)
+        pygame.draw.rect(surface, th.accent_cyan, fill_rect, border_radius=3)
         # Thumb
-        knob_x = int(self.rect.left + self.rect.width * t)
-        pygame.draw.circle(surface, (245, 248, 255), (knob_x, cy), 8)
-        pygame.draw.circle(surface, ACCENT_CYAN, (knob_x, cy), 8, width=2)
+        knob_x = int(self.rect.left + self.rect.width * t_val)
+        pygame.draw.circle(surface, th.panel_bg if th.is_light else (245, 248, 255), (knob_x, cy), 8)
+        pygame.draw.circle(surface, th.accent_cyan, (knob_x, cy), 8, width=2)
 
 
 class StageBackground:
-    """Pre-rendered gradient background with dynamic beat-reactive glow and equalizer bars."""
+    """Pre-rendered gradient background with themed ambient accents, dynamic beat glow, and equalizer bars."""
 
     def __init__(self, width: int, height: int) -> None:
         self.width = 0
         self.height = 0
+        self._theme_key = ""
         self.grad = pygame.Surface((1, 1))
         self.resize(width, height)
 
     def resize(self, width: int, height: int) -> None:
-        if width == self.width and height == self.height:
+        th = get_theme()
+        if width == self.width and height == self.height and th.key == self._theme_key:
             return
         self.width = max(1, width)
         self.height = max(1, height)
+        self._theme_key = th.key
         self.grad = pygame.Surface((self.width, self.height))
         for y in range(self.height):
-            col = lerp_color(BG_TOP, BG_BOTTOM, y / max(1, self.height - 1))
+            col = lerp_color(th.bg_top, th.bg_bottom, y / max(1, self.height - 1))
             pygame.draw.line(self.grad, col, (0, y), (self.width, y))
+
+    def _draw_theme_backdrop(
+        self, surface: pygame.Surface, ground_y: int, audio: AudioFrame, beat_flash: float
+    ) -> None:
+        th = get_theme()
+        style = th.stage_backdrop_style
+        if style in ("midnight", "minimal_dark"):
+            return
+
+        now = pygame.time.get_ticks() / 1000.0
+        layer = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+
+        if style == "win95":
+            # Classic Windows 95 subtle 8-bit teal desktop pattern + raised bevel floor ledge
+            for gx in range(36, self.width - 36, 48):
+                pygame.draw.line(layer, (0, 152, 152, 34), (gx, 56), (gx, ground_y + 4), 1)
+            for gy in range(72, ground_y, 48):
+                pygame.draw.line(layer, (0, 152, 152, 34), (24, gy), (self.width - 24, gy), 1)
+            # Raised classic silver taskbar-style strip along the stage floor
+            ledge = pygame.Rect(24, ground_y + 4, self.width - 48, 8)
+            pygame.draw.rect(layer, (192, 192, 192, 225), ledge)
+            pygame.draw.line(layer, (255, 255, 255, 240), (ledge.left, ledge.top), (ledge.right - 1, ledge.top), 1)
+            pygame.draw.line(
+                layer, (64, 64, 64, 240), (ledge.left, ledge.bottom - 1), (ledge.right - 1, ledge.bottom - 1), 1
+            )
+            surface.blit(layer, (0, 0))
+            return
+
+        if style == "synthwave":
+            # Classic retro sunset disc behind the stage floor with horizontal scanline bands
+            sun_r = max(56, min(110, int(self.width * 0.11)))
+            cx = self.width // 2
+            cy = ground_y - int(sun_r * 0.58)
+            for dy in range(-sun_r, sun_r + 1, 2):
+                # Classic scanline cutouts in the lower half of the sun
+                if dy > 6 and (dy % 10) < 4:
+                    continue
+                half_w = int(math.sqrt(max(0, sun_r * sun_r - dy * dy)))
+                frac = (dy + sun_r) / max(1.0, float(sun_r * 2))
+                col = lerp_color(th.accent_gold, th.accent_pink, frac)
+                a = int(68 + beat_flash * 38)
+                pygame.draw.line(layer, (*col, min(145, a)), (cx - half_w, cy + dy), (cx + half_w, cy + dy), 2)
+        elif style == "cyberpunk":
+            # Subtle perspective neon grid along the lower stage horizon
+            grid_top = max(60, ground_y - 36)
+            grid_bot = min(self.height - 210, ground_y + 52)
+            if grid_bot > grid_top + 10:
+                grid_col = (*th.accent_cyan, int(26 + beat_flash * 26))
+                for step in range(4):
+                    gy = grid_top + int((grid_bot - grid_top) * (step / 3.0))
+                    pygame.draw.line(layer, grid_col, (28, gy), (self.width - 28, gy), 1)
+                cx = self.width // 2
+                for idx in range(-5, 6):
+                    x_top = cx + idx * 54
+                    x_bot = cx + idx * 96
+                    pygame.draw.line(layer, (*th.accent_pink, 24), (x_top, grid_top), (x_bot, grid_bot), 1)
+        elif style == "sakura":
+            # Soft drifting cherry-blossom petals across the stage
+            for i in range(12):
+                px = int(((i * 97 + now * (16 + (i % 4) * 5)) % (self.width + 40)) - 20)
+                py = int(66 + ((i * 53 + now * (14 + (i % 3) * 4)) % max(80, ground_y - 40)))
+                sway = int(math.sin(now * 2.2 + i * 1.3) * 6)
+                col = th.accent_pink if (i % 2 == 0) else (255, 178, 206)
+                pygame.draw.ellipse(layer, (*col, 58), (px + sway, py, 9, 5))
+        elif style == "matcha":
+            # Soft warm firefly bokeh glints floating gently in the forest studio
+            for i in range(10):
+                fx = int(50 + ((i * 113 + math.sin(now * 0.7 + i) * 28) % max(80, self.width - 100)))
+                fy = int(74 + ((i * 61 + math.cos(now * 0.9 + i * 1.7) * 18) % max(80, ground_y - 70)))
+                pulse = 0.45 + 0.55 * math.sin(now * 2.1 + i * 1.9)
+                col = th.accent_gold if (i % 3 == 0) else th.accent_mint
+                r_dot = 3 + (i % 3)
+                pygame.draw.circle(layer, (*col, int(34 + pulse * 48)), (fx, fy), r_dot)
+        elif style == "nord":
+            # Subtle translucent aurora ribbon across the upper stage
+            pts = []
+            for x in range(24, self.width - 20, 28):
+                y_off = 96 + int(math.sin(x * 0.012 + now * 0.9) * 18 + math.cos(x * 0.02 - now * 0.6) * 8)
+                pts.append((x, y_off))
+            if len(pts) >= 2:
+                pygame.draw.lines(layer, (*th.accent_cyan, 36), False, pts, 14)
+                pts2 = [(x, y + 12) for x, y in pts]
+                pygame.draw.lines(layer, (*th.accent_mint, 28), False, pts2, 8)
+
+        surface.blit(layer, (0, 0))
 
     def draw(
         self,
@@ -177,27 +325,43 @@ class StageBackground:
         ground_y: int,
         show_visualizer: bool,
     ) -> None:
+        th = get_theme()
+        if th.key != self._theme_key:
+            self.resize(self.width, self.height)
         surface.blit(self.grad, (0, 0))
 
+        self._draw_theme_backdrop(surface, ground_y, audio, beat_flash)
+
         # Soft reactive ambient halo behind the sprite
-        glow_radius = int(115 + audio.bass * 55 + beat_flash * 28)
-        glow_alpha = int(28 + audio.volume * 38 + beat_flash * 42)
-        glow_surf = pygame.Surface((glow_radius * 2, glow_radius * 2), pygame.SRCALPHA)
-        glow_col = lerp_color((92, 74, 224), ACCENT_PINK, min(1.0, audio.bass * 0.8 + beat_flash * 0.4))
-        for i in range(4, 0, -1):
-            r = int(glow_radius * (i / 4.0))
-            a = int(glow_alpha * (1.0 - (i - 1) * 0.22))
-            pygame.draw.circle(glow_surf, (*glow_col, max(0, min(120, a))), (glow_radius, glow_radius), r)
-        surface.blit(glow_surf, (self.width // 2 - glow_radius, ground_y - 95 - glow_radius))
+        if th.stage_backdrop_style not in ("minimal_dark", "win95"):
+            glow_radius = int(115 + audio.bass * 55 + beat_flash * 28)
+            glow_alpha = int((22 if th.is_light else 28) + audio.volume * 34 + beat_flash * 38)
+            glow_surf = pygame.Surface((glow_radius * 2, glow_radius * 2), pygame.SRCALPHA)
+            glow_col = lerp_color(th.stage_glow_base, th.accent_pink, min(1.0, audio.bass * 0.8 + beat_flash * 0.4))
+            for i in range(4, 0, -1):
+                r = int(glow_radius * (i / 4.0))
+                a = int(glow_alpha * (1.0 - (i - 1) * 0.22))
+                pygame.draw.circle(glow_surf, (*glow_col, max(0, min(120, a))), (glow_radius, glow_radius), r)
+            surface.blit(glow_surf, (self.width // 2 - glow_radius, ground_y - 95 - glow_radius))
+        elif th.stage_backdrop_style == "minimal_dark":
+            # Restrained monochrome whisper glow for Dark Minimaliste
+            glow_radius = int(92 + audio.bass * 28 + beat_flash * 16)
+            glow_alpha = int(14 + audio.volume * 16 + beat_flash * 18)
+            glow_surf = pygame.Surface((glow_radius * 2, glow_radius * 2), pygame.SRCALPHA)
+            for i in range(3, 0, -1):
+                r = int(glow_radius * (i / 3.0))
+                a = int(glow_alpha * (1.0 - (i - 1) * 0.30))
+                pygame.draw.circle(glow_surf, (*th.stage_glow_base, max(0, min(70, a))), (glow_radius, glow_radius), r)
+            surface.blit(glow_surf, (self.width // 2 - glow_radius, ground_y - 90 - glow_radius))
 
         # Subtle stage floor horizon line
-        floor_col = lerp_color((56, 58, 96), ACCENT_CYAN, beat_flash * 0.55)
+        floor_col = lerp_color(th.stage_floor_base, th.accent_cyan, beat_flash * 0.55)
         pygame.draw.line(surface, floor_col, (34, ground_y + 6), (self.width - 34, ground_y + 6), 2)
 
         if not show_visualizer:
             return
 
-        # 24-bar lo-fi frequency visualizer colored by band: Pink (Bass) -> Gold (Mid) -> Mint/Cyan (High)
+        # 24-bar frequency visualizer colored by active theme's band gradient
         spec: np.ndarray = audio.spectrum
         n = len(spec)
         if n == 0:
@@ -210,11 +374,11 @@ class StageBackground:
 
         bar_layer = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         for i, val in enumerate(spec):
-            t = i / max(1, n - 1)
-            if t < 0.5:
-                col = lerp_color(ACCENT_PINK, ACCENT_GOLD, t * 2.0)
+            t_band = i / max(1, n - 1)
+            if t_band < 0.5:
+                col = lerp_color(th.accent_pink, th.accent_gold, t_band * 2.0)
             else:
-                col = lerp_color(ACCENT_GOLD, ACCENT_MINT, (t - 0.5) * 2.0)
+                col = lerp_color(th.accent_gold, th.accent_mint, (t_band - 0.5) * 2.0)
             h = max(4, int(float(val) * max_h))
             x = start_x + i * (bar_w + gap)
             y = ground_y + 4 - h
@@ -275,20 +439,20 @@ class DeviceDropdown:
         if not self.is_open:
             return
 
+        th = get_theme()
         self.width, self.height = surface.get_size()
         dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-        dim.fill((6, 6, 14, 188))
+        dim.fill(th.modal_dim)
         surface.blit(dim, (0, 0))
 
         self.panel_rect = pygame.Rect(34, 34, self.width - 68, self.height - 68)
-        pygame.draw.rect(surface, (24, 26, 48), self.panel_rect, border_radius=16)
-        pygame.draw.rect(surface, BTN_ACTIVE_BORDER, self.panel_rect, width=1, border_radius=16)
+        draw_themed_rect(surface, self.panel_rect, th.panel_alt_bg, th.btn_active_border, border_radius=16)
 
         px = self.panel_rect.left + 16
         pw = self.panel_rect.width - 32
         py = self.panel_rect.top + 14
 
-        hdr = title_font.render(t("src_title"), True, TEXT_MAIN)
+        hdr = title_font.render(t("src_title"), True, th.text_main)
         surface.blit(hdr, (px, py))
 
         # Close cross (top-right of the panel) — hover highlight, perfectly centred ×
@@ -298,7 +462,7 @@ class DeviceDropdown:
         # Refresh button + hint, same vertical alignment as the close cross (top = py - 2, height 28)
         self._btn_refresh = Button(pygame.Rect(self._close_rect.left - 10 - 96, py - 2, 96, 28), t("btn_refresh"))
         self._btn_refresh.draw(surface, small_font, mouse_pos)
-        hint = small_font.render(t("dd_hint_close"), True, TEXT_MUTED)
+        hint = small_font.render(t("dd_hint_close"), True, th.text_muted)
         surface.blit(hint, (self._btn_refresh.rect.left - 12 - hint.get_width(), py + 2))
 
         # 2-Tab Mode Switcher: Global vs Source par Pet
@@ -308,13 +472,13 @@ class DeviceDropdown:
             pygame.Rect(px, tab_y, half_w, 34),
             t("dd_mode_global"),
             active=(audio_mode == "global"),
-            accent=BTN_ACTIVE,
+            accent=th.btn_active,
         )
         self._btn_mode_per_pet = Button(
             pygame.Rect(px + half_w + 10, tab_y, half_w, 34),
             t("dd_mode_per_pet"),
             active=(audio_mode == "per_pet"),
-            accent=(44, 128, 152),
+            accent=lerp_color(th.btn_active, th.accent_cyan, 0.45),
         )
         self._btn_mode_global.draw(surface, font, mouse_pos)
         self._btn_mode_per_pet.draw(surface, font, mouse_pos)
@@ -329,7 +493,7 @@ class DeviceDropdown:
             bw = (pw - gap * (n - 1)) // n
             for i, pc in enumerate(pets):
                 bx = px + i * (bw + gap)
-                accent_bg = lerp_color((32, 34, 60), pc.color, 0.36)
+                accent_bg = lerp_color(th.btn_bg, pc.color, 0.36 if not th.is_light else 0.55)
                 lbl = t("pet_tab_fmt", n=i + 1, name=pc.name)
                 btn = Button(pygame.Rect(bx, list_top, bw, 32), lbl, active=(i == selected_pet_idx), accent=accent_bg)
                 btn.draw(surface, small_font, mouse_pos)
@@ -343,27 +507,27 @@ class DeviceDropdown:
         sel_pet = pets[selected_pet_idx] if (pets and 0 <= selected_pet_idx < len(pets)) else None
 
         if audio_mode == "global":
-            entries.append((True, t("dd_header_windows"), ("none", None), False, ACCENT_CYAN))
+            entries.append((True, t("dd_header_windows"), ("none", None), False, th.accent_cyan))
             for dev in devices:
                 is_sel = (not demo_mode) and current_device is not None and dev.index == current_device.index
                 suffix = t("dd_default_suffix") if dev.is_default else ""
-                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
-            entries.append((True, t("dd_header_test"), ("none", None), False, ACCENT_PINK))
-            entries.append((False, t("dd_demo_item"), ("demo", None), demo_mode, ACCENT_PINK))
+                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, th.accent_cyan))
+            entries.append((True, t("dd_header_test"), ("none", None), False, th.accent_pink))
+            entries.append((False, t("dd_demo_item"), ("demo", None), demo_mode, th.accent_pink))
         else:
-            entries.append((True, t("dd_header_windows_apps"), ("none", None), False, ACCENT_MINT))
+            entries.append((True, t("dd_header_windows_apps"), ("none", None), False, th.accent_mint))
             if not windows:
-                entries.append((True, t("dd_no_windows"), ("none", None), False, TEXT_MUTED))
+                entries.append((True, t("dd_no_windows"), ("none", None), False, th.text_muted))
             for win in windows:
                 is_sel = (
                     sel_pet is not None
                     and sel_pet.source_kind == "window"
                     and sel_pet.source_id.lower() == win.exe_name.lower()
                 )
-                col = ACCENT_MINT if win.has_audio_session else TEXT_MUTED
+                col = th.accent_mint if win.has_audio_session else th.text_muted
                 entries.append((False, win.display_name, ("window", win), is_sel, col))
 
-            entries.append((True, t("dd_header_devices"), ("none", None), False, ACCENT_CYAN))
+            entries.append((True, t("dd_header_devices"), ("none", None), False, th.accent_cyan))
             for dev in devices:
                 is_sel = (
                     sel_pet is not None
@@ -371,11 +535,11 @@ class DeviceDropdown:
                     and (sel_pet.source_id == dev.display_name or sel_pet.source_id == dev.name)
                 )
                 suffix = t("dd_default_suffix") if dev.is_default else ""
-                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, ACCENT_CYAN))
+                entries.append((False, f"{dev.display_name}{suffix}", ("device", dev), is_sel, th.accent_cyan))
 
-            entries.append((True, t("dd_header_test"), ("none", None), False, ACCENT_PINK))
+            entries.append((True, t("dd_header_test"), ("none", None), False, th.accent_pink))
             is_demo = sel_pet is not None and sel_pet.source_kind == "demo"
-            entries.append((False, t("dd_demo_item"), ("demo", None), is_demo, ACCENT_PINK))
+            entries.append((False, t("dd_demo_item"), ("demo", None), is_demo, th.accent_pink))
 
         # Render scrollable list viewport
         list_bottom = self.panel_rect.bottom - 18
@@ -399,19 +563,24 @@ class DeviceDropdown:
                 r = pygame.Rect(px, y, pw - (14 if self.max_scroll > 0 else 0), row_h)
                 hovered = r.collidepoint(mouse_pos)
                 if selected:
-                    bg = BTN_ACTIVE if audio_mode == "global" else lerp_color((32, 34, 60), ACCENT_MINT, 0.28)
-                    border = BTN_ACTIVE_BORDER if audio_mode == "global" else ACCENT_MINT
+                    bg = (
+                        th.btn_active
+                        if audio_mode == "global"
+                        else lerp_color(th.btn_bg, th.accent_mint, 0.28 if not th.is_light else 0.45)
+                    )
+                    border = th.btn_active_border if audio_mode == "global" else th.accent_mint
                 elif hovered:
-                    bg = BTN_HOVER
-                    border = ACCENT_CYAN
+                    bg = th.btn_hover
+                    border = th.accent_cyan
                 else:
-                    bg = (34, 36, 62)
-                    border = PANEL_BORDER
+                    bg = th.input_bg
+                    border = th.panel_border
                 pygame.draw.rect(surface, bg, r, border_radius=8)
                 pygame.draw.rect(surface, border, r, width=1, border_radius=8)
 
                 pygame.draw.circle(surface, tag_col, (r.left + 12, r.centery), 3)
-                txt = font.render(truncate_text(font, label, r.width - 30), True, TEXT_MAIN)
+                txt_col = th.text_on_accent if (selected and audio_mode == "global") else th.text_main
+                txt = font.render(truncate_text(font, label, r.width - 30), True, txt_col)
                 surface.blit(txt, (r.left + 22, r.centery - txt.get_height() // 2))
                 self.item_rects.append((r, payload))
             y += step
@@ -420,10 +589,10 @@ class DeviceDropdown:
         if self.max_scroll > 0:
             sb_x = self.panel_rect.right - 22
             sb_track = pygame.Rect(sb_x, list_top, 6, avail_h)
-            pygame.draw.rect(surface, (36, 38, 66), sb_track, border_radius=3)
+            pygame.draw.rect(surface, th.track_bg, sb_track, border_radius=3)
             thumb_h = max(24, int(avail_h * (visible_rows / len(entries))))
             thumb_y = list_top + int((avail_h - thumb_h) * (self.scroll_offset / self.max_scroll))
-            pygame.draw.rect(surface, ACCENT_CYAN, (sb_x, thumb_y, 6, thumb_h), border_radius=3)
+            pygame.draw.rect(surface, th.accent_cyan, (sb_x, thumb_y, 6, thumb_h), border_radius=3)
 
     def handle_click(
         self,
@@ -528,23 +697,23 @@ class MascotGallery:
         if not self.is_open:
             return
 
+        th = get_theme()
         self.width, self.height = surface.get_size()
         dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-        dim.fill((6, 6, 14, 195))
+        dim.fill(th.modal_dim)
         surface.blit(dim, (0, 0))
 
         self.panel_rect = pygame.Rect(20, 24, self.width - 40, self.height - 48)
-        pygame.draw.rect(surface, (24, 25, 46), self.panel_rect, border_radius=16)
-        pygame.draw.rect(surface, band_color, self.panel_rect, width=2, border_radius=16)
+        draw_themed_rect(surface, self.panel_rect, th.panel_alt_bg, band_color, border_radius=16, border_width=2)
 
         # Close cross (top-right of the panel) — hover highlight, perfectly centred ×
         self._close_rect = pygame.Rect(self.panel_rect.right - 40, self.panel_rect.top + 10, 28, 28)
         draw_close_cross(surface, self._close_rect, self._close_rect.collidepoint(mouse_pos))
 
         total_count = len(characters) + len(custom_characters)
-        hdr = font_title.render(t("gallery_hdr", count=total_count, band=band_label), True, TEXT_MAIN)
+        hdr = font_title.render(t("gallery_hdr", count=total_count, band=band_label), True, th.text_main)
         surface.blit(hdr, (self.panel_rect.left + 16, self.panel_rect.top + 12))
-        hint = font_small.render(t("gallery_hint"), True, TEXT_MUTED)
+        hint = font_small.render(t("gallery_hint"), True, th.text_muted)
         hint_x = self.panel_rect.right - self._close_rect.width - 22 - hint.get_width()
         surface.blit(hint, (max(self.panel_rect.left + 16, hint_x), self.panel_rect.top + 17))
 
@@ -588,16 +757,16 @@ class MascotGallery:
             )
 
             if selected:
-                bg = lerp_color((36, 38, 68), band_color, 0.34)
+                bg = lerp_color(th.btn_bg, band_color, 0.34 if not th.is_light else 0.28)
                 border = band_color
                 bw = 2
             elif hovered:
-                bg = BTN_HOVER
-                border = ACCENT_CYAN
+                bg = th.btn_hover
+                border = th.accent_cyan
                 bw = 2
             else:
-                bg = (32, 34, 58)
-                border = PANEL_BORDER
+                bg = th.input_bg
+                border = th.panel_border
                 bw = 1
 
             pygame.draw.rect(surface, bg, rect, border_radius=9)
@@ -609,48 +778,48 @@ class MascotGallery:
                 surface.blit(thumb, thumb.get_rect(center=(rect.centerx, rect.top + (tile_h - 18) // 2 + 1)))
             else:
                 cx, cy = rect.centerx, rect.top + (tile_h - 18) // 2 + 1
-                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 10, cy - 2, 20, 4), border_radius=2)
-                pygame.draw.rect(surface, ACCENT_CYAN, (cx - 2, cy - 10, 4, 20), border_radius=2)
+                pygame.draw.rect(surface, th.accent_cyan, (cx - 10, cy - 2, 20, 4), border_radius=2)
+                pygame.draw.rect(surface, th.accent_cyan, (cx - 2, cy - 10, 4, 20), border_radius=2)
 
             # Delete button "x" on hover for saved custom sprites
             if custom_path is not None and hovered:
                 del_r = pygame.Rect(rect.right - 18, rect.top + 3, 15, 15)
-                pygame.draw.rect(surface, (186, 46, 78), del_r, border_radius=4)
-                xt = font_small.render("x", True, TEXT_MAIN)
+                pygame.draw.rect(surface, th.accent_danger, del_r, border_radius=4)
+                xt = font_small.render("x", True, th.text_on_accent)
                 surface.blit(xt, xt.get_rect(center=del_r.center))
                 self.delete_custom_rects.append((del_r, custom_path))
 
             lbl_str = truncate_text(font_small, label, rect.width - 8)
-            txt = font_small.render(lbl_str, True, TEXT_MAIN if (selected or hovered) else TEXT_MUTED)
+            txt = font_small.render(lbl_str, True, th.text_main if (selected or hovered) else th.text_muted)
             surface.blit(txt, txt.get_rect(midbottom=(rect.centerx, rect.bottom - 4)))
             self.tile_rects.append((rect, key))
 
         # Scrollbar if needed
         if self.max_scroll_row > 0:
             sb_x = self.panel_rect.right - 16
-            pygame.draw.rect(surface, (36, 38, 66), (sb_x, top_y, 5, avail_h), border_radius=3)
-            th = max(24, int(avail_h * (self.ROWS / total_rows)))
-            ty_sb = top_y + int((avail_h - th) * (self.scroll_row / self.max_scroll_row))
-            pygame.draw.rect(surface, ACCENT_CYAN, (sb_x, ty_sb, 5, th), border_radius=3)
+            pygame.draw.rect(surface, th.track_bg, (sb_x, top_y, 5, avail_h), border_radius=3)
+            th_bar = max(24, int(avail_h * (self.ROWS / total_rows)))
+            ty_sb = top_y + int((avail_h - th_bar) * (self.scroll_row / self.max_scroll_row))
+            pygame.draw.rect(surface, th.accent_cyan, (sb_x, ty_sb, 5, th_bar), border_radius=3)
 
         # ---- Bottom Saved Sprite Presets Bar (4 slots + "+ Sauver") ----
         bar_y = self.panel_rect.bottom - preset_bar_h + 6
         pygame.draw.line(
             surface,
-            PANEL_BORDER,
+            th.panel_border,
             (self.panel_rect.left + 14, bar_y - 6),
             (self.panel_rect.right - 14, bar_y - 6),
             1,
         )
 
-        lbl_sv = font_small.render(t("gallery_saved_label"), True, ACCENT_CYAN)
+        lbl_sv = font_small.render(t("gallery_saved_label"), True, th.accent_cyan)
         surface.blit(lbl_sv, (self.panel_rect.left + 16, bar_y + 10))
 
         self._btn_save_preset = Button(
             pygame.Rect(self.panel_rect.right - 110, bar_y + 4, 94, 30),
             t("gallery_btn_save"),
             active=True,
-            accent=(44, 128, 152),
+            accent=lerp_color(th.btn_active, th.accent_cyan, 0.45),
         )
         self._btn_save_preset.draw(surface, font_small, mouse_pos)
 
@@ -664,8 +833,8 @@ class MascotGallery:
             sr = pygame.Rect(slots_left + idx * (slot_w + slot_gap), bar_y + 4, slot_w, 30)
             hov = sr.collidepoint(mouse_pos)
             has_data = pr is not None and len(pr.sprites) > 0
-            bg = (42, 46, 82) if (has_data and hov) else ((34, 38, 66) if has_data else (26, 28, 48))
-            bd = ACCENT_CYAN if hov else (BTN_ACTIVE_BORDER if has_data else PANEL_BORDER)
+            bg = th.btn_hover if (has_data and hov) else (th.btn_bg if has_data else th.panel_inner_bg)
+            bd = th.accent_cyan if hov else (th.btn_active_border if has_data else th.panel_border)
             pygame.draw.rect(surface, bg, sr, border_radius=7)
             pygame.draw.rect(surface, bd, sr, width=1, border_radius=7)
 
@@ -675,7 +844,7 @@ class MascotGallery:
                 else t("gallery_slot_empty", idx=idx + 1)
             )
             stxt = font_small.render(
-                truncate_text(font_small, slbl, sr.width - 10), True, TEXT_MAIN if has_data else TEXT_MUTED
+                truncate_text(font_small, slbl, sr.width - 10), True, th.text_main if has_data else th.text_muted
             )
             surface.blit(stxt, stxt.get_rect(center=sr.center))
             self.preset_rects.append((sr, idx))
