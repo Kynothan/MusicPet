@@ -18,6 +18,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - **Durcissement `AutoUpdater` (`src/updater.py`)** : vérification SHA-256 obligatoire en mode fail-closed (rejet si `SHA256SUMS.txt` ou l'entrée est absente) + allowlist stricte des domaines HTTPS GitHub (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), y compris après redirection.
 - **Industrialisation CI/CD (`.github/workflows/ci.yml`, `release.yml`, `build/build.ps1`)** : migration sur actions Node 24 (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `action-gh-release@v3`), pipeline hybride Ubuntu (Ruff, Mypy `platform=win32`, Pytest + coverage, Changelog, Conventional Commits PR, `pip-audit`) + job `windows-smoke` sur PR vers `main`, et quality gates complets avant chaque build PyInstaller / release.
 
+### Changed
+- **Refactoring architectural (Phase 4)** :
+  - Factorisation des structures Win32 communes (`WNDCLASSEXW`, `BITMAPINFO`, `BITMAPINFOHEADER`, `WNDPROC`) dans `src/win32_types.py` (réutilisé par `tray_icon.py` et `desktop_pets.py`, `win_ipc.py` reste 100 % stdlib).
+  - Découpage de `PetAnimator.update()` (411 → ~80 lignes) en sous-méthodes dédiées (`_step_peak_choreography`, `_step_idle_behavior`, `_step_spring_physics`, `_step_pose_state`, `_step_effects`).
+  - Découpage de `SettingsPage.draw()` (447 → ~75 lignes) et `handle_event()` (279 → ~60 lignes) en sections cohésives (`_draw_header`, `_draw_global_card`, `_draw_pet_tabs`, `_draw_pet_quick_rows`, `_draw_fields_grid`, `_handle_key_down`, `_handle_left_click`).
+  - Extraction des vues `src/stage_view.py` et `src/obs_view.py` et découpage de `_handle_events()` dans `main.py` (-327 lignes dans `main.py`), accompagnés de tests headless (`tests/test_views.py`).
+
 ### Fixed
 - Protection des déclarations `ctypes.WINFUNCTYPE` hors Windows (`win_ipc.py`, `tray_icon.py`, `desktop_pets.py`, `win_overlay.py`) pour permettre les imports et tests headless sur Linux CI.
 

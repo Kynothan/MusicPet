@@ -28,13 +28,16 @@ Instructions de travail pour les agents IA intervenant sur **MusicPet**.
 │   ├── process_loopback.py      # Capture audio par processus/fenêtre Windows (WASAPI Process Loopback)
 │   ├── pet_animator.py          # Physique ressort harmonique, squash/stretch, particules
 │   ├── desktop_pets.py          # Fenêtres Bureau Win32 per-pixel alpha (UpdateLayeredWindow)
+│   ├── win32_types.py           # Structures ctypes Win32 partagées (WNDCLASSEXW, BITMAPINFO, WNDPROC)
 │   ├── win_overlay.py           # Helpers Win32 (Topmost, multi-écran, hotkeys globaux, file dialog)
 │   ├── win_ipc.py               # IPC mono-instance WM_COPYDATA + AppUserModelID (stdlib uniquement !)
 │   ├── jump_list.py             # Windows Taskbar / Start Jump List (ICustomDestinationList)
 │   ├── tray_icon.py             # Icône & menu contextuel zone de notification Windows
 │   ├── settings.py              # Dataclasses AppSettings / PetConfig + persistance JSON
 │   ├── settings_ui.py           # Page Réglages, VU-mètre, EQ interactif, overlay d'aide
-│   ├── ui.py                    # Composants Scène, dropdown Source Audio, Galerie mascottes
+│   ├── stage_view.py            # Layout et rendu de la vue Scène (header, pets, badges, dock)
+│   ├── obs_view.py              # Rendu épuré Chroma Key / Mode OBS
+│   ├── ui.py                    # Composants UI communs, dropdown Source Audio, Galerie mascottes
 │   ├── sprite_loader.py         # Chargement PNG/GIF/WEBP/JPG & spritesheets
 │   ├── sprite_generator.py      # Génération pixel-art de base
 │   ├── mascots_pack.py          # Définitions des mascottes intégrées

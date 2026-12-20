@@ -12,7 +12,6 @@ Features:
 
 from __future__ import annotations
 
-import math
 import os
 import random
 import sys
@@ -59,26 +58,20 @@ from src.desktop_pets import DesktopPetManager
 from src.i18n import set_language, t
 from src.jump_list import TaskbarJumpList, apply_window_taskbar_properties
 from src.logging_setup import configure_logging, get_logger
+from src.obs_view import OBS_BG_OPTIONS, draw_obs_stage
 from src.paths import get_assets_dir, get_settings_path, is_frozen
 from src.pet_animator import PetAnimator
 from src.process_loopback import WindowAudioTarget
 from src.settings import AppSettings, PetConfig, clamp, make_default_pets
 from src.settings_ui import SettingsPage
 from src.sprite_loader import SpriteCharacter, load_all_builtin_characters, load_custom_sprite
+from src.stage_view import draw_stage, layout_stage_buttons
 from src.tray_icon import SystemTrayIcon
 from src.ui import (
-    ACCENT_CYAN,
-    ACCENT_PINK,
-    PANEL_BG,
-    PANEL_BORDER,
-    TEXT_MAIN,
-    TEXT_MUTED,
     Button,
     DeviceDropdown,
     MascotGallery,
     StageBackground,
-    lerp_color,
-    truncate_text,
 )
 from src.updater import AutoUpdater
 from src.win_overlay import (
@@ -157,12 +150,7 @@ class MusicPetApp:
         self._last_bureau_toggle_ts: float = 0.0
         self.obs_mode = False
         self.obs_bg_index = 0
-        self.obs_bg_options = [
-            ("obs_bg_green", (0, 255, 0)),
-            ("obs_bg_blue", (0, 0, 255)),
-            ("obs_bg_magenta", (255, 0, 255)),
-            ("obs_bg_dark", (14, 15, 30)),
-        ]
+        self.obs_bg_options = list(OBS_BG_OPTIONS)
         self.in_settings_page = False
         self.running = True
 
@@ -453,47 +441,7 @@ class MusicPetApp:
         self.toast_timer = duration
 
     def _layout_stage_buttons(self) -> None:
-        w, h = self.stage_size
-        dock_top = h - 224
-        inner_x = 34
-        inner_w = w - 68
-
-        # Header pills right-aligned
-        self.btn_bureau.rect = pygame.Rect(w - 94, 16, 74, 30)
-        self.btn_obs.rect = pygame.Rect(self.btn_bureau.rect.left - 62, 16, 54, 30)
-        self.btn_demo.rect = pygame.Rect(self.btn_obs.rect.left - 74, 16, 66, 30)
-        self.btn_pin.rect = pygame.Rect(self.btn_demo.rect.left - 80, 16, 72, 30)
-        self.btn_settings.rect = pygame.Rect(self.btn_pin.rect.left - 90, 16, 82, 30)
-        self.btn_update.rect = pygame.Rect(self.btn_settings.rect.left - 84 - 102, 16, 94, 30)
-
-        # Row 1: Source + Refresh
-        self.btn_refresh.rect = pygame.Rect(inner_x + inner_w - 34, dock_top + 16, 34, 34)
-        self.btn_source.rect = pygame.Rect(inner_x, dock_top + 16, inner_w - 42, 34)
-
-        # Row 2: Pet selector tabs (1..6)
-        n = max(1, len(self.settings.pets))
-        gap = 8
-        tab_w = (inner_w - gap * (n - 1)) // n
-        self.pet_tab_buttons = []
-        for i, cfg in enumerate(self.settings.pets):
-            tx = inner_x + i * (tab_w + gap)
-            accent_bg = lerp_color((32, 34, 60), cfg.color, 0.36)
-            self.pet_tab_buttons.append(Button(pygame.Rect(tx, dock_top + 60, tab_w, 36), cfg.name, accent=accent_bg))
-
-        # Row 3: < | Galerie (23) | > | + Sprite Perso | Masquer
-        row3_y = dock_top + 106
-        self.btn_prev_mascot.rect = pygame.Rect(inner_x, row3_y, 38, 34)
-        gal_w = max(160, inner_w - 38 - 38 - 134 - 94 - 32)
-        self.btn_gallery.rect = pygame.Rect(self.btn_prev_mascot.rect.right + 8, row3_y, gal_w, 34)
-        self.btn_next_mascot.rect = pygame.Rect(self.btn_gallery.rect.right + 8, row3_y, 38, 34)
-        self.btn_custom.rect = pygame.Rect(self.btn_next_mascot.rect.right + 8, row3_y, 134, 34)
-        self.btn_hide.rect = pygame.Rect(self.btn_custom.rect.right + 8, row3_y, 94, 34)
-
-        # Row 4: Click-Through toggle + Recentrer + Random trio + Info
-        row4_y = dock_top + 150
-        self.btn_click_through.rect = pygame.Rect(inner_x, row4_y, 186, 32)
-        self.btn_recenter.rect = pygame.Rect(self.btn_click_through.rect.right + 8, row4_y, 96, 32)
-        self.btn_random.rect = pygame.Rect(inner_x + inner_w - 110, row4_y, 110, 32)
+        layout_stage_buttons(self)
 
     def _assign_mascot_to_pet(self, pet_idx: int, choice_key: str) -> None:
         cfg = self.settings.pets[pet_idx]
@@ -1184,12 +1132,159 @@ class MusicPetApp:
             return False
         return True
 
+    def _handle_modal_or_settings_event(self, event: pygame.event.Event) -> bool:
+        """Route DROPFILE, Gallery modal, Audio Source modal, and Settings page events."""
+        if event.type == pygame.DROPFILE:
+            dropped = Path(event.file)
+            if dropped.suffix.lower() in SUPPORTED_IMAGE_EXTS:
+                if not self.in_settings_page and self.pet_rects:
+                    target_idx = self._nearest_pet_to_point(pygame.mouse.get_pos())
+                else:
+                    target_idx = self.selected_pet_idx
+                self.selected_pet_idx = target_idx
+                self._load_custom_for_pet(target_idx, str(dropped))
+            else:
+                self._notify(t("notif_formats"))
+            return True
+
+        if self.gallery.is_open:
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_g):
+                self.gallery.close()
+            elif event.type == pygame.MOUSEWHEEL:
+                self.gallery.handle_scroll(event.y)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):
+                self.gallery.handle_click(
+                    event.pos,
+                    event.button,
+                    on_select=lambda k: self._assign_mascot_to_pet(self.selected_pet_idx, k),
+                    on_load_preset=self._load_preset_from_slot,
+                    on_save_preset=self._save_preset_to_slot,
+                    on_save_next_preset=self._save_preset_next_slot,
+                    on_delete_custom=self._delete_saved_custom_sprite,
+                )
+            return True
+
+        if self.dropdown.is_open:
+            if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_a):
+                self.dropdown.close()
+            elif event.type == pygame.MOUSEWHEEL:
+                self.dropdown.handle_scroll(event.y)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                self.dropdown.handle_click(
+                    event.pos,
+                    on_set_mode=self._set_audio_mode,
+                    on_select_pet=self._select_pet,
+                    on_select_source=self._on_dropdown_select_source,
+                    on_refresh=self._refresh_all_audio_sources,
+                )
+            return True
+
+        if self.in_settings_page and not self.transparent_mode:
+            if (
+                event.type == pygame.KEYDOWN
+                and self.settings_page.focused_attr is None
+                and not self.settings_page.info_open
+                and event.key not in (pygame.K_ESCAPE, pygame.K_s)
+                and self._handle_view_shortcut(event, allow_randomize=False)
+            ):
+                return True
+            self.settings_page.handle_event(event, self.settings, self.selected_pet_idx, self._settings_callbacks())
+            return True
+
+        return False
+
+    def _handle_stage_key_down(self, event: pygame.event.Event) -> None:
+        if event.key == pygame.K_ESCAPE:
+            if self.dropdown.is_open:
+                self.dropdown.close()
+            elif self.obs_mode:
+                self.toggle_obs_mode()
+            elif self.transparent_mode:
+                self.toggle_transparent_mode()
+            else:
+                self.running = False
+        elif event.key == pygame.K_s and not self.transparent_mode:
+            self.dropdown.close()
+            self.in_settings_page = True
+        else:
+            self._handle_view_shortcut(event, allow_randomize=True)
+
+    def _handle_stage_left_click(self, pos: Tuple[int, int]) -> None:
+        if self.obs_mode:
+            for idx in range(len(self.pet_rects) - 1, -1, -1):
+                if self.pet_rects[idx].collidepoint(pos):
+                    self.selected_pet_idx = idx
+                    self._dragging_pet_idx = idx
+                    self._dragging_pet_moved = False
+                    break
+            return
+
+        if self._stage_update_visible() and self.btn_update.hit(pos):
+            self._trigger_update_action()
+        elif self.btn_settings.hit(pos):
+            self.in_settings_page = True
+        elif self.btn_pin.hit(pos):
+            self.toggle_always_on_top()
+        elif self.btn_demo.hit(pos):
+            self._toggle_demo()
+        elif self.btn_obs.hit(pos):
+            self.toggle_obs_mode()
+        elif self.btn_bureau.hit(pos):
+            self.toggle_transparent_mode()
+        elif self.btn_source.hit(pos):
+            self._open_source_picker()
+        elif self.btn_refresh.hit(pos):
+            self._refresh_all_audio_sources()
+        elif self.btn_prev_mascot.hit(pos):
+            self._cycle_mascot(self.selected_pet_idx, -1)
+        elif self.btn_next_mascot.hit(pos):
+            self._cycle_mascot(self.selected_pet_idx, 1)
+        elif self.btn_gallery.hit(pos):
+            self.gallery.open()
+        elif self.btn_custom.hit(pos):
+            self._assign_mascot_to_pet(self.selected_pet_idx, "custom")
+        elif self.btn_hide.hit(pos):
+            cfg = self.settings.pets[self.selected_pet_idx]
+            if cfg.visible and len(self._visible_pet_indices()) <= 1:
+                self._notify(t("notif_keep_one_visible"), 2.0)
+            else:
+                cfg.visible = not cfg.visible
+                self._save_settings()
+        elif self.btn_click_through.hit(pos):
+            self.toggle_click_through()
+        elif self.btn_recenter.hit(pos):
+            self._recenter_pets()
+        elif self.btn_random.hit(pos):
+            self._randomize_pets()
+        elif self.resize_handle_rect and self.resize_handle_rect.collidepoint(pos):
+            self._resizing_pet_idx = self.selected_pet_idx
+            self._resize_start_y = pos[1]
+            self._resize_start_size = self.settings.pets[self.selected_pet_idx].image_size
+        else:
+            for idx, btn in enumerate(self.pet_tab_buttons):
+                if btn.hit(pos):
+                    self.selected_pet_idx = idx
+                    cfg = self.settings.pets[idx]
+                    self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
+                    return
+            for idx, br in enumerate(self.badge_rects):
+                if br.collidepoint(pos):
+                    self.selected_pet_idx = idx
+                    cfg = self.settings.pets[idx]
+                    self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
+                    return
+            for idx in range(len(self.pet_rects) - 1, -1, -1):
+                if self.pet_rects[idx].collidepoint(pos):
+                    self.selected_pet_idx = idx
+                    self._dragging_pet_idx = idx
+                    self._dragging_pet_moved = False
+                    return
+
     def _handle_events(self) -> None:
         self._handle_tray_events()
         if not self.running:
             return
 
-        # Check Windows global hotkeys (works even when Click-Through is ON and unfocused!)
         for hk in self.hotkeys.poll():
             if hk == "toggle_click_through":
                 self.toggle_click_through()
@@ -1226,92 +1321,17 @@ class MusicPetApp:
                 self._sync_stage_size()
                 continue
 
-            # Drag & Drop a PNG/GIF file from Windows Explorer onto any pet!
-            if event.type == pygame.DROPFILE:
-                dropped = Path(event.file)
-                if dropped.suffix.lower() in SUPPORTED_IMAGE_EXTS:
-                    if not self.in_settings_page and self.pet_rects:
-                        target_idx = self._nearest_pet_to_point(pygame.mouse.get_pos())
-                    else:
-                        target_idx = self.selected_pet_idx
-                    self.selected_pet_idx = target_idx
-                    self._load_custom_for_pet(target_idx, str(dropped))
-                else:
-                    self._notify(t("notif_formats"))
+            if self._handle_modal_or_settings_event(event):
                 continue
 
-            # Gallery modal takes priority on BOTH Stage and Settings pages!
-            if self.gallery.is_open:
-                if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_g):
-                    self.gallery.close()
-                elif event.type == pygame.MOUSEWHEEL:
-                    self.gallery.handle_scroll(event.y)
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):
-                    self.gallery.handle_click(
-                        event.pos,
-                        event.button,
-                        on_select=lambda k: self._assign_mascot_to_pet(self.selected_pet_idx, k),
-                        on_load_preset=self._load_preset_from_slot,
-                        on_save_preset=self._save_preset_to_slot,
-                        on_save_next_preset=self._save_preset_next_slot,
-                        on_delete_custom=self._delete_saved_custom_sprite,
-                    )
-                continue
-
-            # Audio source picker modal (works over Stage and Settings alike)
-            if self.dropdown.is_open:
-                if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_a):
-                    self.dropdown.close()
-                elif event.type == pygame.MOUSEWHEEL:
-                    self.dropdown.handle_scroll(event.y)
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.dropdown.handle_click(
-                        event.pos,
-                        on_set_mode=self._set_audio_mode,
-                        on_select_pet=self._select_pet,
-                        on_select_source=self._on_dropdown_select_source,
-                        on_refresh=self._refresh_all_audio_sources,
-                    )
-                continue
-
-            # Settings page mode (same view shortcuts as Stage — R stays Stage-only)
-            if self.in_settings_page and not self.transparent_mode:
-                if (
-                    event.type == pygame.KEYDOWN
-                    and self.settings_page.focused_attr is None
-                    and not self.settings_page.info_open
-                    and event.key not in (pygame.K_ESCAPE, pygame.K_s)
-                    and self._handle_view_shortcut(event, allow_randomize=False)
-                ):
-                    continue
-                self.settings_page.handle_event(event, self.settings, self.selected_pet_idx, self._settings_callbacks())
-                continue
-
-            # Global keys in Stage / Bureau mode
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    if self.dropdown.is_open:
-                        self.dropdown.close()
-                    elif self.obs_mode:
-                        self.toggle_obs_mode()
-                    elif self.transparent_mode:
-                        self.toggle_transparent_mode()
-                    else:
-                        self.running = False
-                elif event.key == pygame.K_s and not self.transparent_mode:
-                    self.dropdown.close()
-                    self.in_settings_page = True
-                else:
-                    self._handle_view_shortcut(event, allow_randomize=True)
+                self._handle_stage_key_down(event)
                 continue
 
-            # ---- Stage Mode ----
-            # Right-click exits Mode OBS cleanly back to Stage
             if self.obs_mode and event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
                 self.toggle_obs_mode()
                 continue
 
-            # Mouse wheel over a pet on stage (or in Mode OBS) resizes it smoothly!
             if event.type == pygame.MOUSEWHEEL:
                 mpos = pygame.mouse.get_pos()
                 area = self.screen.get_rect() if self.obs_mode else self._stage_area_rect()
@@ -1340,348 +1360,22 @@ class MusicPetApp:
                     dy = self._resize_start_y - event.pos[1]
                     cfg = self.settings.pets[self._resizing_pet_idx]
                     cfg.image_size = int(clamp(self._resize_start_size + dy * 2, 64, 1024))
-                    continue
-                if self._dragging_pet_idx is not None:
+                elif self._dragging_pet_idx is not None:
                     stage = self.screen.get_rect() if self.obs_mode else self._stage_area_rect()
                     cfg = self.settings.pets[self._dragging_pet_idx]
                     cfg.pos_x_rel = clamp((event.pos[0] - stage.left) / max(1, stage.width), 0.06, 0.94)
                     cfg.pos_y_rel = clamp((event.pos[1] - stage.top) / max(1, stage.height), 0.25, 0.95)
                     self._dragging_pet_moved = True
-                    continue
+                continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                pos = event.pos
-                if self.obs_mode:
-                    for idx in range(len(self.pet_rects) - 1, -1, -1):
-                        if self.pet_rects[idx].collidepoint(pos):
-                            self.selected_pet_idx = idx
-                            self._dragging_pet_idx = idx
-                            self._dragging_pet_moved = False
-                            break
-                    continue
-                if self._stage_update_visible() and self.btn_update.hit(pos):
-                    self._trigger_update_action()
-                elif self.btn_settings.hit(pos):
-                    self.in_settings_page = True
-                elif self.btn_pin.hit(pos):
-                    self.toggle_always_on_top()
-                elif self.btn_demo.hit(pos):
-                    self._toggle_demo()
-                elif self.btn_obs.hit(pos):
-                    self.toggle_obs_mode()
-                elif self.btn_bureau.hit(pos):
-                    self.toggle_transparent_mode()
-                elif self.btn_source.hit(pos):
-                    self._open_source_picker()
-                elif self.btn_refresh.hit(pos):
-                    self._refresh_all_audio_sources()
-                elif self.btn_prev_mascot.hit(pos):
-                    self._cycle_mascot(self.selected_pet_idx, -1)
-                elif self.btn_next_mascot.hit(pos):
-                    self._cycle_mascot(self.selected_pet_idx, 1)
-                elif self.btn_gallery.hit(pos):
-                    self.gallery.open()
-                elif self.btn_custom.hit(pos):
-                    self._assign_mascot_to_pet(self.selected_pet_idx, "custom")
-                elif self.btn_hide.hit(pos):
-                    cfg = self.settings.pets[self.selected_pet_idx]
-                    if cfg.visible and len(self._visible_pet_indices()) <= 1:
-                        self._notify(t("notif_keep_one_visible"), 2.0)
-                    else:
-                        cfg.visible = not cfg.visible
-                        self._save_settings()
-                elif self.btn_click_through.hit(pos):
-                    self.toggle_click_through()
-                elif self.btn_recenter.hit(pos):
-                    self._recenter_pets()
-                elif self.btn_random.hit(pos):
-                    self._randomize_pets()
-                elif self.resize_handle_rect and self.resize_handle_rect.collidepoint(pos):
-                    self._resizing_pet_idx = self.selected_pet_idx
-                    self._resize_start_y = pos[1]
-                    self._resize_start_size = self.settings.pets[self.selected_pet_idx].image_size
-                else:
-                    handled = False
-                    for idx, btn in enumerate(self.pet_tab_buttons):
-                        if btn.hit(pos):
-                            self.selected_pet_idx = idx
-                            cfg = self.settings.pets[idx]
-                            self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
-                            handled = True
-                            break
-                    if not handled:
-                        # Hit test floor badges first
-                        for idx, br in enumerate(self.badge_rects):
-                            if br.collidepoint(pos):
-                                self.selected_pet_idx = idx
-                                cfg = self.settings.pets[idx]
-                                self.animators[idx].trigger_pet_poke(cfg.color, allow_spin=cfg.allow_spin)
-                                handled = True
-                                break
-                    if not handled:
-                        # Hit test pets for drag-and-drop repositioning (top-most first)
-                        for idx in range(len(self.pet_rects) - 1, -1, -1):
-                            if self.pet_rects[idx].collidepoint(pos):
-                                self.selected_pet_idx = idx
-                                self._dragging_pet_idx = idx
-                                self._dragging_pet_moved = False
-                                break
-
-    def _draw_pet_badge(
-        self,
-        idx: int,
-        cfg: PetConfig,
-        cx: int,
-        top_y: int,
-        sig: PetAudioSignal,
-        selected: bool,
-    ) -> pygame.Rect:
-        bw = 112 if len(self.settings.pets) <= 4 else 94
-        rect = pygame.Rect(cx - bw // 2, top_y, bw, 32)
-        bg = (34, 32, 58) if selected else (24, 24, 44)
-        border = cfg.color if selected else PANEL_BORDER
-        pygame.draw.rect(self.screen, bg, rect, border_radius=8)
-        pygame.draw.rect(self.screen, border, rect, width=2 if selected else 1, border_radius=8)
-
-        if self.settings.audio_mode == "per_pet":
-            short_src = cfg.source_label
-            for _pfx in ("prefix_window_audio", "prefix_window", "prefix_audio_pc", "prefix_input"):
-                short_src = short_src.replace(t(_pfx) + " ", "")
-            hz_lbl = short_src if short_src else f"{cfg.name} ({t('badge_global_suffix')})"
-        else:
-            hz_lbl = f"{cfg.name} ({int(cfg.freq_min)}-{int(cfg.freq_max)})"
-        lbl = self.fonts["small_bold"].render(
-            truncate_text(self.fonts["small_bold"], hz_lbl, bw - 12),
-            True,
-            cfg.color if selected else TEXT_MAIN,
-        )
-        self.screen.blit(lbl, (rect.left + 6, rect.top + 3))
-
-        bar_bg = pygame.Rect(rect.left + 6, rect.top + 21, rect.width - 12, 5)
-        pygame.draw.rect(self.screen, (42, 44, 72), bar_bg, border_radius=3)
-        fill_w = max(0, int(bar_bg.width * clamp(sig.energy, 0.0, 1.0)))
-        if fill_w > 0:
-            pygame.draw.rect(self.screen, cfg.color, (bar_bg.left, bar_bg.top, fill_w, bar_bg.height), border_radius=3)
-        return rect
+                self._handle_stage_left_click(event.pos)
 
     def _stage_update_visible(self) -> bool:
         return self.updater.state in ("available", "downloading", "verifying", "ready")
 
     def _draw_stage(self, audio: AudioFrame) -> None:
-        if self.screen.get_size() != self.stage_size:
-            self._sync_stage_size()
-        w, h = self.stage_size
-        mouse_pos = pygame.mouse.get_pos()
-        stage = self._stage_area_rect()
-        floor_y = int(stage.top + 0.84 * stage.height)
-
-        max_flash = max((a.beat_flash for a in self.animators), default=0.0)
-        self.bg.draw(self.screen, audio, max_flash, floor_y, self.settings.show_visualizer)
-
-        # Header bar
-        title = self.fonts["title"].render("MusicPet", True, TEXT_MAIN)
-        self.screen.blit(title, (24, 16))
-        dot_r = int(5 + max_flash * 4)
-        dot_col = lerp_color(
-            (70, 74, 112), ACCENT_PINK if audio.beat else ACCENT_CYAN, min(1.0, audio.volume + max_flash)
-        )
-        pygame.draw.circle(self.screen, dot_col, (128, 30), dot_r)
-
-        # BPM pill left of Settings button
-        bpm_text = t("bpm_format", bpm=int(round(audio.bpm))) if audio.bpm >= 30 else t("bpm_none")
-        bpm_rect = pygame.Rect(self.btn_settings.rect.left - 84, 16, 76, 30)
-        pygame.draw.rect(self.screen, (28, 30, 54), bpm_rect, border_radius=9)
-        pygame.draw.rect(
-            self.screen, lerp_color(PANEL_BORDER, ACCENT_CYAN, max_flash), bpm_rect, width=1, border_radius=9
-        )
-        bpm_surf = self.fonts["bold"].render(bpm_text, True, ACCENT_CYAN if audio.bpm >= 30 else TEXT_MUTED)
-        self.screen.blit(bpm_surf, bpm_surf.get_rect(center=bpm_rect.center))
-
-        # Subtle update pill left of BPM only when a newer release is available / downloading
-        if self._stage_update_visible():
-            ust = self.updater.state
-            uinfo = self.updater.available_update
-            if ust in ("downloading", "verifying"):
-                self.btn_update.label = t("btn_update_dl", pct=int(round(self.updater.progress * 100)))
-                self.btn_update.accent = (44, 128, 152)
-            elif ust == "ready" and uinfo is not None:
-                self.btn_update.label = t("btn_update_install", ver=uinfo.version)
-                self.btn_update.accent = (34, 156, 84)
-            else:
-                self.btn_update.label = t("btn_update_avail", ver=uinfo.version if uinfo else "")
-                self.btn_update.accent = (34, 156, 84)
-            self.btn_update.active = True
-            uw = max(84, min(116, self.fonts["small_bold"].size(self.btn_update.label)[0] + 20))
-            self.btn_update.rect = pygame.Rect(bpm_rect.left - 8 - uw, 16, uw, 30)
-            if self.btn_update.rect.left > 142:
-                self.btn_update.draw(self.screen, self.fonts["small_bold"], mouse_pos)
-
-        self.btn_settings.label = t("btn_settings")
-        self.btn_pin.label = t("btn_pin")
-        self.btn_demo.label = t("btn_demo")
-        self.btn_bureau.label = t("btn_bureau")
-        self.btn_custom.label = t("btn_custom")
-        self.btn_recenter.label = t("btn_recenter")
-        self.btn_random.label = t("btn_random")
-
-        self.btn_settings.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_pin.active = self.settings.always_on_top
-        self.btn_pin.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_demo.active = self.audio.demo_mode
-        self.btn_demo.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_obs.active = self.obs_mode
-        self.btn_obs.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_bureau.draw(self.screen, self.fonts["bold"], mouse_pos)
-
-        # Draw all active pets (1..6) at their drag-and-drop anchors!
-        self.pet_rects = []
-        self.badge_rects = []
-        self.resize_handle_rect = None
-
-        for i, cfg in enumerate(self.settings.pets):
-            sig = audio.pet_signals[i] if i < len(audio.pet_signals) else PetAudioSignal()
-            ax, ay = self._pet_stage_anchor(i)
-            is_sel = i == self.selected_pet_idx
-
-            if cfg.visible:
-                r = self.animators[i].draw(
-                    self.screen,
-                    anchor_x=ax,
-                    ground_y=ay,
-                    cfg=cfg,
-                    sig=sig,
-                    show_effects=self.settings.show_visualizer,
-                    transparent_mode=False,
-                    selected=is_sel,
-                )
-                self.pet_rects.append(r)
-
-                # Interactive resize handle on top-right corner of selected pet when hovered or resizing
-                if is_sel and (r.inflate(24, 24).collidepoint(mouse_pos) or self._resizing_pet_idx == i):
-                    hr = pygame.Rect(r.right - 8, r.top - 8, 16, 16)
-                    pygame.draw.rect(self.screen, (22, 24, 44), hr, border_radius=4)
-                    pygame.draw.rect(self.screen, ACCENT_CYAN, hr, width=2, border_radius=4)
-                    pygame.draw.line(
-                        self.screen, ACCENT_CYAN, (hr.left + 4, hr.bottom - 4), (hr.right - 4, hr.top + 4), 2
-                    )
-                    self.resize_handle_rect = hr
-            else:
-                ph = pygame.Rect(ax - 46, ay - 96, 92, 92)
-                self.pet_rects.append(ph)
-                ph_s = pygame.Surface(ph.size, pygame.SRCALPHA)
-                pygame.draw.rect(ph_s, (*cfg.color, 20 if is_sel else 10), ph_s.get_rect(), border_radius=14)
-                pygame.draw.rect(ph_s, (*cfg.color, 90 if is_sel else 45), ph_s.get_rect(), width=1, border_radius=14)
-                self.screen.blit(ph_s, ph.topleft)
-                mt = self.fonts["small"].render(t("masked_label"), True, TEXT_MUTED)
-                self.screen.blit(mt, mt.get_rect(center=ph.center))
-
-            badge_y = min(stage.bottom - 26, ay + 12)
-            self.badge_rects.append(self._draw_pet_badge(i, cfg, ax, badge_y, sig, is_sel))
-
-        # ---- Bottom Control Dock ----
-        dock_top = h - 224
-        dock = pygame.Rect(20, dock_top, w - 40, 210)
-        pygame.draw.rect(self.screen, PANEL_BG, dock, border_radius=16)
-        pygame.draw.rect(self.screen, PANEL_BORDER, dock, width=1, border_radius=16)
-
-        # Row 1: Source Audio + Refresh
-        sel_cfg_top = self.settings.pets[self.selected_pet_idx]
-        if self.settings.audio_mode == "per_pet":
-            pet_src = sel_cfg_top.source_label or (
-                t("source_global_dev", dev=self.audio.current_device.display_name)
-                if self.audio.current_device
-                else t("source_global_audio_pc")
-            )
-            src_label = t("source_pet_fmt", n=self.selected_pet_idx + 1, src=pet_src)
-        elif self.audio.demo_mode:
-            src_label = t("source_global_demo")
-        elif self.audio.current_device:
-            src_label = t("source_global_fmt", dev=self.audio.current_device.display_name)
-        else:
-            src_label = t("source_global_none")
-        self.btn_source.label = src_label
-        self.btn_source.draw(self.screen, self.fonts["ui"], mouse_pos)
-        cx_ch, cy_ch = self.btn_source.rect.right - 16, self.btn_source.rect.centery
-        pygame.draw.polygon(
-            self.screen, TEXT_MUTED, [(cx_ch - 5, cy_ch - 2), (cx_ch + 5, cy_ch - 2), (cx_ch, cy_ch + 4)]
-        )
-
-        self.btn_refresh.draw(self.screen, self.fonts["bold"], mouse_pos)
-        rcx, rcy = self.btn_refresh.rect.center
-        pygame.draw.arc(
-            self.screen, TEXT_MAIN, pygame.Rect(rcx - 7, rcy - 7, 14, 14), math.radians(35), math.radians(325), 2
-        )
-        pygame.draw.polygon(self.screen, TEXT_MAIN, [(rcx + 4, rcy - 7), (rcx + 8, rcy - 3), (rcx + 2, rcy - 2)])
-
-        # Row 2: Pet selector tabs
-        for i, btn in enumerate(self.pet_tab_buttons):
-            cfg = self.settings.pets[i]
-            char = self.animators[i].character
-            cname = char.name if (cfg.visible and char is not None) else t("masked_label")
-            btn.label = f"{cfg.name}: {cname}" if len(self.settings.pets) <= 3 else f"P{i + 1}: {cname}"
-            btn.active = i == self.selected_pet_idx
-            btn.draw(self.screen, self.fonts["small_bold"] if btn.active else self.fonts["small"], mouse_pos)
-            pygame.draw.circle(self.screen, cfg.color, (btn.rect.left + 10, btn.rect.centery), 4)
-
-        # Row 3: Mascot controls for selected pet
-        sel_cfg = self.settings.pets[self.selected_pet_idx]
-        self.btn_prev_mascot.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_gallery.label = t("btn_gallery_fmt", count=len(self.builtin_characters), n=self.selected_pet_idx + 1)
-        self.btn_gallery.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_next_mascot.draw(self.screen, self.fonts["bold"], mouse_pos)
-        self.btn_custom.active = bool(sel_cfg.custom_sprite_path)
-        self.btn_custom.draw(self.screen, self.fonts["ui"], mouse_pos)
-        self.btn_hide.label = t("btn_hide") if sel_cfg.visible else t("btn_show")
-        self.btn_hide.active = not sel_cfg.visible
-        self.btn_hide.draw(self.screen, self.fonts["ui"], mouse_pos)
-
-        # Row 4: Click-Through quick toggle + quick info + Random
-        self.btn_click_through.label = (
-            f"{t('btn_click_through')} : {t('on') if self.settings.click_through else t('off')}"
-        )
-        self.btn_click_through.active = self.settings.click_through
-        self.btn_click_through.draw(self.screen, self.fonts["small_bold"], mouse_pos)
-        self.btn_recenter.draw(self.screen, self.fonts["small_bold"], mouse_pos)
-
-        info_x = self.btn_recenter.rect.right + 14
-        info_max_w = max(60, self.btn_random.rect.left - 14 - info_x)
-        info_s = t(
-            "stage_info_fmt",
-            n=self.selected_pet_idx + 1,
-            fmin=int(sel_cfg.freq_min),
-            fmax=int(sel_cfg.freq_max),
-            size=sel_cfg.image_size,
-            opacity=int(sel_cfg.opacity),
-            fps=self.settings.frame_rate,
-        )
-        info_surf = self.fonts["small"].render(truncate_text(self.fonts["small"], info_s, info_max_w), True, TEXT_MUTED)
-        self.screen.blit(info_surf, (info_x, self.btn_click_through.rect.top + 8))
-
-        self.btn_random.draw(self.screen, self.fonts["small_bold"], mouse_pos)
-
-        # Footer hints
-        tip = self.fonts["small"].render(
-            t("stage_tip"),
-            True,
-            (122, 128, 164),
-        )
-        self.screen.blit(tip, tip.get_rect(center=(w // 2, dock.bottom - 14)))
-
-        # Toast pill
-        if self.toast_timer > 0.0 and self.toast_text:
-            alpha = min(235, int(235 * min(1.0, self.toast_timer * 2.0)))
-            msg = truncate_text(self.fonts["small"], self.toast_text, w - 120)
-            tw, th = self.fonts["small"].size(msg)
-            toast_surf = pygame.Surface((tw + 26, th + 10), pygame.SRCALPHA)
-            pygame.draw.rect(toast_surf, (18, 20, 40, alpha), toast_surf.get_rect(), border_radius=12)
-            pygame.draw.rect(toast_surf, (*ACCENT_CYAN, alpha), toast_surf.get_rect(), width=1, border_radius=12)
-            txt = self.fonts["small"].render(msg, True, TEXT_MAIN)
-            toast_surf.blit(txt, (13, 5))
-            self.screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 56)))
-
-        # Modals
-        self._draw_dropdown_if_open(mouse_pos)
-        self._draw_gallery_if_open(mouse_pos)
+        draw_stage(self, audio)
 
     def _draw_dropdown_if_open(self, mouse_pos: Tuple[int, int]) -> None:
         if not self.dropdown.is_open:
@@ -1724,40 +1418,18 @@ class MusicPetApp:
         """Clean UI-free Chroma Key / OBS Window Capture mode (press B for Green/Blue/Magenta/Dark)."""
         if self.screen.get_size() != self.stage_size:
             self._sync_stage_size()
-        w, h = self.stage_size
         _, bg_col = self.obs_bg_options[self.obs_bg_index]
-        self.screen.fill(bg_col)
-        self.pet_rects = []
-
-        for i, cfg in enumerate(self.settings.pets):
-            sig = audio.pet_signals[i] if i < len(audio.pet_signals) else PetAudioSignal()
-            ax = int(cfg.pos_x_rel * w)
-            ay = int(cfg.pos_y_rel * h)
-            if cfg.visible:
-                r = self.animators[i].draw(
-                    self.screen,
-                    anchor_x=ax,
-                    ground_y=ay,
-                    cfg=cfg,
-                    sig=sig,
-                    show_effects=self.settings.show_visualizer,
-                    transparent_mode=True,
-                    selected=False,
-                )
-                self.pet_rects.append(r)
-            else:
-                self.pet_rects.append(pygame.Rect(0, 0, 0, 0))
-
-        # Brief fade-out hint toast only right after entering OBS mode (disappears completely for clean capture!)
-        if self.toast_timer > 0.0 and self.toast_text:
-            alpha = min(220, int(220 * min(1.0, self.toast_timer * 2.0)))
-            msg = truncate_text(self.fonts["small"], self.toast_text, w - 80)
-            tw, th = self.fonts["small"].size(msg)
-            toast_surf = pygame.Surface((tw + 24, th + 10), pygame.SRCALPHA)
-            pygame.draw.rect(toast_surf, (18, 20, 40, alpha), toast_surf.get_rect(), border_radius=10)
-            txt = self.fonts["small"].render(msg, True, TEXT_MAIN)
-            toast_surf.blit(txt, (12, 5))
-            self.screen.blit(toast_surf, toast_surf.get_rect(midtop=(w // 2, 16)))
+        self.pet_rects = draw_obs_stage(
+            self.screen,
+            self.stage_size,
+            bg_col,
+            self.settings,
+            self.animators,
+            audio,
+            self.fonts,
+            self.toast_text,
+            self.toast_timer,
+        )
 
     def _draw_transparent_pets(self, audio: AudioFrame) -> None:
         for pet_idx, win in list(self.desktop_pets.windows.items()):

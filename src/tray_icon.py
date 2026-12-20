@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ctypes
-import sys
 from ctypes import wintypes
 from typing import Callable, Dict, List, Optional
 
@@ -12,8 +11,7 @@ import pygame
 
 from .i18n import t
 from .version import APP_VERSION
-
-IS_WIN32 = sys.platform == "win32"
+from .win32_types import BITMAPINFO, BITMAPINFOHEADER, IS_WIN32, WNDCLASSEXW, WNDPROC
 
 WM_NULL = 0x0000
 WM_USER = 0x0400
@@ -58,13 +56,6 @@ CMD_UPDATE = 1007
 CMD_OPEN_SETTINGS = 1008
 CMD_TOGGLE_OBS = 1009
 
-LRESULT = ctypes.c_ssize_t
-WNDPROC = (
-    ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-    if IS_WIN32
-    else ctypes.CFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-)
-
 
 class _GUID(ctypes.Structure):
     _fields_ = [
@@ -72,23 +63,6 @@ class _GUID(ctypes.Structure):
         ("Data2", wintypes.WORD),
         ("Data3", wintypes.WORD),
         ("Data4", ctypes.c_ubyte * 8),
-    ]
-
-
-class _WNDCLASSEXW(ctypes.Structure):
-    _fields_ = [
-        ("cbSize", wintypes.UINT),
-        ("style", wintypes.UINT),
-        ("lpfnWndProc", WNDPROC),
-        ("cbClsExtra", ctypes.c_int),
-        ("cbWndExtra", ctypes.c_int),
-        ("hInstance", wintypes.HINSTANCE),
-        ("hIcon", wintypes.HICON),
-        ("hCursor", wintypes.HANDLE),
-        ("hbrBackground", wintypes.HBRUSH),
-        ("lpszMenuName", wintypes.LPCWSTR),
-        ("lpszClassName", wintypes.LPCWSTR),
-        ("hIconSm", wintypes.HICON),
     ]
 
 
@@ -112,29 +86,6 @@ class _NOTIFYICONDATAW(ctypes.Structure):
     ]
 
 
-class _BITMAPINFOHEADER(ctypes.Structure):
-    _fields_ = [
-        ("biSize", wintypes.DWORD),
-        ("biWidth", wintypes.LONG),
-        ("biHeight", wintypes.LONG),
-        ("biPlanes", wintypes.WORD),
-        ("biBitCount", wintypes.WORD),
-        ("biCompression", wintypes.DWORD),
-        ("biSizeImage", wintypes.DWORD),
-        ("biXPelsPerMeter", wintypes.LONG),
-        ("biYPelsPerMeter", wintypes.LONG),
-        ("biClrUsed", wintypes.DWORD),
-        ("biClrImportant", wintypes.DWORD),
-    ]
-
-
-class _BITMAPINFO(ctypes.Structure):
-    _fields_ = [
-        ("bmiHeader", _BITMAPINFOHEADER),
-        ("bmiColors", wintypes.DWORD * 3),
-    ]
-
-
 class _ICONINFO(ctypes.Structure):
     _fields_ = [
         ("fIcon", wintypes.BOOL),
@@ -154,14 +105,14 @@ if IS_WIN32:
     _kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
     _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
-    _user32.RegisterClassExW.argtypes = [ctypes.POINTER(_WNDCLASSEXW)]
+    _user32.RegisterClassExW.argtypes = [ctypes.POINTER(WNDCLASSEXW)]
     _user32.RegisterClassExW.restype = wintypes.ATOM
 
     _user32.RegisterWindowMessageW.argtypes = [wintypes.LPCWSTR]
     _user32.RegisterWindowMessageW.restype = wintypes.UINT
 
     _user32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    _user32.DefWindowProcW.restype = LRESULT
+    _user32.DefWindowProcW.restype = ctypes.c_ssize_t
 
     _user32.CreateWindowExW.argtypes = [
         wintypes.DWORD,
@@ -195,7 +146,7 @@ if IS_WIN32:
     _user32.TranslateMessage.restype = wintypes.BOOL
 
     _user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
-    _user32.DispatchMessageW.restype = LRESULT
+    _user32.DispatchMessageW.restype = ctypes.c_ssize_t
 
     _user32.CreatePopupMenu.argtypes = []
     _user32.CreatePopupMenu.restype = wintypes.HMENU
@@ -243,7 +194,7 @@ if IS_WIN32:
 
     _gdi32.CreateDIBSection.argtypes = [
         wintypes.HDC,
-        ctypes.POINTER(_BITMAPINFO),
+        ctypes.POINTER(BITMAPINFO),
         wintypes.UINT,
         ctypes.POINTER(ctypes.c_void_p),
         wintypes.HANDLE,
@@ -282,8 +233,8 @@ def _surface_to_hicon(surface: Optional[pygame.Surface], size: int = 32) -> int:
         if not screen_dc:
             return int(_user32.LoadIconW(None, ctypes.cast(IDI_APPLICATION, wintypes.LPCWSTR)) or 0)
         try:
-            bmi = _BITMAPINFO()
-            bmi.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+            bmi = BITMAPINFO()
+            bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
             bmi.bmiHeader.biWidth = size
             bmi.bmiHeader.biHeight = -size  # top-down
             bmi.bmiHeader.biPlanes = 1
@@ -342,8 +293,8 @@ class SystemTrayIcon:
 
     def _init_win32(self, icon_surface: Optional[pygame.Surface]) -> None:
         hinst = _kernel32.GetModuleHandleW(None)
-        wc = _WNDCLASSEXW()
-        wc.cbSize = ctypes.sizeof(_WNDCLASSEXW)
+        wc = WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
         wc.lpfnWndProc = self._wndproc_ref
         wc.hInstance = hinst
         wc.lpszClassName = self.CLASS_NAME

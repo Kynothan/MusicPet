@@ -267,6 +267,348 @@ class PetAnimator:
             )
         )
 
+    def _try_ground_hop(self, power: float, squash_kick: float) -> bool:
+        if self.y_offset >= -2.0 and self.land_pause_timer <= 0.0:
+            self.y_offset = 0.0
+            self.vy = -power
+            self.v_squash += squash_kick
+            return True
+        return False
+
+    def _maybe_flip(self, spd: float, min_interval: float = 1.2) -> None:
+        if self.flip_cooldown <= 0.0:
+            self.dance_flip_x = not self.dance_flip_x
+            self.flip_cooldown = min_interval / max(0.5, spd)
+
+    def _step_peak_choreography(
+        self,
+        cfg: PetConfig,
+        energy: float,
+        peak_strength: float,
+        squash_max: float,
+        horiz_link: float,
+        size_scale: float,
+        spd: float,
+        imp_scale: float,
+        fever_boost: float,
+        is_grounded: bool,
+    ) -> None:
+        """Apply beat impulse, dance-move selection, spin-jumps, and celebration particles."""
+        self.groove_side *= -1
+        self.groove_timer = 0.0
+        self.since_last_beat = 0.0
+        self.beat_streak += 1
+        self.beats_in_move += 1
+        self.beat_flash = min(1.0, 0.55 + peak_strength * 0.42)
+
+        if self.beat_streak >= 4:
+            self.fever_timer = 2.4
+
+        # Switch choreography smoothly every 5-8 beats
+        if self.beats_in_move >= self.move_beat_limit:
+            self.dance_move = self._pick_next_dance_move(cfg.freq_min)
+            self.beats_in_move = 0
+            self.move_beat_limit = random.randint(5, 8)
+
+        hop_power = (
+            (145.0 + peak_strength * 155.0 + energy * 38.0)
+            * (0.72 + 0.28 * size_scale)
+            * fever_boost
+            * (0.72 + 0.28 * spd)
+        )
+
+        # Trigger 360-degree celebratory spin-jump on huge drops or every 8th beat (when enabled & grounded)
+        do_spin = (
+            cfg.allow_spin
+            and is_grounded
+            and self.spin_timer <= 0.0
+            and (
+                (peak_strength > 0.78 and random.random() < 0.35)
+                or (self.beat_streak > 0 and self.beat_streak % 8 == 0)
+            )
+        )
+        if do_spin:
+            self.spin_duration = max(0.28, min(0.52, 0.38 / max(0.6, spd)))
+            self.spin_timer = self.spin_duration
+            self.spin_dir = self.groove_side
+            hop_power *= 1.12
+            self.hype_timer = 0.26
+            self._maybe_flip(spd, 1.0)
+            for _ in range(3):
+                self._spawn_particle("star", cfg.color)
+            for _ in range(3):
+                self._spawn_particle("confetti", cfg.color)
+
+        # Move-specific impulses (smooth, musical, never jittery; all jumps push off from ground!)
+        if self.dance_move == "headbang":
+            self._try_ground_hop(hop_power * 0.65, -(1.8 + peak_strength * 2.4) * (0.4 + squash_max * 1.2))
+            self.v_angle += self.groove_side * (62.0 + peak_strength * 72.0) * imp_scale
+            self.vx += self.groove_side * (22.0 + peak_strength * 34.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+        elif self.dance_move == "shuffle":
+            self._try_ground_hop(hop_power * 0.82, (1.4 + peak_strength * 2.6) * (0.4 + squash_max * 1.2))
+            self.vx += self.groove_side * (64.0 + peak_strength * 82.0) * (0.45 + 0.55 * horiz_link) * imp_scale
+            self.v_angle += self.groove_side * (48.0 + peak_strength * 62.0) * imp_scale
+            if peak_strength > 0.52:
+                self._maybe_flip(spd, 1.3)
+        elif self.dance_move == "shimmy":
+            self._try_ground_hop(hop_power * 0.76, (1.5 + peak_strength * 2.6) * (0.4 + squash_max * 1.25))
+            self.vx += self.groove_side * (48.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+            self.v_angle += self.groove_side * (52.0 + peak_strength * 64.0) * imp_scale
+            self._maybe_flip(spd, 1.4)
+        else:
+            # "bounce" or "double_hop"
+            did_hop = self._try_ground_hop(hop_power, (1.6 + peak_strength * 3.1) * (0.4 + squash_max * 1.3))
+            self.vx += self.groove_side * (42.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
+            self.v_angle += self.groove_side * (44.0 + peak_strength * 62.0) * imp_scale
+            if self.dance_move == "double_hop" and did_hop and not do_spin and (self.beats_in_move % 2 == 0):
+                # Occasional cheeky second mini-hop right after landing!
+                self.queued_hop_power = hop_power * 0.56
+
+        if (
+            self.character is not None
+            and not self.character.is_builtin
+            and len(self.character.frames) == 1
+            and peak_strength > 0.50
+            and self.flip_cooldown <= 0.0
+        ):
+            self.custom_flip_x = not self.custom_flip_x
+            self.flip_cooldown = 1.1 / max(0.5, spd)
+
+        if peak_strength > 0.40 or energy > 0.48 or self.fever_timer > 0.0:
+            self.hype_timer = max(self.hype_timer, 0.18)
+            self._spawn_beat_ring(peak_strength, cfg.color, cfg.image_size)
+            if cfg.freq_min >= 1800.0:
+                self._spawn_particle(random.choice(("spark", "star")), cfg.color)
+                if peak_strength > 0.60:
+                    self._spawn_particle("note1", cfg.color)
+            else:
+                self._spawn_particle(random.choice(("note1", "note2")), cfg.color)
+                if peak_strength > 0.68 or self.fever_timer > 0.0:
+                    self._spawn_particle(random.choice(("spark", "star")), cfg.color)
+                if self.fever_timer > 0.0 and random.random() < 0.28:
+                    self._spawn_particle("confetti", cfg.color)
+
+    def _step_idle_behavior(self, dt: float, cfg: PetConfig, squash_max: float, size_scale: float, spd: float) -> None:
+        """Drive cute ambient walking & fidgets while awake and waiting for music (0.7s..6.8s)."""
+        self.groove_timer = 0.0
+        if not (0.7 < self.silence_timer < 6.8):
+            self.idle_walk_timer = 0.0
+            return
+
+        max_walk = 44.0 * size_scale
+        if self.idle_walk_timer > 0.0:
+            self.idle_walk_timer = max(0.0, self.idle_walk_timer - dt)
+            walk_speed = 36.0 * (0.65 + 0.35 * size_scale)
+            self.idle_walk_offset += self.idle_walk_dir * walk_speed * dt
+            if self.idle_walk_offset >= max_walk:
+                self.idle_walk_offset = max_walk
+                self.idle_walk_dir = -1
+            elif self.idle_walk_offset <= -max_walk:
+                self.idle_walk_offset = -max_walk
+                self.idle_walk_dir = 1
+            self.dance_flip_x = self.idle_walk_dir < 0
+            self.walk_cycle = (self.walk_cycle + dt * 7.8) % math.tau
+            return
+
+        self.idle_action_timer -= dt
+        if self.idle_action_timer > 0.0:
+            return
+
+        act = random.choices(("walk", "look", "stretch", "mini_hop"), weights=(6, 2, 1, 1), k=1)[0]
+        if act == "walk":
+            if self.idle_walk_offset > max_walk * 0.55:
+                self.idle_walk_dir = -1
+            elif self.idle_walk_offset < -max_walk * 0.55:
+                self.idle_walk_dir = 1
+            else:
+                self.idle_walk_dir = random.choice((-1, 1))
+            self.idle_walk_timer = random.uniform(1.2, 2.3)
+            self.dance_flip_x = self.idle_walk_dir < 0
+            self.idle_action_timer = random.uniform(0.8, 1.6)
+        elif act == "look":
+            self._maybe_flip(spd, 1.0)
+            self.v_angle += random.choice((-1, 1)) * 22.0
+            self.idle_action_timer = random.uniform(1.0, 1.9)
+        elif act == "stretch":
+            self.v_squash += 1.6 * (0.4 + squash_max)
+            self.blink_duration = 0.16
+            self.idle_action_timer = random.uniform(1.1, 2.0)
+        else:
+            if self.y_offset >= -1.0:
+                self.y_offset = 0.0
+                self.vy = -140.0 * (0.75 + 0.25 * size_scale)
+                self.v_squash += 1.5
+                self._spawn_particle("spark", cfg.color)
+            self.idle_action_timer = random.uniform(1.0, 1.8)
+
+    def _step_spring_physics(
+        self,
+        dt: float,
+        cfg: PetConfig,
+        band_active: bool,
+        is_idle_walking: bool,
+        energy: float,
+        squash_max: float,
+        horiz_link: float,
+        size_scale: float,
+        spd: float,
+    ) -> None:
+        """Sub-step damped harmonic oscillator integration for jump, squash, sway, and tilt."""
+        eff_spring_freq = max(1.0, min(12.0, cfg.spring_freq * (0.75 + 0.25 * spd)))
+        omega = math.tau * eff_spring_freq
+        k_spring = omega * omega
+        c_damp = max(1.0, min(40.0, cfg.spring_damping))
+        gravity = (1650.0 + 450.0 * spd) * (0.75 + 0.25 * size_scale)
+        max_jump_h = 38.0 * (0.72 + 0.28 * size_scale)
+
+        substeps = 4 if dt > 0.012 else 2
+        sdt = dt / substeps
+
+        target_x = 0.0
+        target_angle = 0.0
+        if band_active:
+            if self.dance_move == "shuffle":
+                target_x = self.groove_side * (11.0 + energy * 18.0) * (0.4 + 0.6 * horiz_link)
+                target_angle = -self.groove_side * (5.0 + energy * 12.0)
+            elif self.dance_move == "shimmy":
+                wiggle_w = 9.5 * spd
+                target_x = (
+                    self.groove_side * (6.0 + energy * 11.0) + math.sin(self.time * wiggle_w) * energy * 7.0
+                ) * (0.35 + 0.65 * horiz_link)
+                target_angle = math.sin(self.time * wiggle_w) * (4.0 + energy * 9.0)
+            elif self.dance_move == "headbang":
+                target_x = self.groove_side * (3.5 + energy * 8.0) * (0.35 + 0.65 * horiz_link)
+                target_angle = -self.groove_side * (6.0 + energy * 13.0)
+            else:
+                target_x = self.groove_side * (6.5 + energy * 14.0) * (0.35 + 0.65 * horiz_link)
+                target_x += math.sin(self.time * (5.0 * spd)) * energy * 4.5
+                target_angle = -self.groove_side * (4.0 + energy * 11.5)
+        elif is_idle_walking:
+            target_angle = math.sin(self.walk_cycle) * 7.5
+
+        for _ in range(substeps):
+            if self.y_offset < 0.0 or self.vy < 0.0:
+                self.vy += gravity * sdt
+                self.y_offset += self.vy * sdt
+                if self.y_offset < -max_jump_h:
+                    self.y_offset = -max_jump_h
+                    if self.vy < 0.0:
+                        self.vy = 0.0
+                if self.y_offset >= 0.0:
+                    impact = abs(self.vy)
+                    self.y_offset = 0.0
+                    self.vy = 0.0
+                    self.land_pause_timer = max(self.land_pause_timer, 0.065 / max(0.65, spd))
+                    if impact > 55.0 and squash_max > 0.01:
+                        self.v_squash -= min(6.2, (impact / 76.0) * (0.5 + squash_max * 1.35))
+
+            if band_active:
+                rhythm_pulse = abs(math.sin(self.groove_phase * math.pi))
+                if self.dance_move == "headbang":
+                    sq_drive = energy * (0.80 + 0.28 * rhythm_pulse)
+                else:
+                    sq_drive = energy * (0.72 + 0.22 * rhythm_pulse)
+                target_squash = -sq_drive * squash_max if self.y_offset >= -4.0 else min(0.30, squash_max * 0.45)
+            elif is_idle_walking:
+                target_squash = -abs(math.cos(self.walk_cycle)) * min(0.08, max(0.03, squash_max * 0.20))
+            else:
+                breath_speed = 1.6 if self.silence_timer > 7.0 else 2.6
+                target_squash = math.sin(self.time * breath_speed) * min(0.045, max(0.016, squash_max * 0.15))
+
+            a_sq = k_spring * (target_squash - self.squash) - c_damp * self.v_squash
+            self.v_squash += a_sq * sdt
+            self.squash = max(-0.58, min(0.45, self.squash + self.v_squash * sdt))
+
+            k_sway = max(28.0, k_spring * (0.14 + 0.06 * spd))
+            c_sway = max(5.5, c_damp * 0.90)
+            self.vx += (k_sway * (target_x - self.x_offset) - c_sway * self.vx) * sdt
+            self.x_offset = max(-20.0 * size_scale, min(20.0 * size_scale, self.x_offset + self.vx * sdt))
+
+            self.v_angle += (k_sway * 1.20 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
+            self.angle = max(-24.0, min(24.0, self.angle + self.v_angle * sdt))
+
+    def _step_pose_state(
+        self, dt: float, cfg: PetConfig, band_active: bool, is_idle_walking: bool, energy: float, spd: float
+    ) -> None:
+        """Advance blink/talk/sleep timers, resolve sprite pose state, and step custom GIF frames."""
+        if self.character is None:
+            return
+        if self.hype_timer > 0.0:
+            self.hype_timer = max(0.0, self.hype_timer - dt)
+
+        if self.blink_duration > 0.0:
+            self.blink_duration = max(0.0, self.blink_duration - dt)
+        else:
+            self.blink_timer -= dt
+            if self.blink_timer <= 0.0:
+                self.blink_duration = 0.14
+                self.blink_timer = random.uniform(2.2, 4.8)
+
+        if self.character.key in ("coin_coin", "duck_loulou", "duck_daisy") and band_active and energy > 0.08:
+            self.talk_timer += dt * (1.25 + energy * 1.8)
+            if self.talk_timer >= 0.13:
+                self.talk_timer = 0.0
+                self.groove_side *= -1
+        else:
+            self.talk_timer = 0.0
+
+        if self.silence_timer > 8.0:
+            self.state = "sleep"
+            self.zzz_timer -= dt
+            if self.zzz_timer <= 0.0:
+                self._spawn_particle("zzz", cfg.color)
+                self.zzz_timer = 1.35
+        elif self.silence_timer > 7.0:
+            self.state = "blink"
+        elif self.hype_timer > 0.0 or self.y_offset < -18.0 or self.spin_timer > 0.0:
+            self.state = "hype"
+        elif band_active and energy > 0.08:
+            self.state = "groove_left" if self.groove_side < 0 else "groove_right"
+        elif is_idle_walking:
+            step_s = math.sin(self.walk_cycle)
+            if step_s > 0.35:
+                self.state = "groove_right"
+            elif step_s < -0.35:
+                self.state = "groove_left"
+            else:
+                self.state = "blink" if self.blink_duration > 0.0 else "idle"
+        elif self.blink_duration > 0.0:
+            self.state = "blink"
+        else:
+            self.state = "idle"
+
+        if not self.character.is_builtin and len(self.character.frames) > 1:
+            speed_mult = 0.5 if not band_active else (0.8 + energy * 1.8) * spd
+            self.custom_frame_timer += dt * speed_mult
+            dur = self.character.frame_durations[self.custom_frame_idx % len(self.character.frame_durations)]
+            if self.custom_frame_timer >= dur:
+                self.custom_frame_timer -= dur
+                self.custom_frame_idx = (self.custom_frame_idx + 1) % len(self.character.frames)
+
+    def _step_effects(self, dt: float) -> None:
+        """Advance beat flash, floating particles, and expanding ground rings."""
+        self.beat_flash = max(0.0, self.beat_flash - dt * 4.0)
+
+        alive_particles: List[Particle] = []
+        for p in self.particles:
+            p.life -= dt
+            if p.life > 0:
+                p.x += (p.vx + math.sin(self.time * 4.5 + p.wobble_phase) * 12.0) * dt
+                p.y += p.vy * dt
+                if p.kind != "zzz":
+                    p.vy += 26.0 * dt
+                alive_particles.append(p)
+        self.particles = alive_particles
+
+        alive_rings: List[BeatRing] = []
+        for r in self.rings:
+            r.life -= dt
+            if r.life > 0:
+                progress = 1.0 - (r.life / r.max_life)
+                r.radius = 18.0 + (r.max_radius - 18.0) * (1.0 - (1.0 - progress) ** 2)
+                alive_rings.append(r)
+        self.rings = alive_rings
+
     def update(
         self,
         dt: float,
@@ -290,8 +632,7 @@ class PetAnimator:
             self.silence_timer = 0.0
         else:
             # Nothing moves in THIS pet's own frequency band → it drifts off to sleep after 8 s even
-            # if its source (or another pet's source) keeps playing. (source_active stays in the
-            # signature for callers, but a silent band is what matters for dozing off.)
+            # if its source (or another pet's source) keeps playing.
             self.silence_timer += dt
 
         squash_max = max(0.0, min(0.60, cfg.squash_amount / 100.0))
@@ -314,7 +655,6 @@ class PetAnimator:
         if self.flip_cooldown > 0.0:
             self.flip_cooldown = max(0.0, self.flip_cooldown - dt)
 
-        # Continuous rhythmic beat phase scaled smoothly by dance_speed
         base_beat_hz = (bpm / 60.0) if bpm >= 45.0 else (1.75 + energy * 0.45)
         beat_hz = max(0.55, min(3.2, base_beat_hz * spd))
         if band_active:
@@ -336,123 +676,17 @@ class PetAnimator:
         fever_boost = 1.08 if self.fever_timer > 0.0 else 1.0
         is_grounded = self.y_offset >= -2.0 and self.land_pause_timer <= 0.0
 
-        def _try_ground_hop(power: float, squash_kick: float) -> bool:
-            if self.y_offset >= -2.0 and self.land_pause_timer <= 0.0:
-                self.y_offset = 0.0
-                self.vy = -power
-                self.v_squash += squash_kick
-                return True
-            return False
-
-        def _maybe_flip(min_interval: float = 1.2) -> None:
-            if self.flip_cooldown <= 0.0:
-                self.dance_flip_x = not self.dance_flip_x
-                self.flip_cooldown = min_interval / max(0.5, spd)
-
-        # When audio resumes, stop strolling and glide smoothly back to center anchor
         if band_active:
             self.idle_walk_timer = 0.0
             self.idle_walk_offset *= math.exp(-dt * 4.5)
             if abs(self.idle_walk_offset) < 0.25:
                 self.idle_walk_offset = 0.0
 
-        # Peak / beat impulse + Balanced Choreography engine
         if peak_hit:
-            self.groove_side *= -1
-            self.groove_timer = 0.0
-            self.since_last_beat = 0.0
-            self.beat_streak += 1
-            self.beats_in_move += 1
-            self.beat_flash = min(1.0, 0.55 + peak_strength * 0.42)
-
-            if self.beat_streak >= 4:
-                self.fever_timer = 2.4
-
-            # Switch choreography smoothly every 5-8 beats
-            if self.beats_in_move >= self.move_beat_limit:
-                self.dance_move = self._pick_next_dance_move(cfg.freq_min)
-                self.beats_in_move = 0
-                self.move_beat_limit = random.randint(5, 8)
-
-            hop_power = (
-                (145.0 + peak_strength * 155.0 + energy * 38.0)
-                * (0.72 + 0.28 * size_scale)
-                * fever_boost
-                * (0.72 + 0.28 * spd)
+            self._step_peak_choreography(
+                cfg, energy, peak_strength, squash_max, horiz_link, size_scale, spd, imp_scale, fever_boost, is_grounded
             )
-
-            # Trigger 360-degree celebratory spin-jump on huge drops or every 8th beat (when enabled & grounded)
-            do_spin = (
-                cfg.allow_spin
-                and is_grounded
-                and self.spin_timer <= 0.0
-                and (
-                    (peak_strength > 0.78 and random.random() < 0.35)
-                    or (self.beat_streak > 0 and self.beat_streak % 8 == 0)
-                )
-            )
-            if do_spin:
-                self.spin_duration = max(0.28, min(0.52, 0.38 / max(0.6, spd)))
-                self.spin_timer = self.spin_duration
-                self.spin_dir = self.groove_side
-                hop_power *= 1.12
-                self.hype_timer = 0.26
-                _maybe_flip(1.0)
-                for _ in range(3):
-                    self._spawn_particle("star", cfg.color)
-                for _ in range(3):
-                    self._spawn_particle("confetti", cfg.color)
-
-            # Move-specific impulses (smooth, musical, never jittery; all jumps push off from ground!)
-            if self.dance_move == "headbang":
-                _try_ground_hop(hop_power * 0.65, -(1.8 + peak_strength * 2.4) * (0.4 + squash_max * 1.2))
-                self.v_angle += self.groove_side * (62.0 + peak_strength * 72.0) * imp_scale
-                self.vx += self.groove_side * (22.0 + peak_strength * 34.0) * (0.4 + 0.6 * horiz_link) * imp_scale
-            elif self.dance_move == "shuffle":
-                _try_ground_hop(hop_power * 0.82, (1.4 + peak_strength * 2.6) * (0.4 + squash_max * 1.2))
-                self.vx += self.groove_side * (64.0 + peak_strength * 82.0) * (0.45 + 0.55 * horiz_link) * imp_scale
-                self.v_angle += self.groove_side * (48.0 + peak_strength * 62.0) * imp_scale
-                if peak_strength > 0.52:
-                    _maybe_flip(1.3)
-            elif self.dance_move == "shimmy":
-                _try_ground_hop(hop_power * 0.76, (1.5 + peak_strength * 2.6) * (0.4 + squash_max * 1.25))
-                self.vx += self.groove_side * (48.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
-                self.v_angle += self.groove_side * (52.0 + peak_strength * 64.0) * imp_scale
-                _maybe_flip(1.4)
-            else:
-                # "bounce" or "double_hop"
-                did_hop = _try_ground_hop(hop_power, (1.6 + peak_strength * 3.1) * (0.4 + squash_max * 1.3))
-                self.vx += self.groove_side * (42.0 + peak_strength * 58.0) * (0.4 + 0.6 * horiz_link) * imp_scale
-                self.v_angle += self.groove_side * (44.0 + peak_strength * 62.0) * imp_scale
-                if self.dance_move == "double_hop" and did_hop and not do_spin and (self.beats_in_move % 2 == 0):
-                    # Occasional cheeky second mini-hop right after landing!
-                    self.queued_hop_power = hop_power * 0.56
-
-            if (
-                not self.character.is_builtin
-                and len(self.character.frames) == 1
-                and peak_strength > 0.50
-                and self.flip_cooldown <= 0.0
-            ):
-                self.custom_flip_x = not self.custom_flip_x
-                self.flip_cooldown = 1.1 / max(0.5, spd)
-
-            if peak_strength > 0.40 or energy > 0.48 or self.fever_timer > 0.0:
-                self.hype_timer = max(self.hype_timer, 0.18)
-                self._spawn_beat_ring(peak_strength, cfg.color, cfg.image_size)
-                if cfg.freq_min >= 1800.0:
-                    self._spawn_particle(random.choice(("spark", "star")), cfg.color)
-                    if peak_strength > 0.60:
-                        self._spawn_particle("note1", cfg.color)
-                else:
-                    self._spawn_particle(random.choice(("note1", "note2")), cfg.color)
-                    if peak_strength > 0.68 or self.fever_timer > 0.0:
-                        self._spawn_particle(random.choice(("spark", "star")), cfg.color)
-                    if self.fever_timer > 0.0 and random.random() < 0.28:
-                        self._spawn_particle("confetti", cfg.color)
-
         elif band_active and energy > 0.09:
-            # Gentle rhythmic side-to-side sway between peaks (no unprompted extra jumps!)
             raw_step = (60.0 / bpm) if bpm >= 45.0 else (0.50 - energy * 0.10)
             beat_step = max(0.32, min(0.75, raw_step / max(0.45, spd)))
             self.groove_timer += dt
@@ -464,224 +698,17 @@ class PetAnimator:
                 if energy > 0.45 and random.random() < 0.28:
                     self._spawn_particle(random.choice(("note1", "spark")), cfg.color)
         else:
-            self.groove_timer = 0.0
-            # Cute ambient idle walking & fidgets while awake & waiting for music (before sleep at 8.0s)
-            if 0.7 < self.silence_timer < 6.8:
-                max_walk = 44.0 * size_scale
-                if self.idle_walk_timer > 0.0:
-                    self.idle_walk_timer = max(0.0, self.idle_walk_timer - dt)
-                    walk_speed = 36.0 * (0.65 + 0.35 * size_scale)
-                    self.idle_walk_offset += self.idle_walk_dir * walk_speed * dt
-                    if self.idle_walk_offset >= max_walk:
-                        self.idle_walk_offset = max_walk
-                        self.idle_walk_dir = -1
-                    elif self.idle_walk_offset <= -max_walk:
-                        self.idle_walk_offset = -max_walk
-                        self.idle_walk_dir = 1
-                    self.dance_flip_x = self.idle_walk_dir < 0
-                    self.walk_cycle = (self.walk_cycle + dt * 7.8) % math.tau
-                else:
-                    self.idle_action_timer -= dt
-                    if self.idle_action_timer <= 0.0:
-                        act = random.choices(
-                            ("walk", "look", "stretch", "mini_hop"),
-                            weights=(6, 2, 1, 1),
-                            k=1,
-                        )[0]
-                        if act == "walk":
-                            # Bias direction back toward center if already far to one side
-                            if self.idle_walk_offset > max_walk * 0.55:
-                                self.idle_walk_dir = -1
-                            elif self.idle_walk_offset < -max_walk * 0.55:
-                                self.idle_walk_dir = 1
-                            else:
-                                self.idle_walk_dir = random.choice((-1, 1))
-                            self.idle_walk_timer = random.uniform(1.2, 2.3)
-                            self.dance_flip_x = self.idle_walk_dir < 0
-                            self.idle_action_timer = random.uniform(0.8, 1.6)
-                        elif act == "look":
-                            _maybe_flip(1.0)
-                            self.v_angle += random.choice((-1, 1)) * 22.0
-                            self.idle_action_timer = random.uniform(1.0, 1.9)
-                        elif act == "stretch":
-                            self.v_squash += 1.6 * (0.4 + squash_max)
-                            self.blink_duration = 0.16
-                            self.idle_action_timer = random.uniform(1.1, 2.0)
-                        else:
-                            if self.y_offset >= -1.0:
-                                self.y_offset = 0.0
-                                self.vy = -140.0 * (0.75 + 0.25 * size_scale)
-                                self.v_squash += 1.5
-                                self._spawn_particle("spark", cfg.color)
-                            self.idle_action_timer = random.uniform(1.0, 1.8)
-            else:
-                self.idle_walk_timer = 0.0
+            self._step_idle_behavior(dt, cfg, squash_max, size_scale, spd)
 
-        # High-frequency sparkles & stars for treble-tuned pets
         if cfg.freq_min >= 1800.0 and energy > 0.36 and random.random() < dt * energy * 7.5:
             self._spawn_particle(random.choice(("spark", "star")), cfg.color)
 
-        # True harmonic spring parameters balanced with dance_speed
-        eff_spring_freq = max(1.0, min(12.0, cfg.spring_freq * (0.75 + 0.25 * spd)))
-        omega = math.tau * eff_spring_freq
-        k_spring = omega * omega
-        c_damp = max(1.0, min(40.0, cfg.spring_damping))
-        gravity = (1650.0 + 450.0 * spd) * (0.75 + 0.25 * size_scale)
-        max_jump_h = 38.0 * (0.72 + 0.28 * size_scale)
-
-        # Sub-step integration keeps high spring_freq (up to 12 Hz) unconditionally stable even at 30 fps
-        substeps = 4 if dt > 0.012 else 2
-        sdt = dt / substeps
-
         is_idle_walking = (not band_active) and (self.idle_walk_timer > 0.0)
-        target_x = 0.0
-        target_angle = 0.0
-        if band_active:
-            if self.dance_move == "shuffle":
-                target_x = self.groove_side * (11.0 + energy * 18.0) * (0.4 + 0.6 * horiz_link)
-                target_angle = -self.groove_side * (5.0 + energy * 12.0)
-            elif self.dance_move == "shimmy":
-                wiggle_w = 9.5 * spd
-                target_x = (
-                    self.groove_side * (6.0 + energy * 11.0) + math.sin(self.time * wiggle_w) * energy * 7.0
-                ) * (0.35 + 0.65 * horiz_link)
-                target_angle = math.sin(self.time * wiggle_w) * (4.0 + energy * 9.0)
-            elif self.dance_move == "headbang":
-                target_x = self.groove_side * (3.5 + energy * 8.0) * (0.35 + 0.65 * horiz_link)
-                target_angle = -self.groove_side * (6.0 + energy * 13.0)
-            else:
-                target_x = self.groove_side * (6.5 + energy * 14.0) * (0.35 + 0.65 * horiz_link)
-                target_x += math.sin(self.time * (5.0 * spd)) * energy * 4.5
-                target_angle = -self.groove_side * (4.0 + energy * 11.5)
-        elif is_idle_walking:
-            # Cute gentle waddle tilt while strolling left/right
-            target_angle = math.sin(self.walk_cycle) * 7.5
-
-        for _ in range(substeps):
-            # Vertical jump physics (always lands cleanly on ground y_offset == 0!)
-            if self.y_offset < 0.0 or self.vy < 0.0:
-                self.vy += gravity * sdt
-                self.y_offset += self.vy * sdt
-                if self.y_offset < -max_jump_h:
-                    self.y_offset = -max_jump_h
-                    if self.vy < 0.0:
-                        self.vy = 0.0
-                if self.y_offset >= 0.0:
-                    impact = abs(self.vy)
-                    self.y_offset = 0.0
-                    self.vy = 0.0
-                    # Guarantee a smooth visible ground-contact squash (~4 frames) before next push-off!
-                    self.land_pause_timer = max(self.land_pause_timer, 0.065 / max(0.65, spd))
-                    if impact > 55.0 and squash_max > 0.01:
-                        self.v_squash -= min(6.2, (impact / 76.0) * (0.5 + squash_max * 1.35))
-
-            # Target squash driven by real envelope, rhythmic phase, or gentle walking steps
-            if band_active:
-                rhythm_pulse = abs(math.sin(self.groove_phase * math.pi))
-                if self.dance_move == "headbang":
-                    sq_drive = energy * (0.80 + 0.28 * rhythm_pulse)
-                else:
-                    sq_drive = energy * (0.72 + 0.22 * rhythm_pulse)
-                target_squash = -sq_drive * squash_max if self.y_offset >= -4.0 else min(0.30, squash_max * 0.45)
-            elif is_idle_walking:
-                target_squash = -abs(math.cos(self.walk_cycle)) * min(0.08, max(0.03, squash_max * 0.20))
-            else:
-                breath_speed = 1.6 if self.silence_timer > 7.0 else 2.6
-                target_squash = math.sin(self.time * breath_speed) * min(0.045, max(0.016, squash_max * 0.15))
-
-            # Damped harmonic oscillator for squash
-            a_sq = k_spring * (target_squash - self.squash) - c_damp * self.v_squash
-            self.v_squash += a_sq * sdt
-            self.squash = max(-0.58, min(0.45, self.squash + self.v_squash * sdt))
-
-            # Smooth, musical sway & tilt spring scaled cleanly by dance_speed
-            k_sway = max(28.0, k_spring * (0.14 + 0.06 * spd))
-            c_sway = max(5.5, c_damp * 0.90)
-            self.vx += (k_sway * (target_x - self.x_offset) - c_sway * self.vx) * sdt
-            self.x_offset = max(-20.0 * size_scale, min(20.0 * size_scale, self.x_offset + self.vx * sdt))
-
-            self.v_angle += (k_sway * 1.20 * (target_angle - self.angle) - c_sway * self.v_angle) * sdt
-            self.angle = max(-24.0, min(24.0, self.angle + self.v_angle * sdt))
-
-        # Pose state machine
-        if self.hype_timer > 0.0:
-            self.hype_timer = max(0.0, self.hype_timer - dt)
-
-        if self.blink_duration > 0.0:
-            self.blink_duration = max(0.0, self.blink_duration - dt)
-        else:
-            self.blink_timer -= dt
-            if self.blink_timer <= 0.0:
-                self.blink_duration = 0.14
-                self.blink_timer = random.uniform(2.2, 4.8)
-
-        # Continuous beak open/close oscillation for ducks while audio is active
-        if self.character.key in ("coin_coin", "duck_loulou", "duck_daisy") and band_active and energy > 0.08:
-            self.talk_timer += dt * (1.25 + energy * 1.8)
-            if self.talk_timer >= 0.13:
-                self.talk_timer = 0.0
-                self.groove_side *= -1
-        else:
-            self.talk_timer = 0.0
-
-        if self.silence_timer > 8.0:
-            self.state = "sleep"
-            self.zzz_timer -= dt
-            if self.zzz_timer <= 0.0:
-                self._spawn_particle("zzz", cfg.color)
-                self.zzz_timer = 1.35
-        elif self.silence_timer > 7.0:
-            # Drowsy blink right before falling asleep
-            self.state = "blink"
-        elif self.hype_timer > 0.0 or self.y_offset < -18.0 or self.spin_timer > 0.0:
-            self.state = "hype"
-        elif band_active and energy > 0.08:
-            self.state = "groove_left" if self.groove_side < 0 else "groove_right"
-        elif is_idle_walking:
-            step_s = math.sin(self.walk_cycle)
-            if step_s > 0.35:
-                self.state = "groove_right"
-            elif step_s < -0.35:
-                self.state = "groove_left"
-            else:
-                self.state = "blink" if self.blink_duration > 0.0 else "idle"
-        elif self.blink_duration > 0.0:
-            self.state = "blink"
-        else:
-            self.state = "idle"
-
-        # Custom multi-frame GIF/spritesheet animation pacing scaled by dance_speed
-        if not self.character.is_builtin and len(self.character.frames) > 1:
-            speed_mult = 0.5 if not band_active else (0.8 + energy * 1.8) * spd
-            self.custom_frame_timer += dt * speed_mult
-            dur = self.character.frame_durations[self.custom_frame_idx % len(self.character.frame_durations)]
-            if self.custom_frame_timer >= dur:
-                self.custom_frame_timer -= dur
-                self.custom_frame_idx = (self.custom_frame_idx + 1) % len(self.character.frames)
-
-        self.beat_flash = max(0.0, self.beat_flash - dt * 4.0)
-
-        # Update particles
-        alive_particles: List[Particle] = []
-        for p in self.particles:
-            p.life -= dt
-            if p.life > 0:
-                p.x += (p.vx + math.sin(self.time * 4.5 + p.wobble_phase) * 12.0) * dt
-                p.y += p.vy * dt
-                if p.kind != "zzz":
-                    p.vy += 26.0 * dt
-                alive_particles.append(p)
-        self.particles = alive_particles
-
-        # Update beat rings
-        alive_rings: List[BeatRing] = []
-        for r in self.rings:
-            r.life -= dt
-            if r.life > 0:
-                progress = 1.0 - (r.life / r.max_life)
-                r.radius = 18.0 + (r.max_radius - 18.0) * (1.0 - (1.0 - progress) ** 2)
-                alive_rings.append(r)
-        self.rings = alive_rings
+        self._step_spring_physics(
+            dt, cfg, band_active, is_idle_walking, energy, squash_max, horiz_link, size_scale, spd
+        )
+        self._step_pose_state(dt, cfg, band_active, is_idle_walking, energy, spd)
+        self._step_effects(dt)
 
     def _draw_particle(
         self,
