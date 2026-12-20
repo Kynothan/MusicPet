@@ -16,7 +16,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ### Security & CI/CD
 - **Durcissement `AutoUpdater` (`src/updater.py`)** : vérification SHA-256 obligatoire en mode fail-closed (rejet si `SHA256SUMS.txt` ou l'entrée est absente) + allowlist stricte des domaines HTTPS GitHub (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), y compris après redirection.
-- **Industrialisation CI/CD (`.github/workflows/ci.yml`, `release.yml`, `build/build.ps1`)** : migration sur actions Node 24 (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `action-gh-release@v3`), pipeline hybride Ubuntu (Ruff, Mypy, Pytest + coverage, Changelog, Conventional Commits PR, `pip-audit`) + job `windows-smoke` sur PR vers `main`, et quality gates complets avant chaque build PyInstaller / release.
+- **Industrialisation CI/CD (`.github/workflows/ci.yml`, `release.yml`, `build/build.ps1`)** : migration sur actions Node 24 (`checkout@v7`, `setup-python@v7`, `upload-artifact@v7`, `action-gh-release@v3`), pipeline hybride Ubuntu (Ruff, Mypy `platform=win32`, Pytest + coverage, Changelog, Conventional Commits PR, `pip-audit`) + job `windows-smoke` sur PR vers `main`, et quality gates complets avant chaque build PyInstaller / release.
 
 ## [1.0.13] - 2026-12-20
 

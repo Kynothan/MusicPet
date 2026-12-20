@@ -14,7 +14,7 @@ import threading
 import time
 from ctypes import wintypes
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, ClassVar, Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -332,7 +332,7 @@ if IS_WIN32 and comtypes is not None:
 
     class _IAgileObject(IUnknown):
         _iid_ = IID_IAgileObject
-        _methods_ = []
+        _methods_: ClassVar[List[Any]] = []
 
     class _IActivateAudioInterfaceCompletionHandler(IUnknown):
         _iid_ = IID_IActivateAudioInterfaceCompletionHandler
