@@ -151,10 +151,8 @@ def test_stage_mode_keeps_shockwave_rings_regardless_of_bureau_toggle() -> None:
     anim._step_effects(0.2)
     surf = pygame.Surface((360, 380), pygame.SRCALPHA)
     surf.fill((0, 0, 0, 0))
-    anim.draw(surf, anchor_x=180, ground_y=354, cfg=cfg, sig=PetAudioSignal(), show_effects=True, transparent_mode=False)
-    drawn = any(
-        surf.get_at((x, y)).a > 0
-        for x in (*range(120, 144), *range(216, 240))
-        for y in range(336, 372)
+    anim.draw(
+        surf, anchor_x=180, ground_y=354, cfg=cfg, sig=PetAudioSignal(), show_effects=True, transparent_mode=False
     )
+    drawn = any(surf.get_at((x, y)).a > 0 for x in (*range(120, 144), *range(216, 240)) for y in range(336, 372))
     assert drawn is True

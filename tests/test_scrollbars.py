@@ -113,25 +113,67 @@ def test_gallery_scrollbar_click_and_drag_preserves_tile_clicks() -> None:
     gal = MascotGallery(820, 668)
     gal.open()
     chars = _characters(31)
-    gal.draw(screen, chars, [], settings.sprite_presets, "pet_0", "", "Pet 1", (255, 98, 190), fonts["small"], fonts["title"], (0, 0))
+    gal.draw(
+        screen,
+        chars,
+        [],
+        settings.sprite_presets,
+        "pet_0",
+        "",
+        "Pet 1",
+        (255, 98, 190),
+        fonts["small"],
+        fonts["title"],
+        (0, 0),
+    )
     sb = gal._scrollbar
     assert sb.visible and gal.max_scroll_row > 0
 
     x = sb.track.centerx
-    assert gal.handle_click((x, sb.track.bottom - 6), 1, lambda k: None, lambda i: None, lambda i: None, lambda: None, lambda p: None)
+    assert gal.handle_click(
+        (x, sb.track.bottom - 6), 1, lambda k: None, lambda i: None, lambda i: None, lambda: None, lambda p: None
+    )
     assert gal.scroll_row == gal.max_scroll_row
 
-    gal.draw(screen, chars, [], settings.sprite_presets, "pet_0", "", "Pet 1", (255, 98, 190), fonts["small"], fonts["title"], (0, 0))
-    assert gal.handle_click((x, sb.thumb.top + 4), 1, lambda k: None, lambda i: None, lambda i: None, lambda: None, lambda p: None)
+    gal.draw(
+        screen,
+        chars,
+        [],
+        settings.sprite_presets,
+        "pet_0",
+        "",
+        "Pet 1",
+        (255, 98, 190),
+        fonts["small"],
+        fonts["title"],
+        (0, 0),
+    )
+    assert gal.handle_click(
+        (x, sb.thumb.top + 4), 1, lambda k: None, lambda i: None, lambda i: None, lambda: None, lambda p: None
+    )
     assert gal.handle_mouse_motion((x, sb.track.top - 30))
     gal.handle_mouse_up()
     assert gal.scroll_row == 0 and not sb.dragging
 
     # A tile click beside the scrollbar still selects the mascot
-    gal.draw(screen, chars, [], settings.sprite_presets, "pet_0", "", "Pet 1", (255, 98, 190), fonts["small"], fonts["title"], (0, 0))
+    gal.draw(
+        screen,
+        chars,
+        [],
+        settings.sprite_presets,
+        "pet_0",
+        "",
+        "Pet 1",
+        (255, 98, 190),
+        fonts["small"],
+        fonts["title"],
+        (0, 0),
+    )
     tile_rect, tile_key = gal.tile_rects[1]
     picked: list[str] = []
-    assert gal.handle_click(tile_rect.center, 1, picked.append, lambda i: None, lambda i: None, lambda: None, lambda p: None)
+    assert gal.handle_click(
+        tile_rect.center, 1, picked.append, lambda i: None, lambda i: None, lambda: None, lambda p: None
+    )
     assert picked == [tile_key]
 
 
@@ -147,7 +189,20 @@ def test_audio_source_scrollbar_click_and_drag_preserves_row_clicks() -> None:
     ]
     dd = DeviceDropdown(820, 668)
     dd.open()
-    dd.draw(screen, "global", devices, [], devices[0], False, settings.pets, 0, fonts["ui"], fonts["title"], fonts["small"], (0, 0))
+    dd.draw(
+        screen,
+        "global",
+        devices,
+        [],
+        devices[0],
+        False,
+        settings.pets,
+        0,
+        fonts["ui"],
+        fonts["title"],
+        fonts["small"],
+        (0, 0),
+    )
     sb = dd._scrollbar
     assert sb.visible and dd.max_scroll > 0
 
@@ -155,7 +210,20 @@ def test_audio_source_scrollbar_click_and_drag_preserves_row_clicks() -> None:
     assert dd.handle_click((x, sb.track.bottom - 6), lambda m: None, lambda i: None, lambda k, o: None, lambda: None)
     assert dd.scroll_offset == dd.max_scroll
 
-    dd.draw(screen, "global", devices, [], devices[0], False, settings.pets, 0, fonts["ui"], fonts["title"], fonts["small"], (0, 0))
+    dd.draw(
+        screen,
+        "global",
+        devices,
+        [],
+        devices[0],
+        False,
+        settings.pets,
+        0,
+        fonts["ui"],
+        fonts["title"],
+        fonts["small"],
+        (0, 0),
+    )
     assert dd.handle_click((x, sb.thumb.top + 4), lambda m: None, lambda i: None, lambda k, o: None, lambda: None)
     assert dd.handle_mouse_motion((x, sb.track.top - 30))
     dd.handle_mouse_up()
@@ -164,7 +232,9 @@ def test_audio_source_scrollbar_click_and_drag_preserves_row_clicks() -> None:
     # A source row click beside the scrollbar still selects the source
     row_rect, _payload = dd.item_rects[0]
     picked: list[tuple[str, object]] = []
-    assert dd.handle_click(row_rect.center, lambda m: None, lambda i: None, lambda k, o: picked.append((k, o)), lambda: None)
+    assert dd.handle_click(
+        row_rect.center, lambda m: None, lambda i: None, lambda k, o: picked.append((k, o)), lambda: None
+    )
     assert picked and picked[0][0] == "device"
 
 
