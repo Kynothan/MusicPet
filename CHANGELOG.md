@@ -6,6 +6,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+## [1.0.17] - 2026-12-21
+
 ### Changed
 - Le sélecteur de thèmes dans les Réglages est désormais une **liste déroulante (dropdown)** compacte avec pastilles bicolores, coche sur le thème actif, navigation clavier (`↑`/`↓`/`Échap`) et molette.
 - Harmonisation complète des couleurs d'accentuation et des boutons actifs pour **Dark Minimaliste** (palette 100 % monochrome sur onglets, sliders, EQ et toggles) et **Windows 95** (bordures 3D biseautées sur inputs, boutons `-`/`+`, EQ CRT, aperçu en direct, sliders carrés, contraste blanc sur fond sarcelle et couleurs VGA classiques).
@@ -126,7 +128,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 - Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
 
-[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.16...HEAD
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.17...HEAD
+[1.0.17]: https://github.com/Kynothan/MusicPet/compare/v1.0.16...v1.0.17
 [1.0.16]: https://github.com/Kynothan/MusicPet/compare/v1.0.15...v1.0.16
 [1.0.15]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...v1.0.15
 [1.0.14]: https://github.com/Kynothan/MusicPet/compare/v1.0.13...v1.0.14
