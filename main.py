@@ -831,6 +831,24 @@ class MusicPetApp:
         self._save_settings()
         self._notify(t("notif_visual_on") if self.settings.show_visualizer else t("notif_visual_off"), 1.5)
 
+    def toggle_idle_walk(self) -> None:
+        """Allow / forbid the little left-right stroll all pets do before falling asleep."""
+        self.settings.idle_walk_enabled = not self.settings.idle_walk_enabled
+        self._save_settings()
+        self._notify(
+            t("notif_idle_walk_on") if self.settings.idle_walk_enabled else t("notif_idle_walk_off"),
+            1.8,
+        )
+
+    def toggle_bureau_shockwave(self) -> None:
+        """Show / hide the beat shockwave ring under each pet in Desktop (Mode Bureau)."""
+        self.settings.bureau_shockwave = not self.settings.bureau_shockwave
+        self._save_settings()
+        self._notify(
+            t("notif_bureau_rings_on") if self.settings.bureau_shockwave else t("notif_bureau_rings_off"),
+            1.8,
+        )
+
     def toggle_click_through(self) -> None:
         self.settings.click_through = not self.settings.click_through
         if self.transparent_mode:
@@ -981,6 +999,8 @@ class MusicPetApp:
             "on_toggle_obs_bureau": self.toggle_obs_visible_bureau,
             "on_toggle_start_bureau": self.toggle_start_in_bureau,
             "on_toggle_effects": self.toggle_visual_effects,
+            "on_toggle_idle_walk": self.toggle_idle_walk,
+            "on_toggle_bureau_shockwave": self.toggle_bureau_shockwave,
             "on_update_action": self._trigger_update_action,
             "on_open_whats_new": self._open_whats_new_manual,
             "on_open_support": self._open_support_page,
@@ -1221,6 +1241,10 @@ class MusicPetApp:
                 self.gallery.close()
             elif event.type == pygame.MOUSEWHEEL:
                 self.gallery.handle_scroll(event.y)
+            elif event.type == pygame.MOUSEMOTION:
+                self.gallery.handle_mouse_motion(event.pos)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self.gallery.handle_mouse_up()
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):
                 self.gallery.handle_click(
                     event.pos,
@@ -1238,6 +1262,10 @@ class MusicPetApp:
                 self.dropdown.close()
             elif event.type == pygame.MOUSEWHEEL:
                 self.dropdown.handle_scroll(event.y)
+            elif event.type == pygame.MOUSEMOTION:
+                self.dropdown.handle_mouse_motion(event.pos)
+            elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                self.dropdown.handle_mouse_up()
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self.dropdown.handle_click(
                     event.pos,
@@ -1517,7 +1545,7 @@ class MusicPetApp:
                 show_effects=self.settings.show_visualizer,
                 transparent_mode=True,
                 selected=False,
-                bureau_effects=True,
+                bureau_rings=self.settings.bureau_shockwave,
             )
             win.present()
 
@@ -1552,7 +1580,14 @@ class MusicPetApp:
                 audio_frame = self.audio.analyze(dt, self.settings.pets, focus_pet_idx=self.selected_pet_idx)
                 for i, (anim, cfg) in enumerate(zip(self.animators, self.settings.pets, strict=False)):
                     sig = audio_frame.pet_signals[i] if i < len(audio_frame.pet_signals) else PetAudioSignal()
-                    anim.update(dt, cfg, sig, sig.source_active, bpm=audio_frame.bpm)
+                    anim.update(
+                        dt,
+                        cfg,
+                        sig,
+                        sig.source_active,
+                        bpm=audio_frame.bpm,
+                        idle_walk=self.settings.idle_walk_enabled,
+                    )
 
                 if self.transparent_mode:
                     self._draw_transparent_pets(audio_frame)

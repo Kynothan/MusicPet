@@ -78,15 +78,6 @@ class Theme:
     eq_dim_bar_base: RGB
     preview_bg: RGB
     preview_pill_bg: RGB
-
-    # Desktop Mode (Mode Bureau) themed visual style & particle palette
-    bureau_style: (
-        str  # "midnight" | "cyberpunk" | "sakura" | "synthwave" | "matcha" | "nord" | "minimal_dark" | "win95"
-    )
-    bureau_aura_color: RGB
-    bureau_floor_color: RGB
-    bureau_accent_color: RGB
-    bureau_shadow_color: RGB
     particle_palette: Tuple[RGB, RGB, RGB, RGB]
     confetti_palette: Tuple[RGB, RGB, RGB, RGB, RGB]
     zzz_color: RGB
@@ -156,11 +147,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(30, 32, 56),
         preview_bg=(14, 16, 32),
         preview_pill_bg=(28, 31, 60),
-        bureau_style="midnight",
-        bureau_aura_color=(112, 92, 245),
-        bureau_floor_color=(76, 238, 250),
-        bureau_accent_color=(255, 98, 190),
-        bureau_shadow_color=(10, 10, 24),
         particle_palette=((255, 98, 190), (76, 238, 250), (255, 216, 92), (104, 248, 174)),
         confetti_palette=((255, 98, 190), (255, 216, 92), (104, 248, 174), (76, 238, 250), (176, 138, 255)),
         zzz_color=(176, 198, 255),
@@ -218,11 +204,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(18, 28, 48),
         preview_bg=(8, 10, 20),
         preview_pill_bg=(20, 26, 52),
-        bureau_style="cyberpunk",
-        bureau_aura_color=(0, 236, 255),
-        bureau_floor_color=(0, 240, 255),
-        bureau_accent_color=(255, 42, 157),
-        bureau_shadow_color=(4, 6, 16),
         particle_palette=((0, 240, 255), (255, 42, 157), (255, 230, 0), (57, 255, 156)),
         confetti_palette=((0, 240, 255), (255, 42, 157), (255, 230, 0), (57, 255, 156), (188, 92, 255)),
         zzz_color=(120, 236, 255),
@@ -280,11 +261,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(230, 204, 216),
         preview_bg=(252, 238, 244),
         preview_pill_bg=(246, 222, 233),
-        bureau_style="sakura",
-        bureau_aura_color=(255, 162, 198),
-        bureau_floor_color=(244, 132, 174),
-        bureau_accent_color=(255, 204, 224),
-        bureau_shadow_color=(112, 58, 84),
         particle_palette=((255, 138, 184), (255, 186, 212), (245, 166, 118), (112, 206, 168)),
         confetti_palette=((255, 138, 184), (255, 196, 218), (250, 182, 126), (132, 214, 180), (194, 154, 238)),
         zzz_color=(214, 126, 168),
@@ -342,11 +318,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(48, 22, 72),
         preview_bg=(22, 10, 38),
         preview_pill_bg=(48, 22, 74),
-        bureau_style="synthwave",
-        bureau_aura_color=(255, 108, 124),
-        bureau_floor_color=(255, 158, 66),
-        bureau_accent_color=(245, 66, 203),
-        bureau_shadow_color=(24, 6, 36),
         particle_palette=((255, 94, 142), (255, 178, 72), (245, 66, 203), (68, 229, 255)),
         confetti_palette=((255, 94, 142), (255, 178, 72), (245, 66, 203), (68, 229, 255), (255, 226, 118)),
         zzz_color=(232, 172, 255),
@@ -404,11 +375,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(32, 50, 39),
         preview_bg=(15, 24, 19),
         preview_pill_bg=(30, 48, 37),
-        bureau_style="matcha",
-        bureau_aura_color=(122, 214, 134),
-        bureau_floor_color=(158, 226, 146),
-        bureau_accent_color=(242, 204, 108),
-        bureau_shadow_color=(10, 20, 14),
         particle_palette=((130, 226, 138), (242, 204, 108), (108, 220, 206), (242, 138, 158)),
         confetti_palette=((130, 226, 138), (242, 204, 108), (108, 220, 206), (242, 138, 158), (192, 236, 154)),
         zzz_color=(182, 226, 196),
@@ -466,11 +432,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(200, 214, 230),
         preview_bg=(232, 240, 248),
         preview_pill_bg=(218, 230, 244),
-        bureau_style="nord",
-        bureau_aura_color=(122, 198, 236),
-        bureau_floor_color=(98, 178, 224),
-        bureau_accent_color=(172, 232, 248),
-        bureau_shadow_color=(46, 68, 96),
         particle_palette=((76, 168, 224), (118, 214, 232), (82, 196, 162), (222, 118, 156)),
         confetti_palette=((76, 168, 224), (118, 214, 232), (82, 196, 162), (232, 176, 86), (156, 138, 222)),
         zzz_color=(102, 156, 212),
@@ -528,11 +489,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(28, 28, 34),
         preview_bg=(14, 14, 17),
         preview_pill_bg=(26, 26, 32),
-        bureau_style="minimal_dark",
-        bureau_aura_color=(168, 168, 182),
-        bureau_floor_color=(220, 220, 230),
-        bureau_accent_color=(128, 128, 140),
-        bureau_shadow_color=(6, 6, 8),
         particle_palette=((236, 236, 242), (188, 188, 200), (144, 144, 158), (212, 212, 222)),
         confetti_palette=((236, 236, 242), (196, 196, 208), (156, 156, 168), (120, 120, 134), (248, 248, 252)),
         zzz_color=(168, 168, 180),
@@ -604,11 +560,6 @@ THEMES: Dict[str, Theme] = {
         eq_dim_bar_base=(0, 56, 56),
         preview_bg=(0, 128, 128),
         preview_pill_bg=(192, 192, 192),
-        bureau_style="win95",
-        bureau_aura_color=(0, 160, 160),
-        bureau_floor_color=(192, 192, 192),
-        bureau_accent_color=(0, 0, 128),
-        bureau_shadow_color=(32, 32, 32),
         particle_palette=((0, 200, 200), (255, 255, 0), (0, 255, 0), (255, 0, 255)),
         confetti_palette=((0, 128, 128), (0, 0, 128), (255, 255, 0), (0, 192, 0), (192, 0, 192)),
         zzz_color=(0, 0, 128),

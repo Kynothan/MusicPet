@@ -250,6 +250,8 @@ class SettingsPage:
         self._btn_topmost = Button(pygame.Rect(0, 0, 10, 10), t("label_topmost"))
         self._btn_obs_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_obs"))
         self._btn_effects = Button(pygame.Rect(0, 0, 10, 10), t("label_effects"))
+        self._btn_idle_walk = Button(pygame.Rect(0, 0, 10, 10), t("label_idle_walk"))
+        self._btn_bureau_rings = Button(pygame.Rect(0, 0, 10, 10), t("label_bureau_rings"))
         self._btn_start_bureau = Button(pygame.Rect(0, 0, 10, 10), t("label_start_bureau"))
         self._btn_support = Button(pygame.Rect(0, 0, 10, 10), t("btn_support"), active=True, accent=(255, 94, 91))
         self._pet_tabs: List[Tuple[int, Button]] = []
@@ -567,6 +569,8 @@ class SettingsPage:
             (self._btn_obs_bureau, "on_toggle_obs_bureau"),
             (self._btn_start_bureau, "on_toggle_start_bureau"),
             (self._btn_effects, "on_toggle_effects"),
+            (self._btn_idle_walk, "on_toggle_idle_walk"),
+            (self._btn_bureau_rings, "on_toggle_bureau_shockwave"),
             (self._btn_support, "on_open_support"),
             (self._btn_gallery, "on_open_gallery"),
             (self._btn_source_pet, "on_open_source"),
@@ -834,7 +838,7 @@ class SettingsPage:
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
 
-        g_card = pygame.Rect(20, 54, w - 40, 110)
+        g_card = pygame.Rect(20, 54, w - 40, 140)
         draw_themed_rect(surface, g_card, th.panel_bg, th.panel_border, border_radius=14)
 
         lbl_cnt = f_bold.render(t("label_num_pets"), True, th.text_main)
@@ -909,8 +913,31 @@ class SettingsPage:
             setattr(self, attr, btn)
             gx += bw + g_gap
 
+        # Row 2b: all-pets behaviour toggles (idle stroll before sleep + Bureau shockwave ring)
+        row2b = [
+            (
+                "_btn_idle_walk",
+                f"{t('label_idle_walk')} : {t('on') if settings.idle_walk_enabled else t('off')}",
+                settings.idle_walk_enabled,
+                th.toggle_pink,
+            ),
+            (
+                "_btn_bureau_rings",
+                f"{t('label_bureau_rings')} : {t('on') if settings.bureau_shockwave else t('off')}",
+                settings.bureau_shockwave,
+                th.toggle_teal,
+            ),
+        ]
+        bx = g_card.left + g_inset
+        for attr, lbl, active, accent in row2b:
+            bw = f_sm_b.size(lbl)[0] + 22
+            btn = Button(pygame.Rect(bx, 123, bw, 26), lbl, active=active, accent=accent)
+            btn.draw(surface, f_sm_b, mouse_pos)
+            setattr(self, attr, btn)
+            bx += bw + 6
+
         # Row 3: Compact Theme dropdown combobox + right-aligned hotkeys hint
-        row3_y = 126
+        row3_y = 156
         lbl_theme = f_sm_b.render(t("label_theme"), True, th.text_main)
         surface.blit(lbl_theme, (g_card.left + g_inset, row3_y + 6))
 
@@ -1066,7 +1093,7 @@ class SettingsPage:
         f_sm = fonts["small"]
         f_sm_b = fonts["small_bold"]
         self._pet_tabs = []
-        tab_y = 170
+        tab_y = 200
         n_pets = len(settings.pets)
         tab_gap = 8
         tab_w = (w - 40 - tab_gap * (n_pets - 1)) // max(1, n_pets)
@@ -1234,6 +1261,8 @@ class SettingsPage:
             (self._btn_reset_pet, "tip_reset_pet"),
             (self._btn_start_bureau, "tip_start_bureau"),
             (self._btn_effects, "tip_effects"),
+            (self._btn_idle_walk, "tip_idle_walk"),
+            (self._btn_bureau_rings, "tip_bureau_rings"),
             (self._btn_support, "tip_support"),
             (self._btn_update, "tip_update_btn"),
             (self._btn_help, "tip_help"),
@@ -1405,7 +1434,7 @@ class SettingsPage:
 
         pet_cfg = settings.pets[selected_pet_idx]
         pet_color = get_pet_ui_color(selected_pet_idx, pet_cfg.color)
-        p_card = pygame.Rect(20, 206, w - 40, h - 222)
+        p_card = pygame.Rect(20, 236, w - 40, h - 252)
         draw_themed_rect(surface, p_card, th.panel_bg, pet_color, border_radius=14)
 
         qy2, meter_hov = self._draw_pet_quick_rows(

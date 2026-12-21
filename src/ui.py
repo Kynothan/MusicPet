@@ -162,6 +162,81 @@ class Button:
         return self.enabled and self.rect.collidepoint(pos)
 
 
+class Scrollbar:
+    """Clickable / draggable vertical scrollbar shared by the Gallery, Audio Source and What's New modals.
+
+    Geometry is derived in `draw()` (single source of truth) and hit-tested in the mouse handlers.
+    Pressing the thumb grabs it (keeping the grab offset); pressing the track centres the thumb on
+    the cursor so a single click jumps to that position; dragging follows the mouse until release.
+    """
+
+    HIT_PAD = 7  # generous horizontal hit zone around the thin visual bar
+
+    def __init__(self, width: int = 6) -> None:
+        self.width = width
+        self.track = pygame.Rect(0, 0, 0, 0)
+        self.thumb = pygame.Rect(0, 0, 0, 0)
+        self.visible = False
+        self.dragging = False
+        self._grab_dy = 0
+
+    def reset(self) -> None:
+        self.visible = False
+        self.dragging = False
+        self._grab_dy = 0
+        self.track = pygame.Rect(0, 0, 0, 0)
+        self.thumb = pygame.Rect(0, 0, 0, 0)
+
+    def set_geometry(self, x: int, top: int, height: int, *, thumb_h: int, fraction: float) -> None:
+        """Store the track/thumb rects for this frame (fraction = scroll / max_scroll in [0, 1])."""
+        fraction = max(0.0, min(1.0, fraction))
+        self.visible = True
+        self.track = pygame.Rect(x, top, self.width, height)
+        thumb_h = max(24, min(height, int(thumb_h)))
+        ty = top + int((height - thumb_h) * fraction)
+        self.thumb = pygame.Rect(x, ty, self.width, thumb_h)
+
+    def draw(self, surface: pygame.Surface, track_col: Tuple[int, int, int], thumb_col: Tuple[int, int, int]) -> None:
+        if not self.visible:
+            return
+        radius = max(1, self.width // 2)
+        pygame.draw.rect(surface, track_col, self.track, border_radius=radius)
+        pygame.draw.rect(surface, thumb_col, self.thumb, border_radius=radius)
+
+    def _hit_rect(self) -> pygame.Rect:
+        half = self.width // 2 + self.HIT_PAD
+        return pygame.Rect(self.track.centerx - half, self.track.top, half * 2, self.track.height)
+
+    def hit(self, pos: Tuple[int, int]) -> bool:
+        return self.visible and self._hit_rect().collidepoint(pos)
+
+    def _fraction_at(self, thumb_top: int) -> float:
+        span = self.track.height - self.thumb.height
+        if span <= 0:
+            return 0.0
+        return max(0.0, min(1.0, (thumb_top - self.track.top) / float(span)))
+
+    def press(self, pos: Tuple[int, int]) -> Optional[float]:
+        """Begin a scrollbar interaction; returns the new scroll fraction (0..1) or None if missed."""
+        if not self.hit(pos):
+            return None
+        self.dragging = True
+        if self.thumb.collidepoint(pos):
+            self._grab_dy = pos[1] - self.thumb.top
+        else:
+            # Track click: centre the thumb on the cursor so one click jumps straight there
+            self._grab_dy = self.thumb.height // 2
+        return self._fraction_at(pos[1] - self._grab_dy)
+
+    def drag(self, pos: Tuple[int, int]) -> Optional[float]:
+        if not self.dragging:
+            return None
+        return self._fraction_at(pos[1] - self._grab_dy)
+
+    def release(self) -> None:
+        self.dragging = False
+
+
 class SensitivitySlider:
     """Horizontal slider for audio reactivity gain (0.3x - 3.0x)."""
 
@@ -406,20 +481,39 @@ class DeviceDropdown:
         self._btn_refresh = Button(pygame.Rect(0, 0, 10, 10), t("btn_refresh"))
         self._pet_btns: List[Tuple[int, Button]] = []
         self._close_rect = pygame.Rect(0, 0, 0, 0)
+        self._scrollbar = Scrollbar(width=6)
         # Each entry: (rect, payload_tuple) where payload is ("device", dev) | ("window", win) | ("demo", None) | ("global", None)
         self.item_rects: List[Tuple[pygame.Rect, Tuple[str, object]]] = []
 
     def open(self) -> None:
         self.is_open = True
         self.scroll_offset = 0
+        self._scrollbar.reset()
 
     def close(self) -> None:
         self.is_open = False
+        self._scrollbar.reset()
 
     def handle_scroll(self, delta_y: int) -> None:
         if not self.is_open:
             return
         self.scroll_offset = max(0, min(self.max_scroll, self.scroll_offset - delta_y))
+
+    def _apply_scroll_fraction(self, fraction: float) -> None:
+        self.scroll_offset = max(0, min(self.max_scroll, int(round(fraction * self.max_scroll))))
+
+    def handle_mouse_motion(self, pos: Tuple[int, int]) -> bool:
+        """Drag the audio-source scrollbar while the mouse button is held."""
+        if not self.is_open:
+            return False
+        fraction = self._scrollbar.drag(pos)
+        if fraction is None:
+            return False
+        self._apply_scroll_fraction(fraction)
+        return True
+
+    def handle_mouse_up(self) -> None:
+        self._scrollbar.release()
 
     def draw(
         self,
@@ -585,14 +679,19 @@ class DeviceDropdown:
                 self.item_rects.append((r, payload))
             y += step
 
-        # Scrollbar indicator when list exceeds viewport
+        # Scrollbar indicator when list exceeds viewport (click / drag to scroll)
         if self.max_scroll > 0:
             sb_x = self.panel_rect.right - 22
-            sb_track = pygame.Rect(sb_x, list_top, 6, avail_h)
-            pygame.draw.rect(surface, th.track_bg, sb_track, border_radius=3)
-            thumb_h = max(24, int(avail_h * (visible_rows / len(entries))))
-            thumb_y = list_top + int((avail_h - thumb_h) * (self.scroll_offset / self.max_scroll))
-            pygame.draw.rect(surface, th.accent_cyan, (sb_x, thumb_y, 6, thumb_h), border_radius=3)
+            self._scrollbar.set_geometry(
+                sb_x,
+                list_top,
+                avail_h,
+                thumb_h=max(24, int(avail_h * (visible_rows / len(entries)))),
+                fraction=self.scroll_offset / self.max_scroll,
+            )
+            self._scrollbar.draw(surface, th.track_bg, th.accent_cyan)
+        else:
+            self._scrollbar.reset()
 
     def handle_click(
         self,
@@ -604,6 +703,12 @@ class DeviceDropdown:
     ) -> bool:
         if not self.is_open:
             return False
+        # Scrollbar click / drag takes priority over the list rows beneath it
+        scroll_frac = self._scrollbar.press(pos)
+        if scroll_frac is not None:
+            self._apply_scroll_fraction(scroll_frac)
+            return True
+        self._scrollbar.release()
         if self._close_rect.collidepoint(pos):
             self.close()
             return True
@@ -653,18 +758,37 @@ class MascotGallery:
         )
         self._thumb_cache: Dict[Tuple[str, str, int], pygame.Surface] = {}
         self._close_rect = pygame.Rect(0, 0, 0, 0)
+        self._scrollbar = Scrollbar(width=5)
 
     def open(self) -> None:
         self.is_open = True
         self.scroll_row = 0
+        self._scrollbar.reset()
 
     def close(self) -> None:
         self.is_open = False
+        self._scrollbar.reset()
 
     def handle_scroll(self, delta_y: int) -> None:
         if not self.is_open:
             return
         self.scroll_row = max(0, min(self.max_scroll_row, self.scroll_row - delta_y))
+
+    def _apply_scroll_fraction(self, fraction: float) -> None:
+        self.scroll_row = max(0, min(self.max_scroll_row, int(round(fraction * self.max_scroll_row))))
+
+    def handle_mouse_motion(self, pos: Tuple[int, int]) -> bool:
+        """Drag the gallery scrollbar while the mouse button is held."""
+        if not self.is_open:
+            return False
+        fraction = self._scrollbar.drag(pos)
+        if fraction is None:
+            return False
+        self._apply_scroll_fraction(fraction)
+        return True
+
+    def handle_mouse_up(self) -> None:
+        self._scrollbar.release()
 
     def _get_thumb(self, char: SpriteCharacter, state: str, size: int = 48) -> pygame.Surface:
         cache_key = (char.key, state, size)
@@ -794,13 +918,19 @@ class MascotGallery:
             surface.blit(txt, txt.get_rect(midbottom=(rect.centerx, rect.bottom - 4)))
             self.tile_rects.append((rect, key))
 
-        # Scrollbar if needed
+        # Scrollbar if needed (click / drag to scroll)
         if self.max_scroll_row > 0:
             sb_x = self.panel_rect.right - 16
-            pygame.draw.rect(surface, th.track_bg, (sb_x, top_y, 5, avail_h), border_radius=3)
-            th_bar = max(24, int(avail_h * (self.ROWS / total_rows)))
-            ty_sb = top_y + int((avail_h - th_bar) * (self.scroll_row / self.max_scroll_row))
-            pygame.draw.rect(surface, th.accent_cyan, (sb_x, ty_sb, 5, th_bar), border_radius=3)
+            self._scrollbar.set_geometry(
+                sb_x,
+                top_y,
+                avail_h,
+                thumb_h=max(24, int(avail_h * (self.ROWS / total_rows))),
+                fraction=self.scroll_row / self.max_scroll_row,
+            )
+            self._scrollbar.draw(surface, th.track_bg, th.accent_cyan)
+        else:
+            self._scrollbar.reset()
 
         # ---- Bottom Saved Sprite Presets Bar (4 slots + "+ Sauver") ----
         bar_y = self.panel_rect.bottom - preset_bar_h + 6
@@ -872,6 +1002,13 @@ class MascotGallery:
 
         if button != 1:
             return True
+
+        # Scrollbar click / drag takes priority over the tiles beside it
+        scroll_frac = self._scrollbar.press(pos)
+        if scroll_frac is not None:
+            self._apply_scroll_fraction(scroll_frac)
+            return True
+        self._scrollbar.release()
 
         if self._close_rect.collidepoint(pos):
             self.close()

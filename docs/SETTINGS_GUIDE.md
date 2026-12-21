@@ -20,6 +20,10 @@ Ce guide détaille chaque paramètre disponible dans la page **Réglages** (`S`)
 - **Bureau OBS** : rend les fenêtres de pets visibles dans la Capture de fenêtre d'OBS.
 - **Auto Bureau** : lance directement MusicPet en Mode Bureau transparent au prochain démarrage.
 - **Effets (`ON`/`OFF`, touche `V`)** : active ou désactive les effets visuels — égaliseur de la Scène, ondes au sol et particules autour des pets (notes, cœurs, étoiles, confettis). Les **« zzz » du dodo** restent affichés même effets coupés.
+- **Marche avant dodo (`ON`/`OFF`)** : autorise **tous les pets** à faire leur petite marche de gauche à droite avant de s'endormir quand leur bande est silencieuse (`OFF` : ils restent sur place avant le dodo).
+- **Onde de choc (`ON`/`OFF`)** : affiche ou masque l'onde de choc (anneau au sol) sous chaque pet en **Mode Bureau** lorsqu'un son déclenche un pic (`OFF` : aucun anneau sur le bureau ; la Scène reste inchangée).
+- **Thème** : sélecteur des **8 thèmes graphiques** (Midnight Lo-Fi, Cyberpunk Néon, Sakura Pastel, Sunset Synthwave, Forêt Matcha, Clair / Nord, Dark Minimaliste, Windows 95) — habille la Scène, les Réglages, les modales et les particules signatures. Touche `M` pour passer au suivant.
+- **Numéro de version** (en-tête) : un clic rouvre la modale **Nouveautés** (changelog de la version en cours).
 - **MAJ** : vérifie et installe les mises à jour depuis GitHub Releases.
 - **♥ Soutenir** (bouton corail dans l'en-tête, à côté du numéro de version) : ouvre [ko-fi.com/kynothan](https://ko-fi.com/kynothan) dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe.
 

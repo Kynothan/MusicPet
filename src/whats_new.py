@@ -15,6 +15,7 @@ from .paths import get_changelog_path
 from .themes import get_theme
 from .ui import (
     Button,
+    Scrollbar,
     draw_close_cross,
     draw_themed_rect,
     truncate_text,
@@ -226,6 +227,7 @@ class WhatsNewModal:
         self._close_rect = pygame.Rect(0, 0, 0, 0)
         self._btn_ok = Button(pygame.Rect(0, 0, 0, 0), "")
         self._btn_github = Button(pygame.Rect(0, 0, 0, 0), "")
+        self._scrollbar = Scrollbar(width=5)
 
     def open(
         self,
@@ -255,11 +257,13 @@ class WhatsNewModal:
         self.sections = secs
         self.scroll_y = 0
         self._max_scroll = 0
+        self._scrollbar.reset()
         self.is_open = True
         return True
 
     def close(self) -> None:
         self.is_open = False
+        self._scrollbar.reset()
 
     def handle_scroll(self, delta_y: int) -> None:
         self.scroll_y = max(0, min(self._max_scroll, self.scroll_y - delta_y * 34))
@@ -293,8 +297,24 @@ class WhatsNewModal:
             self.handle_scroll(event.y)
             return True
 
+        if event.type == pygame.MOUSEMOTION:
+            scroll_frac = self._scrollbar.drag(event.pos)
+            if scroll_frac is not None:
+                self.scroll_y = int(round(scroll_frac * self._max_scroll))
+            return True
+
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self._scrollbar.release()
+            return True
+
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             pos = event.pos
+            # Scrollbar click / drag takes priority over the buttons and backdrop
+            scroll_frac = self._scrollbar.press(pos)
+            if scroll_frac is not None:
+                self.scroll_y = int(round(scroll_frac * self._max_scroll))
+                return True
+            self._scrollbar.release()
             if self._btn_github.hit(pos) and on_open_releases is not None:
                 on_open_releases()
                 return True
@@ -411,15 +431,20 @@ class WhatsNewModal:
         self._max_scroll = max(0, total_h - body_rect.height)
         self.scroll_y = max(0, min(self._max_scroll, self.scroll_y))
 
-        # Subtle scrollbar when content exceeds viewport
+        # Subtle scrollbar when content exceeds viewport (click / drag to scroll)
         if self._max_scroll > 0:
             sb_x = panel.right - 16
-            sb_track = pygame.Rect(sb_x, body_rect.top, 5, body_rect.height)
-            pygame.draw.rect(surface, th.track_bg, sb_track, border_radius=3)
             ratio = body_rect.height / float(max(1, total_h))
-            thumb_h = max(28, int(body_rect.height * ratio))
-            thumb_y = body_rect.top + int((body_rect.height - thumb_h) * (self.scroll_y / float(self._max_scroll)))
-            pygame.draw.rect(surface, th.accent_cyan, (sb_x, thumb_y, 5, thumb_h), border_radius=3)
+            self._scrollbar.set_geometry(
+                sb_x,
+                body_rect.top,
+                body_rect.height,
+                thumb_h=max(28, int(body_rect.height * ratio)),
+                fraction=self.scroll_y / float(self._max_scroll),
+            )
+            self._scrollbar.draw(surface, th.track_bg, th.accent_cyan)
+        else:
+            self._scrollbar.reset()
 
         # Footer divider + action buttons
         foot_y = panel.bottom - footer_h

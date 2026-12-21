@@ -230,6 +230,8 @@ class AppSettings:
     always_on_top: bool = True
     click_through: bool = False
     show_visualizer: bool = True
+    idle_walk_enabled: bool = True  # Little left/right stroll before falling asleep (all pets)
+    bureau_shockwave: bool = True  # Beat shockwave ring under pets in Desktop (Mode Bureau)
     obs_visible_bureau: bool = True
     start_in_bureau: bool = False
     auto_check_updates: bool = True
@@ -253,6 +255,9 @@ class AppSettings:
             self.theme = DEFAULT_THEME_KEY
         if self.audio_mode not in ("global", "per_pet"):
             self.audio_mode = "global"
+        self.show_visualizer = bool(self.show_visualizer)
+        self.idle_walk_enabled = bool(self.idle_walk_enabled)
+        self.bureau_shockwave = bool(self.bureau_shockwave)
         self.start_in_bureau = bool(self.start_in_bureau)
         self.auto_check_updates = bool(self.auto_check_updates)
         self.last_seen_version = str(self.last_seen_version or "").strip()
@@ -413,6 +418,8 @@ class AppSettings:
                 always_on_top=bool(raw.get("always_on_top", True)),
                 click_through=bool(raw.get("click_through", False)),
                 show_visualizer=bool(raw.get("show_visualizer", True)),
+                idle_walk_enabled=bool(raw.get("idle_walk_enabled", True)),
+                bureau_shockwave=bool(raw.get("bureau_shockwave", True)),
                 obs_visible_bureau=bool(raw.get("obs_visible_bureau", True)),
                 start_in_bureau=bool(raw.get("start_in_bureau", False)),
                 auto_check_updates=bool(raw.get("auto_check_updates", True)),

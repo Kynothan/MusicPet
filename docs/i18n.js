@@ -69,10 +69,9 @@ const I18N = {
       "features.f9p": `Chaque pet est une <strong>fenêtre transparente indépendante</strong> (vrai alpha par pixel) à capturer directement en
               <strong>Capture de fenêtre</strong> OBS — la méthode recommandée, sans Clé chromatique — avec en option un
               <strong>Mode OBS</strong> dédié sur fond vert/bleu/magenta à incruster en Chroma Key.`,
-      "mascots.title": "Les 31 Mascottes Pixel-Art Intégrées",
-      "mascots.sub": `Chaque mascotte possède 6 frames animées (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
-            <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).
-            <strong>Survole</strong> pour la faire danser, <strong>clique</strong> pour la placer sur la scène ci-dessus !`,
+      "features.f10t": "8 Thèmes Graphiques",
+      "features.f10p": `Midnight Lo-Fi, Cyberpunk Néon, Sakura Pastel, Sunset Synthwave, Forêt Matcha, Clair / Nord, Dark Minimaliste et Windows 95 :
+              choisis ton ambiance dans les Réglages (touche <kbd>M</kbd>) — toute l'interface (Scène, Réglages, Galerie, modales) et les particules signatures du Mode Bureau s'adaptent.`,
       "mascots.tileTitle": "Cliquer pour mettre {name} sur la scène",
       "screens.title": "Aperçu de l'interface",
       "screens.sub": "Mode Scène avec égaliseur 24 bandes, Galerie visuelle 5×5 (31 mascottes) et page Réglages avec aperçu en direct du pet.",
@@ -81,7 +80,7 @@ const I18N = {
       "screens.tab3": "Page Réglages",
       "screens.cap1": "Mode Scène : 3 mascottes synchronisées sur Basses / Mids / Aigus avec égaliseur 24 bandes et VU-mètres individuels.",
       "screens.cap2": "Galerie visuelle : toutes les 31 mascottes pixel-art en grille 5×5 défilante, croix × en haut à droite (ou G / Échap) pour la refermer + import de sprites personnalisés.",
-      "screens.cap3": "Page Réglages : langue FR / EN, bouton ? (aide & raccourcis), nombre de pets (1–6), Frame rate, Reset all, boutons Source audio / Effets / ♥ Soutenir, les 16 paramètres par pet avec curseurs, l'égaliseur interactif 72 bandes et l'aperçu en direct qui montre le pet réagir à la musique.",
+      "screens.cap3": "Page Réglages : langue FR / EN, sélecteur de thème, bouton ? (aide & raccourcis), nombre de pets (1–6), Frame rate, Reset all, boutons Source audio / Effets / ♥ Soutenir, les 16 paramètres par pet avec curseurs, l'égaliseur interactif 72 bandes et l'aperçu en direct qui montre le pet réagir à la musique.",
       "support.badge": "100 % gratuit — sans pub ni abonnement",
       "support.title": "100 % gratuit : si les mascottes te plaisent, dis-le avec un café ☕",
       "support.text": `Pas de publicité, pas d'abonnement, pas de version « Pro » : toutes les mascottes, tous les effets et toutes les mises à jour sont à toi, pour toujours. MusicPet est un projet passion, développé sur notre temps libre par une petite équipe et partagé gratuitement. Si les mascottes mettent un peu de joie dans tes journées, un café sur Ko-fi est une façon simple de dire merci et de soutenir un outil gratuit et indépendant. Le bouton <strong>♥ Soutenir</strong> dans les Réglages de l'app ouvre aussi directement la page Ko-fi.`,
@@ -192,7 +191,11 @@ const I18N = {
       [`<code>Bureau OBS</code>`, `ON / OFF`, `Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS.`],
       [`<code>Auto Bureau</code>`, `ON / OFF`, `Lance MusicPet directement en Mode Bureau transparent au prochain démarrage.`],
       [`<code>Effets</code>`, `ON / OFF`, `Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés. Raccourci <kbd>V</kbd>.`],
+      [`<code>Marche avant dodo</code>`, `ON / OFF`, `Autorise tous les pets à faire leur petite marche de gauche à droite avant de s'endormir quand leur bande est silencieuse (<code>OFF</code> : ils restent sur place avant le dodo).`],
+      [`<code>Onde de choc</code>`, `ON / OFF`, `Affiche l'onde de choc (anneau au sol) sous chaque pet en Mode Bureau lorsqu'un son déclenche un pic (<code>OFF</code> : aucun anneau sur le bureau ; la Scène reste inchangée).`],
+      [`<code>Thème</code>`, `liste`, `Change le thème graphique (8 thèmes : Midnight Lo-Fi, Cyberpunk Néon, Sakura Pastel, Sunset Synthwave, Forêt Matcha, Clair / Nord, Dark Minimaliste, Windows 95) — habille Scène, Réglages et modales. Raccourci <kbd>M</kbd>.`],
       [`<code>MAJ</code>`, `bouton`, `Vérifie et installe les mises à jour depuis GitHub Releases.`],
+      [`<code>Numéro de version (en-tête)</code>`, `clic`, `Rouvre la modale <strong>Nouveautés</strong> (changelog de la version en cours).`],
       [`<code>♥ Soutenir (en-tête)</code>`, `bouton`, `Ouvre ko-fi.com/kynothan dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. Placé à côté du numéro de version.`],
     ],
     buttonRows: [
@@ -220,7 +223,8 @@ const I18N = {
     sceneRows: [
       [`<kbd>S</kbd>`, `Ouvrir / fermer la page <strong>Réglages</strong>`],
       [`<kbd>G</kbd>`, `Ouvrir / fermer la <strong>Galerie (31 mascottes)</strong> (Scène ou Réglages)`],
-[`<kbd>A</kbd>`, `Ouvrir / fermer le <strong>sélecteur Source Audio</strong>`],
+      [`<kbd>A</kbd>`, `Ouvrir / fermer le <strong>sélecteur Source Audio</strong>`],
+      [`<kbd>M</kbd>`, `Passer au <strong>thème graphique</strong> suivant (8 thèmes)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Sélectionner le Pet 1 à 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Faire défiler les mascottes du pet sélectionné`],
       [`<kbd>R</kbd>`, `Tirer un groupe <strong>Aléatoire</strong> (vue Scène uniquement)`],
@@ -301,6 +305,9 @@ const I18N = {
       "features.f9p": `Each pet is an <strong>independent transparent window</strong> (true per-pixel alpha) you can capture directly with
               OBS <strong>Window Capture</strong> — the recommended method, no Chroma Key needed — plus an optional dedicated
               <strong>OBS mode</strong> on a green/blue/magenta background for Chroma Key.`,
+      "features.f10t": "8 Graphical Themes",
+      "features.f10p": `Midnight Lo-Fi, Cyberpunk Neon, Sakura Pastel, Sunset Synthwave, Matcha Forest, Light / Nord, Minimal Dark and Windows 95:
+              pick your mood in Settings (key <kbd>M</kbd>) — the whole UI (Stage, Settings, Gallery, modals) and the Desktop Mode signature particles adapt.`,
       "mascots.title": "The 31 Built-in Pixel-Art Mascots",
       "mascots.sub": `Every mascot has 6 animated frames (<code>idle</code>, <code>blink</code>, <code>sleep</code>,
             <code>groove_left</code>, <code>groove_right</code>, <code>hype</code>).
@@ -313,7 +320,7 @@ const I18N = {
       "screens.tab3": "Settings Page",
       "screens.cap1": "Stage mode: 3 mascots synchronized on Bass / Mids / Highs with 24-band equalizer and individual VU meters.",
       "screens.cap2": "Visual gallery: all 31 pixel-art mascots in a scrolling 5×5 grid, close it with the × cross in the top-right corner (or G / Esc) + custom sprite import.",
-      "screens.cap3": "Settings page: FR / EN language, ? button (help & shortcuts), number of pets (1–6), Frame rate, Reset all, Audio source / Effects / ♥ Support buttons, the 16 per-pet parameters with sliders, the interactive 72-band EQ and the live preview showing the pet reacting to music.",
+      "screens.cap3": "Settings page: FR / EN language, theme selector, ? button (help & shortcuts), number of pets (1–6), Frame rate, Reset all, Audio source / Effects / ♥ Support buttons, the 16 per-pet parameters with sliders, the interactive 72-band EQ and the live preview showing the pet reacting to music.",
       "support.badge": "100% free — no ads, no subscription",
       "support.title": "100% free: if the mascots make you smile, say it with a coffee ☕",
       "support.text": `No ads, no subscription, no “Pro” tier: every mascot, every effect and every update is yours, forever. MusicPet is a passion project, built by a small team in our spare time and shared for free. If the mascots bring a little joy to your day, a coffee on Ko-fi is a simple way to say thanks and support a free, independent tool. The <strong>♥ Support</strong> button in the app's Settings also opens the Ko-fi page directly.`,
@@ -424,7 +431,11 @@ const I18N = {
       [`<code>OBS Desktop</code>`, `ON / OFF`, `Makes each pet window visible in OBS Window Capture.`],
       [`<code>Start Desktop</code>`, `ON / OFF`, `Starts MusicPet directly in transparent Desktop mode on next launch.`],
       [`<code>Effects</code>`, `ON / OFF`, `Turns visual effects on / off: equalizer, floor rings and particles (notes, hearts, stars, confetti) — sleepy “zzz” stay visible. Shortcut <kbd>V</kbd>.`],
+      [`<code>Walk before sleep</code>`, `ON / OFF`, `Lets every pet take its little left-right stroll before falling asleep when its band is silent (<code>OFF</code>: they stay in place until sleep).`],
+      [`<code>Shockwave</code>`, `ON / OFF`, `Shows the beat shockwave (ground ring) under each pet in Desktop Mode when a sound triggers a peak (<code>OFF</code>: no ring on the desktop; Stage is unchanged).`],
+      [`<code>Theme</code>`, `list`, `Changes the graphical theme (8 themes: Midnight Lo-Fi, Cyberpunk Neon, Sakura Pastel, Sunset Synthwave, Matcha Forest, Light / Nord, Minimal Dark, Windows 95) — styles Stage, Settings and modals. Shortcut <kbd>M</kbd>.`],
       [`<code>Updates</code>`, `button`, `Checks for and installs updates from GitHub Releases.`],
+      [`<code>Version number (header)</code>`, `click`, `Reopens the <strong>What's New</strong> modal (changelog of the current version).`],
       [`<code>♥ Support (header)</code>`, `button`, `Opens ko-fi.com/kynothan in your browser — MusicPet is 100% free, a coffee supports the team. Placed next to the version number.`],
     ],
     buttonRows: [
@@ -453,6 +464,7 @@ const I18N = {
       [`<kbd>S</kbd>`, `Open / close the <strong>Settings</strong> page`],
       [`<kbd>G</kbd>`, `Open / close the <strong>Gallery (31 mascots)</strong> (Stage or Settings)`],
 [`<kbd>A</kbd>`, `Open / close the <strong>Audio Source picker</strong>`],
+      [`<kbd>M</kbd>`, `Switch to the next <strong>graphical theme</strong> (8 themes)`],
       [`<kbd>1</kbd> .. <kbd>6</kbd>`, `Select Pet 1 to 6`],
       [`<kbd>←</kbd> / <kbd>→</kbd>`, `Cycle mascots for the selected pet`],
       [`<kbd>R</kbd>`, `Pick a <strong>Random</strong> group (Stage view only)`],

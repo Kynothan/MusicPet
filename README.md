@@ -55,13 +55,15 @@
 - **Mode multi-pets (1 à 6 compagnons)** : chaque pet dispose de sa propre plage de fréquences (`Freq min` / `Freq max` en Hz), de sa propre détection de pics et de sa propre physique à ressorts.
 - **31 mascottes pixel-art animées (6 frames chacune)** : poses `idle`, `blink`, `sleep` (avec `z Z z` après quelques secondes sans mouvement dans la bande de fréquences du pet), `groove_left`, `groove_right` et `hype` sur les beats.
 - **Galerie visuelle 5×5 défilante** : 5 mascottes par ligne, 5 lignes visibles (25 tuiles) avec vignettes agrandies et défilement à la molette pour parcourir les 31 mascottes — croix **×** en haut à droite (ou `G` / `Échap`) pour refermer, et `G` l'ouvre aussi depuis les Réglages.
-- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes sans mouvement dans sa propre bande de fréquences — chaque pet s'endort indépendamment, même si la musique continue ou si un autre pet danse. Le bouton **Effets** des Réglages (ou `V`) coupe l'égaliseur, les ondes au sol et les particules — les `z Z z` du dodo restent affichés.
+- **Danse vivante et expressive** : chorégraphies multiples (groove gauche/droite, salto 360° sur les gros drops), mode *Fever* sur les enchaînements de pics, particules (notes, étoiles, `z Z z`) et petite promenade de gauche à droite avant de s'endormir après quelques secondes sans mouvement dans sa propre bande de fréquences — chaque pet s'endort indépendamment, même si la musique continue ou si un autre pet danse. Le bouton **Effets** des Réglages (ou `V`) coupe l'égaliseur, les ondes au sol et les particules — les `z Z z` du dodo restent affichés — et l'interrupteur **Marche avant dodo** désactive la promenade pour tous les pets.
 - **Vitesse de danse de 0.3× à 1.5× par pet** : règle l'énergie globale de chaque mascotte (`0.5×` = chill, `1.0×` = équilibré, `1.5×` = nerveux), avec boutons **Miroir** (`F`) pour retourner le sprite et **Salto** (saltos 360° ON/OFF) par pet.
 - **Aperçu en direct dans les Réglages** : le pet en cours de configuration s'affiche dans un panneau live et réagit à la musique (danse, squash, notes, sommeil) pendant que tu ajustes ses paramètres.
 - **Raccourcis clavier partagés Scène ↔ Réglages** : `1`–`6` (choisir un pet), `←`/`→` (mascotte), `F` (Miroir), `O`/`B` (Mode OBS), `P` (Épinglé), `C` (Click-Through), `T` (Mode Bureau), `D` (Démo), `V` (Effets), `Espace` (saut) et `G` (Galerie) fonctionnent aussi dans la page Réglages — seul `R` (groupe aléatoire) reste réservé à la Scène.
 - **Interface bilingue Français / Anglais** : sélecteur `FR / EN` dans les Réglages ; tous les textes de l'application proviennent de fichiers de langue (`assets/i18n/fr.json`, `assets/i18n/en.json`), le choix est sauvegardé dans `settings.json`.
 - **Sprites 2D personnalisés** : importe n'importe quel `.png`, `.gif` (même animé !), `.webp`, `.jpg` ou spritesheet horizontal par bouton ou par **glisser-déposer**.
 - **Mode Bureau natif Windows (vrai alpha par pixel)** : chaque pet possède sa propre fenêtre transparente indépendante (`UpdateLayeredWindow` + `AC_SRC_ALPHA` pré-multiplié) — **zéro contour rose**, placement libre sur tout le bureau (même multi-écrans), toujours au premier plan (*Always on Top*) et option **Click-Through**.
+- **8 thèmes graphiques** (`Réglages → Thème`, ou touche `M`) : **Midnight Lo-Fi**, **Cyberpunk Néon**, **Sakura Pastel**, **Sunset Synthwave**, **Forêt Matcha**, **Clair / Nord**, **Dark Minimaliste** et **Windows 95** (bordures 3D biseautées authentiques) — ils habillent toute l'interface (Scène, Réglages, Galerie, Source Audio, Nouveautés, Aide) et les particules signatures du Mode Bureau (pétales, flocons, feuilles, néons…).
+- **Nouveautés intégrées (`What's New`)** : clique sur le numéro de version dans l'en-tête des Réglages (ou au lancement après une mise à jour) pour relire le changelog dans une modale déroulante.
 - **Sauvegarde automatique** : tous tes réglages, mascottes, sprites personnalisés, langue et positions Scène/Bureau sont enregistrés automatiquement dans `settings.json`.
 
 ---
@@ -206,7 +208,7 @@ Formats acceptés : **`.png`**, **`.gif`** (animés ou fixes), **`.webp`**, **`.
 
 ## Guide complet des Réglages
 
-Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète. Le bouton **`?`** de l'en-tête ouvre l'**aide** : raccourcis clavier (Scène & Réglages), raccourcis globaux, souris et astuces (fermeture par `×`, `Échap` ou clic à l'extérieur). Les raccourcis de la Scène (`1`–`6`, `←`/`→`, `F`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs dans cette page (sauf `R`, réservé à la Scène), et le bouton **♥ Soutenir** ouvre directement [ko-fi.com/kynothan](https://ko-fi.com/kynothan).
+Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration complète. Le bouton **`?`** de l'en-tête ouvre l'**aide** : raccourcis clavier (Scène & Réglages), raccourcis globaux, souris et astuces (fermeture par `×`, `Échap` ou clic à l'extérieur). Les raccourcis de la Scène (`1`–`6`, `←`/`→`, `F`, `M`, `V`, `P`, `C`, `D`, `T`, `O`, `Espace`, `G`) restent actifs dans cette page (sauf `R`, réservé à la Scène). Un clic sur le **numéro de version** (en-tête, à côté de **♥ Soutenir**) rouvre la modale **Nouveautés** (changelog), et le bouton **♥ Soutenir** ouvre directement [ko-fi.com/kynothan](https://ko-fi.com/kynothan).
 
 ### Réglages globaux (dans l'ordre de la carte du haut)
 
@@ -221,7 +223,11 @@ Clique sur **`Réglages`** (ou touche `S`) pour ouvrir la page de configuration 
 | **Bureau OBS (`ON`/`OFF`)** | Rend chaque fenêtre de pet visible dans la Capture de fenêtre d'OBS. |
 | **Auto Bureau (`ON`/`OFF`)** | Lance directement MusicPet en Mode Bureau transparent au prochain démarrage. |
 | **Effets (`ON`/`OFF`)** | Active / désactive les effets visuels : égaliseur, ondes au sol et particules (notes, cœurs, étoiles, confettis) — les « zzz » du dodo restent affichés (`V`). |
+| **Marche avant dodo (`ON`/`OFF`)** | Autorise **tous les pets** à faire leur petite marche de gauche à droite avant de s'endormir quand leur bande est silencieuse (`OFF` : ils restent sur place avant le dodo). |
+| **Onde de choc (`ON`/`OFF`)** | Affiche l'onde de choc (anneau au sol) sous chaque pet en **Mode Bureau** lorsqu'un son déclenche un pic (`OFF` : aucun anneau sous les pets sur le bureau ; la Scène reste inchangée). |
+| **Thème** | Liste déroulante des 8 thèmes graphiques (Midnight Lo-Fi, Cyberpunk Néon, Sakura Pastel, Sunset Synthwave, Forêt Matcha, Clair / Nord, Dark Minimaliste, Windows 95) — habille toute l'interface ; touche `M` pour passer au suivant. |
 | **Mise à jour** | En-tête : vérifie et installe automatiquement les nouvelles versions depuis GitHub Releases. |
+| **Numéro de version** *(en-tête)* | Clique sur `vX.Y.Z` pour rouvrir la modale **Nouveautés** (changelog de la version en cours). |
 | **♥ Soutenir** *(en-tête)* | Bouton corail à côté du numéro de version : ouvre `ko-fi.com/kynothan` dans le navigateur — MusicPet est 100 % gratuit, un café encourage l'équipe. |
 | **Presets (`1` à `4`)** *(dans la Galerie)* | 4 emplacements pour sauvegarder/restaurer ta configuration complète : nombre de pets, mascottes/sprites et tous les réglages audio, physique et position de chaque pet. |
 
@@ -283,6 +289,7 @@ Un panneau **`Aperçu en direct`** en bas de la carte montre le **pet sélection
 | `S` | Ouvrir / fermer la page **Réglages** |
 | `G` | Ouvrir / fermer la **Galerie visuelle (31 mascottes)** |
 | `A` | Ouvrir / fermer le sélecteur **Source audio** (Mode Global ou Source / Pet) |
+| `M` | Passer au **thème graphique** suivant (8 thèmes) |
 | `1` à `6` | Sélectionner rapidement le Pet 1 à 6 |
 | `←` / `→` | Changer de mascotte pour le pet sélectionné |
 | `R` | Tirer un groupe **Aléatoire** parmi les 31 mascottes |

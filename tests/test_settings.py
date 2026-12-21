@@ -118,3 +118,29 @@ def test_app_settings_snaps_unsupported_frame_rate() -> None:
     s = AppSettings(frame_rate=75)
     s.sanitize()
     assert s.frame_rate in FRAME_RATE_OPTIONS
+
+
+def test_app_settings_idle_walk_and_bureau_shockwave_roundtrip(tmp_path: Path) -> None:
+    # Both behaviour toggles default to ON (legacy settings files keep the old behaviour)
+    defaults = AppSettings()
+    assert defaults.idle_walk_enabled is True
+    assert defaults.bureau_shockwave is True
+
+    settings_file = tmp_path / "settings.json"
+    s = AppSettings(idle_walk_enabled=False, bureau_shockwave=False)
+    s.save(settings_file)
+    loaded = AppSettings.load(settings_file)
+    assert loaded.idle_walk_enabled is False
+    assert loaded.bureau_shockwave is False
+
+    # Legacy settings.json without the new keys -> defaults to enabled, sanitize coerces to bool
+    legacy = tmp_path / "legacy.json"
+    legacy.write_text('{"num_pets": 2, "idle_walk_enabled": 0, "bureau_shockwave": null}', encoding="utf-8")
+    loaded_legacy = AppSettings.load(legacy)
+    assert loaded_legacy.idle_walk_enabled is False
+    assert loaded_legacy.bureau_shockwave is False
+    raw = tmp_path / "missing_keys.json"
+    raw.write_text('{"num_pets": 2}', encoding="utf-8")
+    loaded_missing = AppSettings.load(raw)
+    assert loaded_missing.idle_walk_enabled is True
+    assert loaded_missing.bureau_shockwave is True

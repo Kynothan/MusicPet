@@ -224,11 +224,44 @@ def test_all_themes_render_ui_and_bureau_effects_headless() -> None:
                 show_effects=True,
                 transparent_mode=True,
                 selected=False,
-                bureau_effects=True,
+                bureau_rings=True,
             )
             assert rect.width > 0 and rect.height > 0
             # Verify pixels were drawn onto the per-pixel alpha Bureau surface
             assert bureau_surf.get_bounding_rect().width > 0
+    finally:
+        set_theme(DEFAULT_THEME_KEY)
+
+
+def test_bureau_mode_draws_no_floor_ornament_under_pet() -> None:
+    """Desktop Mode draws only the floating pet (+ soft aura behind it), never a floor ornament or waveform under it."""
+    pygame.init()
+    settings = AppSettings(num_pets=1)
+    settings.set_num_pets(1, preserve_existing=False)
+    pet_cfg = settings.pets[0]
+    sig = PetAudioSignal(energy=0.6, raw_level=0.6, active=True, peak_hit=False, peak_strength=0.0)
+    ground_y = 354
+    try:
+        for key in THEME_ORDER:
+            set_theme(key)
+            anim = _make_animator()
+            surf = pygame.Surface((360, 380), pygame.SRCALPHA)
+            surf.fill((0, 0, 0, 0))
+            anim.draw(
+                surf,
+                anchor_x=180,
+                ground_y=ground_y,
+                cfg=pet_cfg,
+                sig=sig,
+                show_effects=True,
+                transparent_mode=True,
+                selected=False,
+                bureau_rings=True,
+            )
+            # Nothing may be drawn under the pet's feet (floor bar, waveform ticks, ellipse, pedestal...)
+            below = surf.subsurface((0, ground_y + 6, 360, 380 - ground_y - 6))
+            assert below.get_bounding_rect().width == 0, f"floor ornament leaked in Bureau mode for theme {key}"
+            assert surf.get_bounding_rect().width > 0
     finally:
         set_theme(DEFAULT_THEME_KEY)
 
@@ -261,3 +294,32 @@ def test_settings_page_theme_dropdown_click_triggers_callback() -> None:
     assert page.handle_event(ev_pick, settings, 0, callbacks) is True
     assert chosen == ["cyberpunk"]
     assert page.theme_dropdown_open is False
+
+
+def test_settings_global_toggles_idle_walk_and_bureau_shockwave_clickable() -> None:
+    """Both all-pets behaviour toggles are rendered inside the global card and dispatch their callbacks."""
+    pygame.init()
+    fonts = _make_fonts()
+    screen = pygame.Surface((820, 668))
+    settings = AppSettings(num_pets=2)
+    settings.set_num_pets(2, preserve_existing=False)
+    page = SettingsPage()
+    page.draw(screen, 0.016, settings, 0, PetAudioSignal(), "Neko", fonts)
+
+    fired: list[str] = []
+    callbacks: dict[str, Callable[..., Any]] = {
+        "on_toggle_idle_walk": lambda: fired.append("idle_walk"),
+        "on_toggle_bureau_shockwave": lambda: fired.append("bureau_shockwave"),
+        "on_settings_changed": lambda: None,
+        "on_set_theme": lambda k: None,
+    }
+    for attr, expected in (("_btn_idle_walk", "idle_walk"), ("_btn_bureau_rings", "bureau_shockwave")):
+        btn = getattr(page, attr)
+        assert btn.rect.width > 0 and btn.enabled
+        assert btn.rect.right <= 800  # stays inside the global card
+        ev = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": btn.rect.center, "button": 1})
+        assert page.handle_event(ev, settings, 0, callbacks) is True
+        assert fired[-1] == expected
+    # New row did not push the theme row / pet tabs off the global card
+    assert page._theme_dropdown_rect.top >= 150
+    assert page._theme_dropdown_rect.bottom <= page._pet_tabs[0][1].rect.top - 4

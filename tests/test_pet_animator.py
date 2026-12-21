@@ -81,3 +81,80 @@ def test_poke_triggers_bounce_and_respects_allow_spin() -> None:
     assert anim.vy < 0.0
     assert anim.spin_timer == 0.0
     assert len(anim.particles) > 0
+
+
+def test_idle_walk_before_sleep_can_be_disabled() -> None:
+    char = _make_dummy_character()
+    silent_sig = PetAudioSignal(
+        raw_level=0.0, energy=0.0, peak_hit=False, peak_strength=0.0, active=False, source_active=True
+    )
+    cfg = PetConfig()
+
+    # Disabled: the pet stays put during the pre-sleep window (0.7s .. 6.8s of silence)
+    anim = PetAnimator(char)
+    for _ in range(360):  # 6 seconds at 60 fps
+        anim.update(1 / 60.0, cfg, silent_sig, source_active=True, bpm=0.0, idle_walk=False)
+        assert anim.idle_walk_timer == 0.0
+        assert anim.idle_walk_offset == 0.0
+    assert anim.state == "idle"  # still awake, just not strolling
+
+    # Enabled: over the same window the pet does take a stroll at some point
+    walking_anim = PetAnimator(char)
+    walked = False
+    for _ in range(360):
+        walking_anim.update(1 / 60.0, cfg, silent_sig, source_active=True, bpm=0.0, idle_walk=True)
+        if walking_anim.idle_walk_timer > 0.0 or abs(walking_anim.idle_walk_offset) > 0.0:
+            walked = True
+    assert walked
+
+
+def test_bureau_shockwave_ring_respects_toggle() -> None:
+    char = _make_dummy_character()
+    cfg = PetConfig(image_size=64, opacity=100.0)
+    anim = PetAnimator(char)
+    anim._spawn_beat_ring(1.0, cfg.color, cfg.image_size)
+    anim._step_effects(0.2)  # expand the ring wide enough to peek out beside the small sprite
+    assert anim.rings
+
+    ground_y = 354
+
+    def _ring_pixels_drawn(bureau_rings: bool) -> bool:
+        surf = pygame.Surface((360, 380), pygame.SRCALPHA)
+        surf.fill((0, 0, 0, 0))
+        anim.draw(
+            surf,
+            anchor_x=180,
+            ground_y=ground_y,
+            cfg=cfg,
+            sig=PetAudioSignal(),
+            show_effects=True,
+            transparent_mode=True,
+            selected=False,
+            bureau_rings=bureau_rings,
+        )
+        # Sample the ground band well left/right of the small 64px sprite where only rings appear
+        for x in (*range(120, 144), *range(216, 240)):
+            for y in range(ground_y - 18, ground_y + 18):
+                if surf.get_at((x, y)).a > 0:
+                    return True
+        return False
+
+    assert _ring_pixels_drawn(bureau_rings=False) is False
+    assert _ring_pixels_drawn(bureau_rings=True) is True
+
+
+def test_stage_mode_keeps_shockwave_rings_regardless_of_bureau_toggle() -> None:
+    char = _make_dummy_character()
+    cfg = PetConfig(image_size=64, opacity=100.0)
+    anim = PetAnimator(char)
+    anim._spawn_beat_ring(1.0, cfg.color, cfg.image_size)
+    anim._step_effects(0.2)
+    surf = pygame.Surface((360, 380), pygame.SRCALPHA)
+    surf.fill((0, 0, 0, 0))
+    anim.draw(surf, anchor_x=180, ground_y=354, cfg=cfg, sig=PetAudioSignal(), show_effects=True, transparent_mode=False)
+    drawn = any(
+        surf.get_at((x, y)).a > 0
+        for x in (*range(120, 144), *range(216, 240))
+        for y in range(336, 372)
+    )
+    assert drawn is True

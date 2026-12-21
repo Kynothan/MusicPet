@@ -6,6 +6,15 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+## [1.0.18] - 2026-12-21
+
+### Added
+- **Réglages → deux nouveaux interrupteurs globaux (pour tous les pets)** : **Marche avant dodo** (`ON`/`OFF`) pour autoriser ou couper la petite marche de gauche à droite avant l'endormissement, et **Onde de choc** (`ON`/`OFF`) pour afficher ou masquer l'onde de choc (anneau au sol) sous les pets en Mode Bureau quand un pic sonore est détecté. Les deux choix sont sauvegardés dans `settings.json`.
+
+### Fixed
+- Les barres de défilement des fenêtres **Nouveautés** (clic sur la version dans les Réglages), **Mascottes** (Galerie) et **Source Audio** sont désormais cliquables et déplaçables : un clic sur la piste saute directement à la position visée, le curseur peut être glissé pour faire défiler la liste (en plus de la molette et des flèches du clavier).
+- **Mode Bureau** : les thèmes n'affichent plus aucun décor sous ni derrière les pets — plus d'égaliseur « waveform » Cyberpunk Néon, plus de « zone de présence » (ellipse, barre néon, rayures Synthwave, socle Windows 95, ligne minimaliste) ni d'aura colorée. La mascotte flotte désormais seule sur le bureau ; les particules signatures (notes, étoiles, pétales, flocons, « zzz ») restent affichées, et les ondes de beat ne s'y dessinent que si **Effets** (`V`) et le nouvel interrupteur **Onde de choc** sont activés.
+
 ## [1.0.17] - 2026-12-21
 
 ### Changed
@@ -128,7 +137,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 ### Added
 - Packaging Windows `.exe` (PyInstaller), installeur per-user Inno Setup 6, auto-updater GitHub Releases (SHA-256) et site GitHub Pages.
 
-[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.17...HEAD
+[Unreleased]: https://github.com/Kynothan/MusicPet/compare/v1.0.18...HEAD
+[1.0.18]: https://github.com/Kynothan/MusicPet/compare/v1.0.17...v1.0.18
 [1.0.17]: https://github.com/Kynothan/MusicPet/compare/v1.0.16...v1.0.17
 [1.0.16]: https://github.com/Kynothan/MusicPet/compare/v1.0.15...v1.0.16
 [1.0.15]: https://github.com/Kynothan/MusicPet/compare/v1.0.14...v1.0.15
