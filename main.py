@@ -1253,6 +1253,7 @@ class MusicPetApp:
                 event.type == pygame.KEYDOWN
                 and self.settings_page.focused_attr is None
                 and not self.settings_page.info_open
+                and not self.settings_page.theme_dropdown_open
                 and event.key not in (pygame.K_ESCAPE, pygame.K_s)
                 and self._handle_view_shortcut(event, allow_randomize=False)
             ):

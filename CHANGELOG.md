@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Unreleased]
 
+### Changed
+- Le sélecteur de thèmes dans les Réglages est désormais une **liste déroulante (dropdown)** compacte avec pastilles bicolores, coche sur le thème actif, navigation clavier (`↑`/`↓`/`Échap`) et molette.
+- Harmonisation complète des couleurs d'accentuation et des boutons actifs pour **Dark Minimaliste** (palette 100 % monochrome sur onglets, sliders, EQ et toggles) et **Windows 95** (bordures 3D biseautées sur inputs, boutons `-`/`+`, EQ CRT, aperçu en direct, sliders carrés, contraste blanc sur fond sarcelle et couleurs VGA classiques).
+
 ## [1.0.16] - 2026-12-20
 
 ### Added

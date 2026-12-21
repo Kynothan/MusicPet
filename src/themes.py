@@ -92,6 +92,13 @@ class Theme:
     zzz_color: RGB
     signature_particle: str  # "" | "petal" | "snowflake" | "leaf" | "spark"
     retro_bevel: bool = False
+    toggle_pink: RGB = (196, 62, 148)
+    toggle_teal: RGB = (44, 128, 152)
+    toggle_green: RGB = (34, 156, 84)
+    toggle_purple: RGB = (112, 82, 220)
+    toggle_blue: RGB = (52, 142, 190)
+    toggle_support: RGB = (255, 94, 91)
+    pet_palette: Tuple[RGB, ...] = ()
 
 
 DEFAULT_THEME_KEY = "midnight"
@@ -530,6 +537,20 @@ THEMES: Dict[str, Theme] = {
         confetti_palette=((236, 236, 242), (196, 196, 208), (156, 156, 168), (120, 120, 134), (248, 248, 252)),
         zzz_color=(168, 168, 180),
         signature_particle="",
+        toggle_pink=(78, 78, 90),
+        toggle_teal=(68, 68, 80),
+        toggle_green=(74, 74, 86),
+        toggle_purple=(82, 82, 96),
+        toggle_blue=(72, 72, 84),
+        toggle_support=(92, 64, 70),
+        pet_palette=(
+            (224, 224, 232),
+            (194, 194, 206),
+            (164, 164, 178),
+            (210, 210, 220),
+            (178, 178, 192),
+            (148, 148, 162),
+        ),
     ),
     "win95": Theme(
         key="win95",
@@ -593,6 +614,20 @@ THEMES: Dict[str, Theme] = {
         zzz_color=(0, 0, 128),
         signature_particle="spark",
         retro_bevel=True,
+        toggle_pink=(128, 0, 128),
+        toggle_teal=(0, 128, 128),
+        toggle_green=(0, 128, 0),
+        toggle_purple=(0, 0, 128),
+        toggle_blue=(0, 96, 144),
+        toggle_support=(164, 38, 38),
+        pet_palette=(
+            (0, 0, 128),
+            (0, 128, 128),
+            (0, 128, 0),
+            (128, 0, 128),
+            (128, 128, 0),
+            (128, 0, 0),
+        ),
     ),
 }
 
@@ -633,3 +668,11 @@ def next_theme_key(current_key: str) -> str:
         return THEME_ORDER[0]
     idx = THEME_ORDER.index(current_key)
     return THEME_ORDER[(idx + 1) % len(THEME_ORDER)]
+
+
+def get_pet_ui_color(pet_idx: int, raw_color: RGB) -> RGB:
+    """Resolve pet accent color for UI widgets (honoring monochrome/retro theme overrides)."""
+    th = _active_theme
+    if th.pet_palette:
+        return th.pet_palette[pet_idx % len(th.pet_palette)]
+    return raw_color

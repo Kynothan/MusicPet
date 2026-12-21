@@ -20,6 +20,7 @@ from src.themes import (
     DEFAULT_THEME_KEY,
     THEME_ORDER,
     THEMES,
+    get_pet_ui_color,
     get_theme,
     get_theme_by_key,
     is_valid_theme,
@@ -72,6 +73,13 @@ def test_theme_registry_and_cycling() -> None:
     assert next_theme_key("unknown") == THEME_ORDER[0]
 
     try:
+        raw = (255, 98, 190)
+        set_theme("midnight")
+        assert get_pet_ui_color(0, raw) == raw
+        set_theme("minimal_dark")
+        assert get_pet_ui_color(0, raw) != raw
+        set_theme("win95")
+        assert get_pet_ui_color(0, raw) == (0, 0, 128)
         for key in THEME_ORDER:
             th = set_theme(key)
             assert get_theme().key == key
@@ -125,6 +133,13 @@ def test_all_themes_render_ui_and_bureau_effects_headless() -> None:
     wn.open(current_version="1.0.15", last_seen_version="1.0.14")
 
     try:
+        raw = (255, 98, 190)
+        set_theme("midnight")
+        assert get_pet_ui_color(0, raw) == raw
+        set_theme("minimal_dark")
+        assert get_pet_ui_color(0, raw) != raw
+        set_theme("win95")
+        assert get_pet_ui_color(0, raw) == (0, 0, 128)
         for key in THEME_ORDER:
             set_theme(key)
             settings.theme = key
@@ -165,7 +180,21 @@ def test_all_themes_render_ui_and_bureau_effects_headless() -> None:
             )
             wn.draw(screen, fonts, (0, 0))
 
-            # Settings page with theme selector + Help modal
+            # Settings page with theme dropdown open + Help modal
+            settings_page.theme_dropdown_open = True
+            settings_page.draw(
+                screen,
+                0.016,
+                settings,
+                0,
+                audio.pet_signals[0],
+                "ThemePet",
+                fonts,
+                pet_animator=anim,
+                spectrum=audio.eq_spectrum,
+            )
+            assert len(settings_page._theme_item_rects) == len(THEME_ORDER)
+            settings_page.theme_dropdown_open = False
             settings_page.info_open = True
             settings_page.draw(
                 screen,
@@ -179,7 +208,6 @@ def test_all_themes_render_ui_and_bureau_effects_headless() -> None:
                 spectrum=audio.eq_spectrum,
             )
             settings_page.info_open = False
-            assert len(settings_page._theme_btns) == len(THEME_ORDER)
 
             # Desktop Mode (Mode Bureau) transparent rendering with themed effects + signature particles
             bureau_surf.fill((0, 0, 0, 0))
@@ -205,7 +233,7 @@ def test_all_themes_render_ui_and_bureau_effects_headless() -> None:
         set_theme(DEFAULT_THEME_KEY)
 
 
-def test_settings_page_theme_button_click_triggers_callback() -> None:
+def test_settings_page_theme_dropdown_click_triggers_callback() -> None:
     pygame.init()
     fonts = _make_fonts()
     screen = pygame.Surface((820, 668))
@@ -219,8 +247,17 @@ def test_settings_page_theme_button_click_triggers_callback() -> None:
         "on_set_theme": lambda k: chosen.append(k),
         "on_settings_changed": lambda: None,
     }
-    cyber_btn = next(btn for key, btn in page._theme_btns if key == "cyberpunk")
-    ev = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": cyber_btn.rect.center, "button": 1})
-    handled = page.handle_event(ev, settings, 0, callbacks)
-    assert handled is True
+    # Step 1: click trigger to open the dropdown list
+    ev_open = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": page._theme_dropdown_rect.center, "button": 1})
+    assert page.handle_event(ev_open, settings, 0, callbacks) is True
+    assert page.theme_dropdown_open is True
+
+    # Redraw so dropdown option rects are computed
+    page.draw(screen, 0.016, settings, 0, PetAudioSignal(), "Neko", fonts)
+    cyber_rect = next(r for key, r in page._theme_item_rects if key == "cyberpunk")
+
+    # Step 2: click option to select theme and auto-close dropdown
+    ev_pick = pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": cyber_rect.center, "button": 1})
+    assert page.handle_event(ev_pick, settings, 0, callbacks) is True
     assert chosen == ["cyberpunk"]
+    assert page.theme_dropdown_open is False
